@@ -1,3 +1,11 @@
-app.get("/driver", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "driver.html"));
-});
+require("dotenv").config();
+initDb()
+  .then(() => {
+    server.listen(port, () => {
+      console.log(`Sirsa Ride running on ${port}`);
+    });
+  })
+  .catch(error => {
+    console.error("Database initialization failed:", error);
+    process.exit(1);
+  });
