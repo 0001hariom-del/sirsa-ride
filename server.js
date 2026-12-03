@@ -28,6 +28,7 @@ const sessionSecret =
 
 let pool = null;
 let memoryRides = [];
+let memoryDrivers = [];
 
 const loginAttempts = new Map();
 
@@ -47,10 +48,6 @@ function safeEqual(a, b) {
   const y = Buffer.from(String(b || ""));
 
   if (x.length !== y.length) {
-    crypto.timingSafeEqual(
-      Buffer.alloc(32),
-      Buffer.alloc(32)
-    );
     return false;
   }
 
@@ -169,6 +166,7 @@ function checkLoginLimit(ip) {
 async function initDb() {
   if (!pool) return;
 
+  // RIDES TABLE
   await pool.query(`
     CREATE TABLE IF NOT EXISTS rides (
       id BIGSERIAL PRIMARY KEY,
@@ -178,6 +176,19 @@ async function initDb() {
       driver_name TEXT,
       status TEXT NOT NULL DEFAULT 'requested',
       fare INTEGER NOT NULL DEFAULT 99,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  // DRIVERS TABLE
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS drivers (
+      id BIGSERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL UNIQUE,
+      vehicle_type TEXT NOT NULL,
+      vehicle_number TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
@@ -249,6 +260,19 @@ async function updateRide(id, status, driverName) {
   }
 
   return ride;
+}
+
+// Get all drivers
+async function allDrivers() {
+  if (pool) {
+    const result = await pool.query(
+      "SELECT * FROM drivers ORDER BY created_at DESC"
+    );
+
+    return result.rows;
+  }
+
+  return memoryDrivers;
 }
 
 // ADMIN LOGIN
@@ -381,6 +405,252 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
 
     res.status(500).json({
       error: "Could not load dashboard summary"
+    });
+  }
+});
+
+// =====================================
+// DRIVER MANAGEMENT APIs
+// All routes require Admin login
+// =====================================
+
+// GET ALL DRIVERS
+app.get("/api/admin/drivers", requireAdmin, async (_req, res) => {
+  try {
+    res.json(await allDrivers());
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      error: "Could not load drivers"
+    });
+  }
+});
+
+// ADD NEW DRIVER
+app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
+  try {
+    const {
+      name,
+      phone,
+      vehicle_type,
+      vehicle_number
+    } = req.body || {};
+
+    const driverName = String(name || "").trim();
+    const driverPhone = String(phone || "").trim();
+    const vehicleType = String(vehicle_type || "").trim();
+    const vehicleNumber = String(vehicle_number || "").trim();
+
+    if (
+      !driverName ||
+      !driverPhone ||
+      !vehicleType ||
+      !vehicleNumber
+    ) {
+      return res.status(400).json({
+        error: "All driver fields are required"
+      });
+    }
+
+    if (!/^\+?[0-9]{10,15}$/.test(driverPhone)) {
+      return res.status(400).json({
+        error: "Enter a valid phone number"
+      });
+    }
+
+    let driver;
+
+    if (pool) {
+      const result = await pool.query(
+        `INSERT INTO drivers
+         (name, phone, vehicle_type, vehicle_number)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [
+          driverName,
+          driverPhone,
+          vehicleType,
+          vehicleNumber
+        ]
+      );
+
+      driver = result.rows[0];
+    } else {
+      if (memoryDrivers.some(d => d.phone === driverPhone)) {
+        return res.status(409).json({
+          error: "Driver phone number already exists"
+        });
+      }
+
+      driver = {
+        id: Date.now(),
+        name: driverName,
+        phone: driverPhone,
+        vehicle_type: vehicleType,
+        vehicle_number: vehicleNumber,
+        status: "active",
+        created_at: new Date().toISOString()
+      };
+
+      memoryDrivers.unshift(driver);
+    }
+
+    res.status(201).json({
+      ok: true,
+      driver
+    });
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({
+        error: "Driver phone number already exists"
+      });
+    }
+
+    console.error(error);
+
+    res.status(500).json({
+      error: "Could not add driver"
+    });
+  }
+});
+
+// UPDATE DRIVER DETAILS OR STATUS
+app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    if (!/^[0-9]+$/.test(id)) {
+      return res.status(400).json({
+        error: "Invalid driver ID"
+      });
+    }
+
+    const {
+      name,
+      phone,
+      vehicle_type,
+      vehicle_number,
+      status
+    } = req.body || {};
+
+    const updates = {};
+
+    if (name !== undefined) {
+      updates.name = String(name).trim();
+      if (!updates.name) {
+        return res.status(400).json({
+          error: "Driver name cannot be empty"
+        });
+      }
+    }
+
+    if (phone !== undefined) {
+      updates.phone = String(phone).trim();
+
+      if (!/^\+?[0-9]{10,15}$/.test(updates.phone)) {
+        return res.status(400).json({
+          error: "Enter a valid phone number"
+        });
+      }
+    }
+
+    if (vehicle_type !== undefined) {
+      updates.vehicle_type = String(vehicle_type).trim();
+      if (!updates.vehicle_type) {
+        return res.status(400).json({
+          error: "Vehicle type cannot be empty"
+        });
+      }
+    }
+
+    if (vehicle_number !== undefined) {
+      updates.vehicle_number = String(vehicle_number).trim();
+      if (!updates.vehicle_number) {
+        return res.status(400).json({
+          error: "Vehicle number cannot be empty"
+        });
+      }
+    }
+
+    if (status !== undefined) {
+      if (!["active", "inactive"].includes(status)) {
+        return res.status(400).json({
+          error: "Status must be active or inactive"
+        });
+      }
+
+      updates.status = status;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        error: "No valid fields provided"
+      });
+    }
+
+    let driver;
+
+    if (pool) {
+      const fields = Object.keys(updates);
+      const values = Object.values(updates);
+
+      const setClause = fields
+        .map((field, index) => `${field}=$${index + 2}`)
+        .join(", ");
+
+      const result = await pool.query(
+        `UPDATE drivers
+         SET ${setClause}
+         WHERE id=$1
+         RETURNING *`,
+        [id, ...values]
+      );
+
+      driver = result.rows[0];
+    } else {
+      driver = memoryDrivers.find(
+        d => String(d.id) === String(id)
+      );
+
+      if (driver) {
+        if (
+          updates.phone &&
+          memoryDrivers.some(
+            d => d.phone === updates.phone &&
+            String(d.id) !== String(id)
+          )
+        ) {
+          return res.status(409).json({
+            error: "Driver phone number already exists"
+          });
+        }
+
+        Object.assign(driver, updates);
+      }
+    }
+
+    if (!driver) {
+      return res.status(404).json({
+        error: "Driver not found"
+      });
+    }
+
+    res.json({
+      ok: true,
+      driver
+    });
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({
+        error: "Driver phone number already exists"
+      });
+    }
+
+    console.error(error);
+
+    res.status(500).json({
+      error: "Could not update driver"
     });
   }
 });
