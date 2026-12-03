@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sirsa Ride | Admin Dashboard</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
@@ -12,10 +13,11 @@ header{background:#0759c7;color:white;padding:20px}
 header h2{margin:0}
 main{max-width:1100px;margin:25px auto;padding:15px}
 .panel{background:white;padding:22px;border-radius:12px;margin-bottom:20px;box-shadow:0 2px 10px #0000000c}
-input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:7px;margin:10px 0}
-button{background:#0759c7;color:white;border:0;padding:11px 18px;border-radius:7px;cursor:pointer}
+input,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:7px;margin:10px 0}
+button{background:#0759c7;color:white;border:0;padding:11px 18px;border-radius:7px;cursor:pointer;margin:3px}
 button.secondary{background:#475569}
 button.danger{background:#dc2626}
+button.success{background:#15803d}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}
 .card{background:white;padding:18px;border-radius:10px;box-shadow:0 2px 8px #0000000b}
 .card small{color:#64748b}
@@ -25,17 +27,25 @@ table{width:100%;border-collapse:collapse;min-width:650px}
 th,td{text-align:left;padding:12px;border-bottom:1px solid #e2e8f0}
 th{background:#eff6ff}
 .hidden{display:none}
-#message{color:#dc2626;margin-top:10px}
+#message,.form-message{color:#dc2626;margin-top:10px}
 .status{font-weight:bold;text-transform:capitalize}
+.active{color:#15803d}
+.inactive{color:#dc2626}
+.driver-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.driver-form input,.driver-form select{margin:5px 0}
+.section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 </style>
 </head>
+
 <body>
 <header>
   <h2>Sirsa Ride — Admin Panel</h2>
-  <p>Manage bookings and monitor rides</p>
+  <p>Manage bookings, drivers and rides</p>
 </header>
 
 <main>
+
+  <!-- LOGIN -->
   <section id="loginPanel" class="panel">
     <h2>Admin Login</h2>
     <form id="loginForm">
@@ -45,7 +55,9 @@ th{background:#eff6ff}
     <p id="message"></p>
   </section>
 
+  <!-- DASHBOARD -->
   <section id="dashboard" class="hidden">
+
     <div class="panel">
       <h2>Dashboard Overview</h2>
       <button id="refreshBtn">Refresh Data</button>
@@ -53,6 +65,7 @@ th{background:#eff6ff}
       <p id="updatedAt"></p>
     </div>
 
+    <!-- SUMMARY CARDS -->
     <div class="cards">
       <div class="card"><small>Total Rides</small><h2 id="total">0</h2></div>
       <div class="card"><small>Pending</small><h2 id="requested">0</h2></div>
@@ -63,14 +76,20 @@ th{background:#eff6ff}
       <div class="card"><small>Total Earnings</small><h2 id="earnings">₹0</h2></div>
     </div>
 
+    <!-- ALL RIDES -->
     <div class="panel" style="margin-top:20px">
       <h2>All Ride Bookings</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>ID</th><th>Customer</th><th>Pickup</th>
-              <th>Drop</th><th>Driver</th><th>Status</th><th>Fare</th>
+              <th>ID</th>
+              <th>Customer</th>
+              <th>Pickup</th>
+              <th>Drop</th>
+              <th>Driver</th>
+              <th>Status</th>
+              <th>Fare</th>
             </tr>
           </thead>
           <tbody id="ridesBody">
@@ -79,6 +98,56 @@ th{background:#eff6ff}
         </table>
       </div>
     </div>
+
+    <!-- DRIVER MANAGEMENT -->
+    <div class="panel" style="margin-top:20px">
+      <div class="section-title">
+        <h2>Driver Management</h2>
+        <button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
+      </div>
+
+      <h3>Add New Driver</h3>
+
+      <form id="driverForm">
+        <div class="driver-form">
+          <input id="driverName" type="text" placeholder="Driver full name" required>
+          <input id="driverPhone" type="tel" placeholder="Mobile number" required>
+          <select id="vehicleType" required>
+            <option value="">Select vehicle type</option>
+            <option value="Bike">Bike</option>
+            <option value="Auto">Auto</option>
+            <option value="Car">Car</option>
+          </select>
+          <input id="vehicleNumber" type="text" placeholder="Vehicle number" required>
+        </div>
+
+        <button type="submit" id="addDriverBtn">Add Driver</button>
+      </form>
+
+      <p id="driverMessage" class="form-message"></p>
+
+      <h3>Registered Drivers</h3>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Mobile</th>
+              <th>Vehicle</th>
+              <th>Vehicle Number</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="driversBody">
+            <tr><td colspan="7">Loading drivers...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </section>
 </main>
 
@@ -87,8 +156,11 @@ const $ = id => document.getElementById(id);
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;",
-    '"':"&quot;", "'":"&#39;"
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
   })[char]);
 }
 
@@ -103,7 +175,11 @@ async function api(url, options = {}) {
   });
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Request failed");
+
+  if (!response.ok) {
+    throw new Error(data.error || "Request failed");
+  }
+
   return data;
 }
 
@@ -117,6 +193,7 @@ function showLogin() {
   $("loginPanel").classList.remove("hidden");
 }
 
+// LOAD DASHBOARD
 async function loadDashboard() {
   try {
     const [summary, rides] = await Promise.all([
@@ -125,7 +202,9 @@ async function loadDashboard() {
     ]);
 
     ["total","requested","accepted","started","completed","cancelled"]
-      .forEach(key => $(key).textContent = summary[key] ?? 0);
+      .forEach(key => {
+        $(key).textContent = summary[key] ?? 0;
+      });
 
     $("earnings").textContent =
       "₹" + Number(summary.earnings || 0).toLocaleString("en-IN");
@@ -146,11 +225,159 @@ async function loadDashboard() {
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
+
   } catch (error) {
     $("message").textContent = error.message;
   }
 }
 
+// LOAD DRIVERS
+async function loadDrivers() {
+  $("driversBody").innerHTML =
+    '<tr><td colspan="7">Loading drivers...</td></tr>';
+
+  try {
+    const drivers = await api("/api/admin/drivers");
+
+    $("driversBody").innerHTML = drivers.length
+      ? drivers.map(driver => {
+          const isActive = String(driver.status).toLowerCase() === "active";
+
+          return `
+            <tr>
+              <td>${escapeHTML(driver.id)}</td>
+              <td>${escapeHTML(driver.name)}</td>
+              <td>${escapeHTML(driver.phone)}</td>
+              <td>${escapeHTML(driver.vehicle_type)}</td>
+              <td>${escapeHTML(driver.vehicle_number)}</td>
+              <td class="status ${isActive ? "active" : "inactive"}">
+                ${escapeHTML(driver.status)}
+              </td>
+              <td>
+                <button class="secondary"
+                  data-action="edit"
+                  data-id="${escapeHTML(driver.id)}">
+                  Edit
+                </button>
+
+                <button class="${isActive ? "danger" : "success"}"
+                  data-action="toggle"
+                  data-id="${escapeHTML(driver.id)}"
+                  data-status="${isActive ? "active" : "inactive"}">
+                  ${isActive ? "Deactivate" : "Activate"}
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join("")
+      : '<tr><td colspan="7">No drivers registered yet</td></tr>';
+
+  } catch (error) {
+    $("driversBody").innerHTML =
+      `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
+  }
+}
+
+// ADD DRIVER
+$("driverForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  $("driverMessage").textContent = "Adding driver...";
+  $("addDriverBtn").disabled = true;
+
+  const driver = {
+    name: $("driverName").value.trim(),
+    phone: $("driverPhone").value.trim(),
+    vehicle_type: $("vehicleType").value,
+    vehicle_number: $("vehicleNumber").value.trim().toUpperCase()
+  };
+
+  try {
+    await api("/api/admin/drivers", {
+      method: "POST",
+      body: JSON.stringify(driver)
+    });
+
+    $("driverForm").reset();
+    $("driverMessage").style.color = "#15803d";
+    $("driverMessage").textContent = "Driver added successfully!";
+
+    await loadDrivers();
+
+  } catch (error) {
+    $("driverMessage").style.color = "#dc2626";
+    $("driverMessage").textContent = error.message;
+
+  } finally {
+    $("addDriverBtn").disabled = false;
+  }
+});
+
+// DRIVER EDIT AND ACTIVE/INACTIVE
+$("driversBody").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+
+  const id = button.dataset.id;
+  const action = button.dataset.action;
+
+  try {
+    if (action === "edit") {
+      const name = prompt("Enter driver name:");
+      if (name === null) return;
+
+      const phone = prompt("Enter mobile number:");
+      if (phone === null) return;
+
+      const vehicleType = prompt("Enter vehicle type (Bike, Auto, Car):");
+      if (vehicleType === null) return;
+
+      const vehicleNumber = prompt("Enter vehicle number:");
+      if (vehicleNumber === null) return;
+
+      if (!name.trim() || !phone.trim() ||
+          !vehicleType.trim() || !vehicleNumber.trim()) {
+        alert("All fields are required.");
+        return;
+      }
+
+      await api(`/api/admin/drivers/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          vehicle_type: vehicleType.trim(),
+          vehicle_number: vehicleNumber.trim().toUpperCase()
+        })
+      });
+
+      alert("Driver details updated successfully!");
+    }
+
+    if (action === "toggle") {
+      const currentStatus = button.dataset.status;
+      const newStatus = currentStatus === "active" ? "inactive" : "active";
+
+      if (!confirm(`Are you sure you want to ${newStatus} this driver?`)) {
+        return;
+      }
+
+      await api(`/api/admin/drivers/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: newStatus })
+      });
+
+      alert(`Driver ${newStatus} successfully!`);
+    }
+
+    await loadDrivers();
+
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
+// LOGIN
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
   $("message").textContent = "Logging in...";
@@ -158,20 +385,30 @@ $("loginForm").addEventListener("submit", async event => {
   try {
     await api("/api/admin/login", {
       method: "POST",
-      body: JSON.stringify({ password: $("password").value })
+      body: JSON.stringify({
+        password: $("password").value
+      })
     });
 
     $("password").value = "";
     $("message").textContent = "";
+
     showDashboard();
-    await loadDashboard();
+    await Promise.all([loadDashboard(), loadDrivers()]);
+
   } catch (error) {
     $("message").textContent = error.message;
   }
 });
 
-$("refreshBtn").addEventListener("click", loadDashboard);
+// REFRESH
+$("refreshBtn").addEventListener("click", async () => {
+  await Promise.all([loadDashboard(), loadDrivers()]);
+});
 
+$("refreshDriversBtn").addEventListener("click", loadDrivers);
+
+// LOGOUT
 $("logoutBtn").addEventListener("click", async () => {
   try {
     await api("/api/admin/logout", { method: "POST" });
@@ -181,11 +418,12 @@ $("logoutBtn").addEventListener("click", async () => {
   }
 });
 
+// CHECK EXISTING ADMIN SESSION
 (async function start() {
   try {
     await api("/api/admin/me");
     showDashboard();
-    await loadDashboard();
+    await Promise.all([loadDashboard(), loadDrivers()]);
   } catch {
     showLogin();
   }
