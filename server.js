@@ -10,18 +10,13 @@ const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, {
-  cors: { origin: "*" }
-});
+const io = new Server(server, { cors: { origin: "*" } });
 
 const port = process.env.PORT || 3000;
-
-app.set("trust proxy", 1);
-app.use(express.json({ limit: "20kb" }));
-app.use(express.static(path.join(__dirname, "public")));
+const SESSION_MS = 8 * 60 * 60 * 1000;
 
 const ADMIN_COOKIE = "sirsa_admin_session";
-const SESSION_MS = 8 * 60 * 60 * 1000;
+const DRIVER_COOKIE = "sirsa_driver_session";
 
 const sessionSecret =
   process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD;
@@ -32,7 +27,10 @@ let memoryDrivers = [];
 
 const loginAttempts = new Map();
 
-// PostgreSQL connection
+app.set("trust proxy", 1);
+app.use(express.json({ limit: "20kb" }));
+app.use(express.static(path.join(__dirname, "public")));
+
 if (process.env.DATABASE_URL) {
   pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -42,7 +40,10 @@ if (process.env.DATABASE_URL) {
   });
 }
 
-// Secure string comparison
+// =====================================
+// SECURITY HELPERS
+// =====================================
+
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || ""));
   const y = Buffer.from(String(b || ""));
@@ -52,7 +53,6 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(x, y);
 }
 
-// Session signature
 function sign(value) {
   return crypto
     .createHmac("sha256", sessionSecret || "missing-secret")
@@ -60,17 +60,15 @@ function sign(value) {
     .digest("base64url");
 }
 
-// Create admin session
-function makeSession() {
+function makeSession(data) {
   const payload = Buffer.from(JSON.stringify({
-    role: "admin",
+    ...data,
     exp: Date.now() + SESSION_MS
   })).toString("base64url");
 
   return payload + "." + sign(payload);
 }
 
-// Read cookie
 function readCookie(req, name) {
   const cookies = (req.headers.cookie || "").split(";");
 
@@ -79,13 +77,47 @@ function readCookie(req, name) {
   );
 
   return item
-    ? decodeURIComponent(
-        item.trim().slice(name.length + 1)
-      )
+    ? decodeURIComponent(item.trim().slice(name.length + 1))
     : "";
 }
 
-// Admin authentication
+function readSession(req, cookieName, role) {
+  const token = readCookie(req, cookieName);
+  const parts = token.split(".");
+
+  if (parts.length !== 2) throw new Error("Invalid session");
+
+  const [payload, signature] = parts;
+
+  if (!safeEqual(signature, sign(payload))) {
+    throw new Error("Invalid signature");
+  }
+
+  const data = JSON.parse(
+    Buffer.from(payload, "base64url").toString()
+  );
+
+  if (data.role !== role || !data.exp || data.exp < Date.now()) {
+    throw new Error("Session expired");
+  }
+
+  return data;
+}
+
+function setCookie(res, name, token) {
+  res.setHeader(
+    "Set-Cookie",
+    `${name}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Strict; Secure; Max-Age=${SESSION_MS / 1000}`
+  );
+}
+
+function clearCookie(res, name) {
+  res.setHeader(
+    "Set-Cookie",
+    `${name}=; HttpOnly; Path=/; SameSite=Strict; Secure; Max-Age=0`
+  );
+}
+
 function requireAdmin(req, res, next) {
   if (!process.env.ADMIN_PASSWORD || !sessionSecret) {
     return res.status(503).json({
@@ -94,65 +126,39 @@ function requireAdmin(req, res, next) {
   }
 
   try {
-    const token = readCookie(req, ADMIN_COOKIE);
-    const parts = token.split(".");
-
-    if (parts.length !== 2) {
-      throw new Error("Invalid session");
-    }
-
-    const [payload, signature] = parts;
-
-    if (!safeEqual(signature, sign(payload))) {
-      throw new Error("Invalid signature");
-    }
-
-    const data = JSON.parse(
-      Buffer.from(payload, "base64url").toString()
-    );
-
-    if (
-      data.role !== "admin" ||
-      !data.exp ||
-      data.exp < Date.now()
-    ) {
-      throw new Error("Session expired");
-    }
-
+    readSession(req, ADMIN_COOKIE, "admin");
     next();
   } catch {
-    return res.status(401).json({
+    res.status(401).json({
       error: "Admin login required"
     });
   }
 }
 
-// Set admin cookie
-function setAdminCookie(res, token) {
-  res.setHeader(
-    "Set-Cookie",
-    `${ADMIN_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Strict; Secure; Max-Age=${SESSION_MS / 1000}`
-  );
+function requireDriver(req, res, next) {
+  if (!sessionSecret) {
+    return res.status(503).json({
+      error: "Driver login is not configured"
+    });
+  }
+
+  try {
+    const data = readSession(req, DRIVER_COOKIE, "driver");
+    req.driverId = String(data.driverId);
+    next();
+  } catch {
+    res.status(401).json({
+      error: "Driver login required"
+    });
+  }
 }
 
-// Clear admin cookie
-function clearAdminCookie(res) {
-  res.setHeader(
-    "Set-Cookie",
-    `${ADMIN_COOKIE}=; HttpOnly; Path=/; SameSite=Strict; Secure; Max-Age=0`
-  );
-}
-
-// Login rate limit
 function checkLoginLimit(ip) {
   const now = Date.now();
   const entry = loginAttempts.get(ip);
 
   if (!entry || now - entry.started > 15 * 60 * 1000) {
-    loginAttempts.set(ip, {
-      started: now,
-      count: 1
-    });
+    loginAttempts.set(ip, { started: now, count: 1 });
     return true;
   }
 
@@ -160,11 +166,31 @@ function checkLoginLimit(ip) {
   return entry.count <= 10;
 }
 
-// Initialize database
+// PIN HASHING
+function hashPin(pin, salt) {
+  return crypto.scryptSync(pin, salt, 64).toString("hex");
+}
+
+function makePinHash(pin) {
+  const salt = crypto.randomBytes(16).toString("hex");
+
+  return {
+    pin_salt: salt,
+    pin_hash: hashPin(pin, salt)
+  };
+}
+
+function validPin(pin) {
+  return /^[0-9]{4,6}$/.test(String(pin || ""));
+}
+
+// =====================================
+// DATABASE
+// =====================================
+
 async function initDb() {
   if (!pool) return;
 
-  // RIDES TABLE
   await pool.query(`
     CREATE TABLE IF NOT EXISTS rides (
       id BIGSERIAL PRIMARY KEY,
@@ -178,7 +204,6 @@ async function initDb() {
     )
   `);
 
-  // DRIVERS TABLE
   await pool.query(`
     CREATE TABLE IF NOT EXISTS drivers (
       id BIGSERIAL PRIMARY KEY,
@@ -191,96 +216,67 @@ async function initDb() {
     )
   `);
 
-  // ADD DRIVER ID TO EXISTING RIDES TABLE
   await pool.query(`
     ALTER TABLE rides
     ADD COLUMN IF NOT EXISTS driver_id BIGINT
     REFERENCES drivers(id) ON DELETE SET NULL
   `);
+
+  await pool.query(`
+    ALTER TABLE drivers
+    ADD COLUMN IF NOT EXISTS pin_hash TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE drivers
+    ADD COLUMN IF NOT EXISTS pin_salt TEXT
+  `);
 }
 
-// Get all rides
+// =====================================
+// DATA HELPERS
+// =====================================
+
 async function allRides() {
   if (pool) {
     const result = await pool.query(
       "SELECT * FROM rides ORDER BY created_at DESC LIMIT 100"
     );
-
     return result.rows;
   }
 
   return memoryRides;
 }
 
-// Get one ride
-async function getRide(id) {
-  if (pool) {
-    const result = await pool.query(
-      "SELECT * FROM rides WHERE id=$1",
-      [id]
-    );
-
-    return result.rows[0];
-  }
-
-  return memoryRides.find(
-    ride => String(ride.id) === String(id)
-  );
-}
-
-// Update ride
-async function updateRide(id, status, driverName) {
-  const allowed = [
-    "accepted",
-    "started",
-    "completed",
-    "cancelled"
-  ];
-
-  if (!allowed.includes(status)) {
-    throw new Error("Invalid ride status");
-  }
-
-  if (pool) {
-    const result = await pool.query(
-      `UPDATE rides
-       SET status=$2,
-           driver_name=COALESCE($3, driver_name)
-       WHERE id=$1
-       RETURNING *`,
-      [id, status, driverName || null]
-    );
-
-    return result.rows[0];
-  }
-
-  const ride = await getRide(id);
-
-  if (!ride) return null;
-
-  ride.status = status;
-
-  if (driverName) {
-    ride.driver_name = driverName;
-  }
-
-  return ride;
-}
-
-// Get all drivers
 async function allDrivers() {
   if (pool) {
     const result = await pool.query(
-      "SELECT * FROM drivers ORDER BY created_at DESC"
+      `SELECT id, name, phone, vehicle_type,
+       vehicle_number, status, created_at
+       FROM drivers ORDER BY created_at DESC`
     );
-
     return result.rows;
   }
 
   return memoryDrivers;
 }
 
+async function getDriver(id) {
+  if (pool) {
+    const result = await pool.query(
+      "SELECT * FROM drivers WHERE id=$1",
+      [id]
+    );
+    return result.rows[0];
+  }
+
+  return memoryDrivers.find(d => String(d.id) === String(id));
+}
+
+// =====================================
 // ADMIN LOGIN
+// =====================================
+
 app.post("/api/admin/login", (req, res) => {
   if (!process.env.ADMIN_PASSWORD || !sessionSecret) {
     return res.status(503).json({
@@ -296,9 +292,7 @@ app.post("/api/admin/login", (req, res) => {
     });
   }
 
-  const password = String(
-    (req.body || {}).password || ""
-  );
+  const password = String(req.body?.password || "");
 
   if (!safeEqual(password, process.env.ADMIN_PASSWORD)) {
     return res.status(401).json({
@@ -308,78 +302,56 @@ app.post("/api/admin/login", (req, res) => {
 
   loginAttempts.delete(ip);
 
-  setAdminCookie(res, makeSession());
+  setCookie(
+    res,
+    ADMIN_COOKIE,
+    makeSession({ role: "admin" })
+  );
 
-  res.json({
-    ok: true,
-    message: "Admin login successful"
-  });
+  res.json({ ok: true, message: "Admin login successful" });
 });
 
-// CHECK ADMIN SESSION
 app.get("/api/admin/me", requireAdmin, (_req, res) => {
-  res.json({
-    ok: true,
-    role: "admin"
-  });
+  res.json({ ok: true, role: "admin" });
 });
 
-// ADMIN LOGOUT
 app.post("/api/admin/logout", requireAdmin, (_req, res) => {
-  clearAdminCookie(res);
-
-  res.json({
-    ok: true
-  });
+  clearCookie(res, ADMIN_COOKIE);
+  res.json({ ok: true });
 });
 
-// ADMIN RIDE LIST
+// =====================================
+// ADMIN DASHBOARD
+// =====================================
+
 app.get("/api/admin/rides", requireAdmin, async (_req, res) => {
   try {
     res.json(await allRides());
   } catch (error) {
     console.error(error);
-
-    res.status(500).json({
-      error: "Could not load rides"
-    });
+    res.status(500).json({ error: "Could not load rides" });
   }
 });
 
-// ADMIN DASHBOARD SUMMARY
 app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
   try {
     if (pool) {
       const result = await pool.query(`
         SELECT
           COUNT(*)::int AS total,
-          COUNT(*) FILTER (
-            WHERE status='requested'
-          )::int AS requested,
-          COUNT(*) FILTER (
-            WHERE status='accepted'
-          )::int AS accepted,
-          COUNT(*) FILTER (
-            WHERE status='started'
-          )::int AS started,
-          COUNT(*) FILTER (
-            WHERE status='completed'
-          )::int AS completed,
-          COUNT(*) FILTER (
-            WHERE status='cancelled'
-          )::int AS cancelled,
-          COALESCE(
-            SUM(fare) FILTER (
-              WHERE status='completed'
-            ), 0
-          )::int AS earnings
+          COUNT(*) FILTER (WHERE status='requested')::int AS requested,
+          COUNT(*) FILTER (WHERE status='accepted')::int AS accepted,
+          COUNT(*) FILTER (WHERE status='started')::int AS started,
+          COUNT(*) FILTER (WHERE status='completed')::int AS completed,
+          COUNT(*) FILTER (WHERE status='cancelled')::int AS cancelled,
+          COALESCE(SUM(fare) FILTER (WHERE status='completed'),0)::int AS earnings
         FROM rides
       `);
 
       return res.json(result.rows[0]);
     }
 
-    const result = {
+    const summary = {
       total: memoryRides.length,
       requested: 0,
       accepted: 0,
@@ -390,55 +362,43 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
     };
 
     for (const ride of memoryRides) {
-      if (
-        Object.prototype.hasOwnProperty.call(
-          result,
-          ride.status
-        )
-      ) {
-        result[ride.status]++;
+      if (summary[ride.status] !== undefined) {
+        summary[ride.status]++;
       }
 
       if (ride.status === "completed") {
-        result.earnings += Number(ride.fare || 0);
+        summary.earnings += Number(ride.fare || 0);
       }
     }
 
-    res.json(result);
+    res.json(summary);
   } catch (error) {
     console.error(error);
-
-    res.status(500).json({
-      error: "Could not load dashboard summary"
-    });
+    res.status(500).json({ error: "Could not load summary" });
   }
 });
 
 // =====================================
-// DRIVER MANAGEMENT APIs
+// ADMIN DRIVER MANAGEMENT
 // =====================================
 
-// GET ALL DRIVERS
 app.get("/api/admin/drivers", requireAdmin, async (_req, res) => {
   try {
     res.json(await allDrivers());
   } catch (error) {
     console.error(error);
-
-    res.status(500).json({
-      error: "Could not load drivers"
-    });
+    res.status(500).json({ error: "Could not load drivers" });
   }
 });
 
-// ADD NEW DRIVER
 app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
   try {
     const {
       name,
       phone,
       vehicle_type,
-      vehicle_number
+      vehicle_number,
+      pin
     } = req.body || {};
 
     const driverName = String(name || "").trim();
@@ -446,12 +406,7 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
     const vehicleType = String(vehicle_type || "").trim();
     const vehicleNumber = String(vehicle_number || "").trim();
 
-    if (
-      !driverName ||
-      !driverPhone ||
-      !vehicleType ||
-      !vehicleNumber
-    ) {
+    if (!driverName || !driverPhone || !vehicleType || !vehicleNumber) {
       return res.status(400).json({
         error: "All driver fields are required"
       });
@@ -463,22 +418,31 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
       });
     }
 
+    if (pin !== undefined && !validPin(pin)) {
+      return res.status(400).json({
+        error: "PIN must contain 4 to 6 digits"
+      });
+    }
+
+    const pinData = pin ? makePinHash(String(pin)) : {};
+
     let driver;
 
     if (pool) {
       const result = await pool.query(
         `INSERT INTO drivers
-         (name, phone, vehicle_type, vehicle_number)
-         VALUES ($1, $2, $3, $4)
-         RETURNING *`,
+         (name, phone, vehicle_type, vehicle_number, pin_hash, pin_salt)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         RETURNING id,name,phone,vehicle_type,vehicle_number,status,created_at`,
         [
           driverName,
           driverPhone,
           vehicleType,
-          vehicleNumber
+          vehicleNumber,
+          pinData.pin_hash || null,
+          pinData.pin_salt || null
         ]
       );
-
       driver = result.rows[0];
     } else {
       if (memoryDrivers.some(d => d.phone === driverPhone)) {
@@ -494,16 +458,14 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
         vehicle_type: vehicleType,
         vehicle_number: vehicleNumber,
         status: "active",
+        ...pinData,
         created_at: new Date().toISOString()
       };
 
       memoryDrivers.unshift(driver);
     }
 
-    res.status(201).json({
-      ok: true,
-      driver
-    });
+    res.status(201).json({ ok: true, driver });
   } catch (error) {
     if (error.code === "23505") {
       return res.status(409).json({
@@ -512,22 +474,16 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
     }
 
     console.error(error);
-
-    res.status(500).json({
-      error: "Could not add driver"
-    });
+    res.status(500).json({ error: "Could not add driver" });
   }
 });
 
-// UPDATE DRIVER DETAILS OR STATUS
 app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
 
     if (!/^[0-9]+$/.test(id)) {
-      return res.status(400).json({
-        error: "Invalid driver ID"
-      });
+      return res.status(400).json({ error: "Invalid driver ID" });
     }
 
     const {
@@ -535,65 +491,59 @@ app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
       phone,
       vehicle_type,
       vehicle_number,
-      status
+      status,
+      pin
     } = req.body || {};
 
     const updates = {};
 
     if (name !== undefined) {
       updates.name = String(name).trim();
-
       if (!updates.name) {
-        return res.status(400).json({
-          error: "Driver name cannot be empty"
-        });
+        return res.status(400).json({ error: "Invalid name" });
       }
     }
 
     if (phone !== undefined) {
       updates.phone = String(phone).trim();
-
       if (!/^\+?[0-9]{10,15}$/.test(updates.phone)) {
-        return res.status(400).json({
-          error: "Enter a valid phone number"
-        });
+        return res.status(400).json({ error: "Invalid phone number" });
       }
     }
 
     if (vehicle_type !== undefined) {
       updates.vehicle_type = String(vehicle_type).trim();
-
       if (!updates.vehicle_type) {
-        return res.status(400).json({
-          error: "Vehicle type cannot be empty"
-        });
+        return res.status(400).json({ error: "Invalid vehicle type" });
       }
     }
 
     if (vehicle_number !== undefined) {
       updates.vehicle_number = String(vehicle_number).trim();
-
       if (!updates.vehicle_number) {
-        return res.status(400).json({
-          error: "Vehicle number cannot be empty"
-        });
+        return res.status(400).json({ error: "Invalid vehicle number" });
       }
     }
 
     if (status !== undefined) {
       if (!["active", "inactive"].includes(status)) {
-        return res.status(400).json({
-          error: "Status must be active or inactive"
-        });
+        return res.status(400).json({ error: "Invalid driver status" });
       }
-
       updates.status = status;
     }
 
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({
-        error: "No valid fields provided"
-      });
+    if (pin !== undefined) {
+      if (!validPin(pin)) {
+        return res.status(400).json({
+          error: "PIN must contain 4 to 6 digits"
+        });
+      }
+
+      Object.assign(updates, makePinHash(String(pin)));
+    }
+
+    if (!Object.keys(updates).length) {
+      return res.status(400).json({ error: "No valid fields provided" });
     }
 
     let driver;
@@ -607,27 +557,20 @@ app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
         .join(", ");
 
       const result = await pool.query(
-        `UPDATE drivers
-         SET ${setClause}
+        `UPDATE drivers SET ${setClause}
          WHERE id=$1
-         RETURNING *`,
+         RETURNING id,name,phone,vehicle_type,vehicle_number,status,created_at`,
         [id, ...values]
       );
 
       driver = result.rows[0];
     } else {
-      driver = memoryDrivers.find(
-        d => String(d.id) === String(id)
-      );
+      driver = await getDriver(id);
 
       if (driver) {
-        if (
-          updates.phone &&
-          memoryDrivers.some(
-            d => d.phone === updates.phone &&
-            String(d.id) !== String(id)
-          )
-        ) {
+        if (updates.phone && memoryDrivers.some(
+          d => d.phone === updates.phone && String(d.id) !== String(id)
+        )) {
           return res.status(409).json({
             error: "Driver phone number already exists"
           });
@@ -638,118 +581,338 @@ app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
     }
 
     if (!driver) {
-      return res.status(404).json({
-        error: "Driver not found"
-      });
+      return res.status(404).json({ error: "Driver not found" });
     }
 
-    res.json({
-      ok: true,
-      driver
-    });
+    res.json({ ok: true, driver });
   } catch (error) {
     if (error.code === "23505") {
       return res.status(409).json({
-        error: "Driver phone number already exists"
+        error: "Phone number already exists"
       });
     }
 
     console.error(error);
-
-    res.status(500).json({
-      error: "Could not update driver"
-    });
+    res.status(500).json({ error: "Could not update driver" });
   }
 });
 
 // =====================================
 // ADMIN ASSIGN DRIVER TO RIDE
 // =====================================
-app.patch(
-  "/api/admin/rides/:id/assign",
-  requireAdmin,
-  async (req, res) => {
-    try {
-      const rideId = req.params.id;
-      const driverId = req.body?.driver_id;
 
-      if (!/^[0-9]+$/.test(rideId)) {
+app.patch("/api/admin/rides/:id/assign", requireAdmin, async (req, res) => {
+  try {
+    const rideId = req.params.id;
+    const driverId = String(req.body?.driver_id || "");
+
+    if (!/^[0-9]+$/.test(rideId) || !/^[0-9]+$/.test(driverId)) {
+      return res.status(400).json({ error: "Invalid ride or driver ID" });
+    }
+
+    let ride;
+
+    if (pool) {
+      const driverResult = await pool.query(
+        "SELECT id,name FROM drivers WHERE id=$1 AND status='active'",
+        [driverId]
+      );
+
+      if (!driverResult.rows.length) {
         return res.status(400).json({
-          error: "Invalid ride ID"
+          error: "Driver not found or inactive"
         });
       }
 
-      if (!/^[0-9]+$/.test(String(driverId || ""))) {
+      const driver = driverResult.rows[0];
+
+      const result = await pool.query(
+        `UPDATE rides
+         SET driver_id=$2, driver_name=$3
+         WHERE id=$1 AND status='requested'
+         RETURNING *`,
+        [rideId, driver.id, driver.name]
+      );
+
+      ride = result.rows[0];
+    } else {
+      const driver = memoryDrivers.find(
+        d => String(d.id) === driverId && d.status === "active"
+      );
+
+      if (!driver) {
         return res.status(400).json({
-          error: "Valid driver ID is required"
+          error: "Driver not found or inactive"
         });
+      }
+
+      ride = memoryRides.find(r => String(r.id) === rideId);
+
+      if (!ride) {
+        return res.status(404).json({ error: "Ride not found" });
+      }
+
+      if (ride.status !== "requested") {
+        return res.status(400).json({
+          error: "Only requested rides can be assigned"
+        });
+      }
+
+      ride.driver_id = driver.id;
+      ride.driver_name = driver.name;
+    }
+
+    if (!ride) {
+      return res.status(404).json({
+        error: "Ride not found or not assignable"
+      });
+    }
+
+    io.emit("rides:update", await allRides());
+
+    res.json({
+      ok: true,
+      message: "Driver assigned successfully",
+      ride
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not assign driver" });
+  }
+});
+
+// =====================================
+// DRIVER LOGIN
+// =====================================
+
+app.post("/api/driver/login", async (req, res) => {
+  try {
+    const ip = req.ip || "unknown";
+
+    if (!checkLoginLimit("driver:" + ip)) {
+      return res.status(429).json({
+        error: "Too many attempts. Try again later."
+      });
+    }
+
+    const phone = String(req.body?.phone || "").trim();
+    const pin = String(req.body?.pin || "");
+
+    if (!phone || !validPin(pin)) {
+      return res.status(400).json({
+        error: "Enter phone number and a valid PIN"
+      });
+    }
+
+    let driver;
+
+    if (pool) {
+      const result = await pool.query(
+        "SELECT * FROM drivers WHERE phone=$1",
+        [phone]
+      );
+      driver = result.rows[0];
+    } else {
+      driver = memoryDrivers.find(d => d.phone === phone);
+    }
+
+    if (
+      !driver ||
+      driver.status !== "active" ||
+      !driver.pin_hash ||
+      !driver.pin_salt
+    ) {
+      return res.status(401).json({
+        error: "Invalid login details or PIN not configured"
+      });
+    }
+
+    const submittedHash = hashPin(pin, driver.pin_salt);
+
+    if (!safeEqual(submittedHash, driver.pin_hash)) {
+      return res.status(401).json({
+        error: "Incorrect phone number or PIN"
+      });
+    }
+
+    loginAttempts.delete("driver:" + ip);
+
+    setCookie(
+      res,
+      DRIVER_COOKIE,
+      makeSession({
+        role: "driver",
+        driverId: String(driver.id)
+      })
+    );
+
+    res.json({
+      ok: true,
+      driver: {
+        id: driver.id,
+        name: driver.name,
+        phone: driver.phone,
+        vehicle_type: driver.vehicle_type,
+        vehicle_number: driver.vehicle_number
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Driver login failed" });
+  }
+});
+
+// CHECK DRIVER SESSION
+app.get("/api/driver/me", requireDriver, async (req, res) => {
+  try {
+    const driver = await getDriver(req.driverId);
+
+    if (!driver || driver.status !== "active") {
+      clearCookie(res, DRIVER_COOKIE);
+      return res.status(401).json({ error: "Driver account inactive" });
+    }
+
+    res.json({
+      ok: true,
+      driver: {
+        id: driver.id,
+        name: driver.name,
+        phone: driver.phone,
+        vehicle_type: driver.vehicle_type,
+        vehicle_number: driver.vehicle_number
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not check driver session" });
+  }
+});
+
+// DRIVER LOGOUT
+app.post("/api/driver/logout", requireDriver, (_req, res) => {
+  clearCookie(res, DRIVER_COOKIE);
+  res.json({ ok: true });
+});
+
+// DRIVER ASSIGNED RIDES
+app.get("/api/driver/rides", requireDriver, async (req, res) => {
+  try {
+    if (pool) {
+      const result = await pool.query(
+        `SELECT id,customer_name,pickup,dropoff,driver_name,
+         driver_id,status,fare,created_at
+         FROM rides
+         WHERE driver_id=$1
+         ORDER BY created_at DESC`,
+        [req.driverId]
+      );
+
+      return res.json(result.rows);
+    }
+
+    res.json(
+      memoryRides.filter(
+        r => String(r.driver_id) === req.driverId
+      )
+    );
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load assigned rides" });
+  }
+});
+
+// DRIVER EARNINGS
+app.get("/api/driver/earnings", requireDriver, async (req, res) => {
+  try {
+    if (pool) {
+      const result = await pool.query(
+        `SELECT
+         COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides,
+         COALESCE(SUM(fare) FILTER (WHERE status='completed'),0)::int AS total_earnings
+         FROM rides WHERE driver_id=$1`,
+        [req.driverId]
+      );
+
+      return res.json(result.rows[0]);
+    }
+
+    const completed = memoryRides.filter(
+      r => String(r.driver_id) === req.driverId &&
+           r.status === "completed"
+    );
+
+    res.json({
+      completed_rides: completed.length,
+      total_earnings: completed.reduce(
+        (sum, ride) => sum + Number(ride.fare || 0), 0
+      )
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load earnings" });
+  }
+});
+
+// DRIVER UPDATE RIDE STATUS
+app.patch(
+  "/api/driver/rides/:id/status",
+  requireDriver,
+  async (req, res) => {
+    try {
+      const rideId = req.params.id;
+      const newStatus = String(req.body?.status || "");
+
+      if (!/^[0-9]+$/.test(rideId)) {
+        return res.status(400).json({ error: "Invalid ride ID" });
+      }
+
+      const transitions = {
+        requested: "accepted",
+        accepted: "started",
+        started: "completed"
+      };
+
+      if (!Object.values(transitions).includes(newStatus)) {
+        return res.status(400).json({ error: "Invalid ride status" });
       }
 
       let ride;
 
       if (pool) {
-        const driverResult = await pool.query(
-          `SELECT id, name
-           FROM drivers
-           WHERE id=$1 AND status='active'`,
-          [driverId]
-        );
-
-        if (!driverResult.rows.length) {
-          return res.status(400).json({
-            error: "Driver not found or inactive"
-          });
-        }
-
-        const driver = driverResult.rows[0];
-
         const result = await pool.query(
           `UPDATE rides
-           SET driver_id=$2,
-               driver_name=$3
+           SET status=$3
            WHERE id=$1
-           AND status='requested'
+           AND driver_id=$2
+           AND status=$4
            RETURNING *`,
-          [rideId, driver.id, driver.name]
+          [
+            rideId,
+            req.driverId,
+            newStatus,
+            Object.keys(transitions).find(
+              key => transitions[key] === newStatus
+            )
+          ]
         );
 
         ride = result.rows[0];
-
       } else {
-        const driver = memoryDrivers.find(
-          d => String(d.id) === String(driverId) &&
-               d.status === "active"
-        );
-
-        if (!driver) {
-          return res.status(400).json({
-            error: "Driver not found or inactive"
-          });
-        }
-
         ride = memoryRides.find(
-          r => String(r.id) === String(rideId)
+          r => String(r.id) === rideId &&
+               String(r.driver_id) === req.driverId
         );
 
-        if (!ride) {
-          return res.status(404).json({
-            error: "Ride not found"
-          });
+        if (ride && transitions[ride.status] === newStatus) {
+          ride.status = newStatus;
+        } else {
+          ride = null;
         }
-
-        if (ride.status !== "requested") {
-          return res.status(400).json({
-            error: "Only requested rides can be assigned"
-          });
-        }
-
-        ride.driver_id = driver.id;
-        ride.driver_name = driver.name;
       }
 
       if (!ride) {
-        return res.status(404).json({
-          error: "Ride not found or not assignable"
+        return res.status(400).json({
+          error: "Ride not assigned to you or invalid status transition"
         });
       }
 
@@ -757,56 +920,56 @@ app.patch(
 
       res.json({
         ok: true,
-        message: "Driver assigned successfully",
+        message: "Ride status updated",
         ride
       });
-
     } catch (error) {
       console.error(error);
-
-      res.status(500).json({
-        error: "Could not assign driver"
-      });
+      res.status(500).json({ error: "Could not update ride status" });
     }
   }
 );
 
-// HEALTH CHECK
+// =====================================
+// PUBLIC CUSTOMER APIs
+// =====================================
+
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
-    database: pool
-      ? "postgres-configured"
-      : "demo-memory-mode"
+    database: pool ? "postgres-configured" : "demo-memory-mode"
   });
 });
 
-// GET RIDES
+// Public ride list retained for existing customer app compatibility.
+// A later customer-authentication step should restrict personal ride data.
 app.get("/api/rides", async (_req, res) => {
   try {
     res.json(await allRides());
   } catch (error) {
     console.error(error);
-
-    res.status(500).json({
-      error: "Could not load rides"
-    });
+    res.status(500).json({ error: "Could not load rides" });
   }
 });
 
-// CREATE RIDE
 app.post("/api/rides", async (req, res) => {
   try {
-    const {
-      customer_name,
-      pickup,
-      dropoff
-    } = req.body || {};
+    const customerName = String(req.body?.customer_name || "").trim();
+    const pickup = String(req.body?.pickup || "").trim();
+    const dropoff = String(req.body?.dropoff || "").trim();
 
-    if (!customer_name || !pickup || !dropoff) {
+    if (!customerName || !pickup || !dropoff) {
       return res.status(400).json({
         error: "Name, pickup and drop-off are required"
       });
+    }
+
+    if (
+      customerName.length > 100 ||
+      pickup.length > 250 ||
+      dropoff.length > 250
+    ) {
+      return res.status(400).json({ error: "Booking details are too long" });
     }
 
     let ride;
@@ -814,17 +977,17 @@ app.post("/api/rides", async (req, res) => {
     if (pool) {
       const result = await pool.query(
         `INSERT INTO rides
-         (customer_name, pickup, dropoff, fare)
-         VALUES($1, $2, $3, 99)
+         (customer_name,pickup,dropoff,fare)
+         VALUES ($1,$2,$3,99)
          RETURNING *`,
-        [customer_name, pickup, dropoff]
+        [customerName, pickup, dropoff]
       );
 
       ride = result.rows[0];
     } else {
       ride = {
         id: Date.now(),
-        customer_name,
+        customer_name: customerName,
         pickup,
         dropoff,
         driver_id: null,
@@ -842,58 +1005,37 @@ app.post("/api/rides", async (req, res) => {
     res.status(201).json(ride);
   } catch (error) {
     console.error(error);
-
-    res.status(500).json({
-      error: "Could not create booking"
-    });
+    res.status(500).json({ error: "Could not create booking" });
   }
 });
 
-// UPDATE RIDE
-app.patch("/api/rides/:id", async (req, res) => {
-  try {
-    const {
-      status,
-      driver_name
-    } = req.body || {};
-
-    const ride = await updateRide(
-      req.params.id,
-      status,
-      driver_name
-    );
-
-    if (!ride) {
-      return res.status(404).json({
-        error: "Ride not found"
-      });
-    }
-
-    io.emit("rides:update", await allRides());
-
-    res.json(ride);
-  } catch (error) {
-    res.status(400).json({
-      error: error.message
-    });
-  }
+// Old unauthenticated status update route intentionally disabled.
+app.patch("/api/rides/:id", (_req, res) => {
+  res.status(403).json({
+    error: "Direct ride updates are disabled. Use authenticated driver or admin actions."
+  });
 });
 
-// ADMIN DASHBOARD PAGE
+// =====================================
+// PAGES
+// =====================================
+
 app.get("/admin", (_req, res) => {
-  res.sendFile(
-    path.join(__dirname, "public", "admin.html")
-  );
+  res.sendFile(path.join(__dirname, "public", "admin.html"));
 });
 
-// MAIN APP PAGE
+app.get("/driver", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "driver.html"));
+});
+
 app.get("*", (_req, res) => {
-  res.sendFile(
-    path.join(__dirname, "public", "index.html")
-  );
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+// =====================================
 // START SERVER
+// =====================================
+
 initDb()
   .then(() => {
     server.listen(port, () => {
