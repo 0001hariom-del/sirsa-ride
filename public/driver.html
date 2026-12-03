@@ -1,0 +1,293 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sirsa Ride | Driver Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:#0759c7;color:white;padding:20px}
+header h2{margin:0}
+header p{margin:7px 0 0}
+main{max-width:850px;margin:20px auto;padding:0 14px}
+.card{background:white;border-radius:13px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #0000000c}
+input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:8px;margin:8px 0 14px;font-size:16px}
+button{border:0;padding:12px 16px;border-radius:8px;background:#0759c7;color:white;font-weight:bold;cursor:pointer;margin:4px}
+button:disabled{opacity:.5}
+.green{background:#15803d}
+.red{background:#dc2626}
+.grey{background:#475569}
+.hidden{display:none}
+.ride{border:1px solid #e2e8f0;border-radius:10px;padding:15px;margin:12px 0}
+.ride h3{margin-top:0}
+.status{display:inline-block;padding:6px 10px;border-radius:20px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:bold}
+.message{padding:12px;background:#dbeafe;color:#1e40af;border-radius:8px;margin:10px 0}
+.error{background:#fee2e2;color:#991b1b}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:#eff6ff;padding:15px;border-radius:9px}
+.stat strong{display:block;font-size:24px;margin-top:8px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+footer{text-align:center;padding:20px;color:#64748b}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🚖 SIRSA RIDE</h2>
+<p>अपनी सवारी • अपना शहर • अपना ऐप</p>
+</header>
+
+<main>
+
+<section class="card" id="loginSection">
+<h3>🚕 Driver Login</h3>
+<div id="loginMessage"></div>
+<form id="loginForm">
+<label>मोबाइल नंबर</label>
+<input id="phone" type="tel" inputmode="numeric" placeholder="Registered mobile number" required>
+<label>Driver PIN</label>
+<input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="4 से 6 अंकों का PIN" required>
+<button type="submit" id="loginButton">Login</button>
+</form>
+</section>
+
+<section id="dashboard" class="hidden">
+
+<div class="card">
+<div class="top">
+<div>
+<h3 id="driverName">Driver Dashboard</h3>
+<div id="driverPhone"></div>
+</div>
+<button class="red" id="logoutButton">Logout</button>
+</div>
+</div>
+
+<div class="card">
+<h3>💰 मेरी कमाई</h3>
+<div class="stats">
+<div class="stat">पूरी हुई राइड
+<strong id="completedCount">0</strong>
+</div>
+<div class="stat">कुल कमाई
+<strong id="totalEarnings">₹0</strong>
+</div>
+</div>
+</div>
+
+<div class="card">
+<div class="top">
+<h3>📋 मेरी Bookings</h3>
+<button class="grey" id="refreshButton">Refresh ↻</button>
+</div>
+<div id="ridesMessage"></div>
+<div id="ridesList">Loading...</div>
+</div>
+
+</section>
+
+</main>
+
+<footer>© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+async function api(url, options={}) {
+  const response = await fetch(url,{
+    ...options,
+    credentials:"same-origin",
+    headers:{
+      "Content-Type":"application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  let data={};
+  try { data=await response.json(); } catch(e){}
+
+  if(!response.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+function message(element,text,error=false){
+  element.innerHTML="";
+  const div=document.createElement("div");
+  div.className="message"+(error?" error":"");
+  div.textContent=text;
+  element.appendChild(div);
+}
+
+function showDashboard(driver){
+  $("loginSection").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  $("driverName").textContent="🚕 "+(driver.name || "Driver Dashboard");
+  $("driverPhone").textContent=driver.phone || "";
+  loadDashboard();
+}
+
+async function loadDashboard(){
+  await Promise.all([loadRides(),loadEarnings()]);
+}
+
+async function loadRides(){
+  $("ridesList").textContent="Loading bookings...";
+  $("ridesMessage").innerHTML="";
+
+  try{
+    const rides=await api("/api/driver/rides");
+    $("ridesList").innerHTML="";
+
+    if(!rides.length){
+      $("ridesList").textContent="अभी कोई Booking नहीं मिली।";
+      return;
+    }
+
+    rides.forEach(ride=>{
+      const card=document.createElement("div");
+      card.className="ride";
+
+      const heading=document.createElement("h3");
+      heading.textContent="Booking #"+ride.id;
+      card.appendChild(heading);
+
+      const fields=[
+        ["Customer",ride.customer_name],
+        ["Pickup",ride.pickup],
+        ["Drop",ride.dropoff],
+        ["Fare","₹"+ride.fare],
+        ["Driver",ride.driver_name]
+      ];
+
+      fields.forEach(([label,value])=>{
+        const p=document.createElement("p");
+        const b=document.createElement("b");
+        b.textContent=label+": ";
+        p.appendChild(b);
+        p.appendChild(document.createTextNode(value ?? "—"));
+        card.appendChild(p);
+      });
+
+      const badge=document.createElement("span");
+      badge.className="status";
+      badge.textContent=String(ride.status).toUpperCase();
+      card.appendChild(badge);
+
+      card.appendChild(document.createElement("br"));
+      card.appendChild(document.createElement("br"));
+
+      let next="";
+      let text="";
+
+      if(ride.status==="requested"){
+        next="accepted";
+        text="Accept Ride";
+      }else if(ride.status==="accepted"){
+        next="started";
+        text="Start Ride";
+      }else if(ride.status==="started"){
+        next="completed";
+        text="Complete Ride";
+      }
+
+      if(next){
+        const btn=document.createElement("button");
+        btn.textContent=text;
+        if(next==="completed")btn.className="green";
+        btn.onclick=()=>updateStatus(ride.id,next,btn);
+        card.appendChild(btn);
+      }else if(ride.status==="completed"){
+        const done=document.createElement("b");
+        done.textContent="✓ यात्रा पूरी हुई";
+        done.style.color="#15803d";
+        card.appendChild(done);
+      }
+
+      $("ridesList").appendChild(card);
+    });
+  }catch(error){
+    $("ridesList").textContent="";
+    message($("ridesMessage"),error.message,true);
+  }
+}
+
+async function updateStatus(id,status,button){
+  button.disabled=true;
+  const old=button.textContent;
+  button.textContent="Please wait...";
+
+  try{
+    await api("/api/driver/rides/"+encodeURIComponent(id)+"/status",{
+      method:"PATCH",
+      body:JSON.stringify({status})
+    });
+    message($("ridesMessage"),"Ride status successfully updated.");
+    await loadDashboard();
+  }catch(error){
+    message($("ridesMessage"),error.message,true);
+    button.disabled=false;
+    button.textContent=old;
+  }
+}
+
+async function loadEarnings(){
+  try{
+    const data=await api("/api/driver/earnings");
+    $("completedCount").textContent=data.completed_rides ?? 0;
+    $("totalEarnings").textContent="₹"+Number(data.total_earnings ?? 0);
+  }catch(error){
+    console.error(error);
+  }
+}
+
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const btn=$("loginButton");
+  btn.disabled=true;
+  btn.textContent="Logging in...";
+  $("loginMessage").innerHTML="";
+
+  try{
+    const data=await api("/api/driver/login",{
+      method:"POST",
+      body:JSON.stringify({
+        phone:$("phone").value.trim(),
+        pin:$("pin").value.trim()
+      })
+    });
+    showDashboard(data.driver);
+  }catch(error){
+    message($("loginMessage"),error.message,true);
+  }finally{
+    btn.disabled=false;
+    btn.textContent="Login";
+  }
+});
+
+$("logoutButton").onclick=async()=>{
+  try{
+    await api("/api/driver/logout",{method:"POST"});
+  }catch(error){}
+  $("dashboard").classList.add("hidden");
+  $("loginSection").classList.remove("hidden");
+  $("pin").value="";
+};
+
+$("refreshButton").onclick=loadDashboard;
+
+async function checkSession(){
+  try{
+    const data=await api("/api/driver/me");
+    if(data.driver)showDashboard(data.driver);
+  }catch(error){
+    console.log("Driver not logged in");
+  }
+}
+
+checkSession();
+</script>
+
+</body>
+</html>
