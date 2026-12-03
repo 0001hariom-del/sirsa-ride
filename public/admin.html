@@ -5,7 +5,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sirsa Ride | Admin Dashboard</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
@@ -24,7 +23,7 @@ button.success{background:#15803d}
 .card small{color:#64748b}
 .card h2{margin:10px 0 0;font-size:26px}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:800px}
+table{width:100%;border-collapse:collapse;min-width:850px}
 th,td{text-align:left;padding:12px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
 th{background:#eff6ff}
 .hidden{display:none}
@@ -37,137 +36,112 @@ th{background:#eff6ff}
 .section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .assign-box{min-width:180px}
 .assign-box select{min-width:170px;margin:3px 0}
-.assign-box button{white-space:nowrap}
 .assigned{color:#15803d;font-weight:bold}
 .small-text{font-size:12px;color:#64748b}
 </style>
 </head>
-
 <body>
 <header>
-  <h2>Sirsa Ride — Admin Panel</h2>
-  <p>Manage bookings, drivers and rides</p>
+<h2>Sirsa Ride — Admin Panel</h2>
+<p>Manage bookings, drivers and rides</p>
 </header>
 
 <main>
+<section id="loginPanel" class="panel">
+<h2>Admin Login</h2>
+<form id="loginForm">
+<input id="password" type="password" placeholder="Enter admin password" required>
+<button type="submit">Login</button>
+</form>
+<p id="message"></p>
+</section>
 
-  <section id="loginPanel" class="panel">
-    <h2>Admin Login</h2>
-    <form id="loginForm">
-      <input id="password" type="password" placeholder="Enter admin password" required>
-      <button type="submit">Login</button>
-    </form>
-    <p id="message"></p>
-  </section>
+<section id="dashboard" class="hidden">
+<div class="panel">
+<h2>Dashboard Overview</h2>
+<button id="refreshBtn">Refresh Data</button>
+<button id="logoutBtn" class="danger">Logout</button>
+<p id="updatedAt"></p>
+</div>
 
-  <section id="dashboard" class="hidden">
+<div class="cards">
+<div class="card"><small>Total Rides</small><h2 id="total">0</h2></div>
+<div class="card"><small>Pending</small><h2 id="requested">0</h2></div>
+<div class="card"><small>Accepted</small><h2 id="accepted">0</h2></div>
+<div class="card"><small>Ongoing</small><h2 id="started">0</h2></div>
+<div class="card"><small>Completed</small><h2 id="completed">0</h2></div>
+<div class="card"><small>Cancelled</small><h2 id="cancelled">0</h2></div>
+<div class="card"><small>Total Earnings</small><h2 id="earnings">₹0</h2></div>
+</div>
 
-    <div class="panel">
-      <h2>Dashboard Overview</h2>
-      <button id="refreshBtn">Refresh Data</button>
-      <button id="logoutBtn" class="danger">Logout</button>
-      <p id="updatedAt"></p>
-    </div>
+<div class="panel" style="margin-top:20px">
+<h2>All Ride Bookings</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>ID</th><th>Customer</th><th>Pickup</th><th>Drop</th>
+<th>Driver</th><th>Status</th><th>Fare</th><th>Assign Driver</th>
+</tr>
+</thead>
+<tbody id="ridesBody">
+<tr><td colspan="8">Loading...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
 
-    <div class="cards">
-      <div class="card"><small>Total Rides</small><h2 id="total">0</h2></div>
-      <div class="card"><small>Pending</small><h2 id="requested">0</h2></div>
-      <div class="card"><small>Accepted</small><h2 id="accepted">0</h2></div>
-      <div class="card"><small>Ongoing</small><h2 id="started">0</h2></div>
-      <div class="card"><small>Completed</small><h2 id="completed">0</h2></div>
-      <div class="card"><small>Cancelled</small><h2 id="cancelled">0</h2></div>
-      <div class="card"><small>Total Earnings</small><h2 id="earnings">₹0</h2></div>
-    </div>
+<div class="panel" style="margin-top:20px">
+<div class="section-title">
+<h2>Driver Management</h2>
+<button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
+</div>
 
-    <!-- ALL RIDES -->
-    <div class="panel" style="margin-top:20px">
-      <h2>All Ride Bookings</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Customer</th>
-              <th>Pickup</th>
-              <th>Drop</th>
-              <th>Driver</th>
-              <th>Status</th>
-              <th>Fare</th>
-              <th>Assign Driver</th>
-            </tr>
-          </thead>
-          <tbody id="ridesBody">
-            <tr><td colspan="8">Loading...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+<h3>Add New Driver</h3>
+<form id="driverForm">
+<div class="driver-form">
+<input id="driverName" type="text" placeholder="Driver full name" required>
+<input id="driverPhone" type="tel" placeholder="Mobile number" required>
+<select id="vehicleType" required>
+<option value="">Select vehicle type</option>
+<option value="Bike">Bike</option>
+<option value="Auto">Auto</option>
+<option value="Car">Car</option>
+</select>
+<input id="vehicleNumber" type="text" placeholder="Vehicle number" required>
+<input id="driverPin" type="password" inputmode="numeric" minlength="4" maxlength="6" pattern="[0-9]{4,6}" placeholder="Set 4–6 digit Login PIN" required>
+</div>
+<p class="small-text">Driver अपने मोबाइल नंबर और इस PIN से Login करेगा। PIN किसी के साथ साझा न करें।</p>
+<button type="submit" id="addDriverBtn">Add Driver</button>
+</form>
+<p id="driverMessage" class="form-message"></p>
 
-    <!-- DRIVER MANAGEMENT -->
-    <div class="panel" style="margin-top:20px">
-      <div class="section-title">
-        <h2>Driver Management</h2>
-        <button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
-      </div>
-
-      <h3>Add New Driver</h3>
-
-      <form id="driverForm">
-        <div class="driver-form">
-          <input id="driverName" type="text" placeholder="Driver full name" required>
-          <input id="driverPhone" type="tel" placeholder="Mobile number" required>
-          <select id="vehicleType" required>
-            <option value="">Select vehicle type</option>
-            <option value="Bike">Bike</option>
-            <option value="Auto">Auto</option>
-            <option value="Car">Car</option>
-          </select>
-          <input id="vehicleNumber" type="text" placeholder="Vehicle number" required>
-        </div>
-
-        <button type="submit" id="addDriverBtn">Add Driver</button>
-      </form>
-
-      <p id="driverMessage" class="form-message"></p>
-
-      <h3>Registered Drivers</h3>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Name</th>
-              <th>Mobile</th>
-              <th>Vehicle</th>
-              <th>Vehicle Number</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="driversBody">
-            <tr><td colspan="7">Loading drivers...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-  </section>
+<h3>Registered Drivers</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>ID</th><th>Name</th><th>Mobile</th><th>Vehicle</th>
+<th>Vehicle Number</th><th>Status</th><th>Actions</th>
+</tr>
+</thead>
+<tbody id="driversBody">
+<tr><td colspan="7">Loading drivers...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-
 let allDrivers = [];
 let allRides = [];
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[char]);
 }
 
@@ -180,13 +154,8 @@ async function api(url, options = {}) {
       ...(options.headers || {})
     }
   });
-
   const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(data.error || "Request failed");
-  }
-
+  if (!response.ok) throw new Error(data.error || "Request failed");
   return data;
 }
 
@@ -200,7 +169,6 @@ function showLogin() {
   $("loginPanel").classList.remove("hidden");
 }
 
-// RENDER RIDES AND ASSIGNMENT OPTIONS
 function renderRides() {
   const activeDrivers = allDrivers.filter(
     driver => String(driver.status).toLowerCase() === "active"
@@ -208,51 +176,75 @@ function renderRides() {
 
   $("ridesBody").innerHTML = allRides.length
     ? allRides.map(ride => {
-        const isPending = String(ride.status).toLowerCase() === "requested";
+      const pending = String(ride.status).toLowerCase() === "requested";
+      let assignment = '<span class="small-text">Not available</span>';
 
-        let assignmentHTML = '<span class="small-text">Not available</span>';
+      if (pending && activeDrivers.length) {
+        assignment = `
+          <div class="assign-box">
+            <select id="driver-select-${escapeHTML(ride.id)}">
+              <option value="">Select active driver</option>
+              ${activeDrivers.map(driver => `
+                <option value="${escapeHTML(driver.id)}">
+                  ${escapeHTML(driver.name)} - ${escapeHTML(driver.vehicle_type)}
+                </option>
+              `).join("")}
+            </select>
+            <button class="success" data-action="assign"
+              data-id="${escapeHTML(ride.id)}">Assign</button>
+          </div>`;
+      } else if (pending) {
+        assignment = '<span class="small-text">No active drivers</span>';
+      } else if (ride.driver_name) {
+        assignment = '<span class="assigned">Assigned</span>';
+      }
 
-        if (isPending && activeDrivers.length) {
-          assignmentHTML = `
-            <div class="assign-box">
-              <select id="driver-select-${escapeHTML(ride.id)}">
-                <option value="">Select active driver</option>
-                ${activeDrivers.map(driver => `
-                  <option value="${escapeHTML(driver.id)}">
-                    ${escapeHTML(driver.name)} - ${escapeHTML(driver.vehicle_type)}
-                  </option>
-                `).join("")}
-              </select>
-              <button class="success"
-                data-action="assign"
-                data-id="${escapeHTML(ride.id)}">
-                Assign
-              </button>
-            </div>
-          `;
-        } else if (isPending) {
-          assignmentHTML = '<span class="small-text">No active drivers. Activate a driver first.</span>';
-        } else if (ride.driver_name) {
-          assignmentHTML = '<span class="assigned">Assigned</span>';
-        }
-
-        return `
-          <tr>
-            <td>${escapeHTML(ride.id)}</td>
-            <td>${escapeHTML(ride.customer_name)}</td>
-            <td>${escapeHTML(ride.pickup)}</td>
-            <td>${escapeHTML(ride.dropoff)}</td>
-            <td>${escapeHTML(ride.driver_name || "Not assigned")}</td>
-            <td class="status">${escapeHTML(ride.status)}</td>
-            <td>₹${escapeHTML(ride.fare)}</td>
-            <td>${assignmentHTML}</td>
-          </tr>
-        `;
-      }).join("")
+      return `
+        <tr>
+          <td>${escapeHTML(ride.id)}</td>
+          <td>${escapeHTML(ride.customer_name)}</td>
+          <td>${escapeHTML(ride.pickup)}</td>
+          <td>${escapeHTML(ride.dropoff)}</td>
+          <td>${escapeHTML(ride.driver_name || "Not assigned")}</td>
+          <td class="status">${escapeHTML(ride.status)}</td>
+          <td>₹${escapeHTML(ride.fare)}</td>
+          <td>${assignment}</td>
+        </tr>`;
+    }).join("")
     : '<tr><td colspan="8">No bookings yet</td></tr>';
 }
 
-// LOAD DASHBOARD
+function renderDrivers() {
+  $("driversBody").innerHTML = allDrivers.length
+    ? allDrivers.map(driver => {
+      const active = String(driver.status).toLowerCase() === "active";
+      return `
+        <tr>
+          <td>${escapeHTML(driver.id)}</td>
+          <td>${escapeHTML(driver.name)}</td>
+          <td>${escapeHTML(driver.phone)}</td>
+          <td>${escapeHTML(driver.vehicle_type)}</td>
+          <td>${escapeHTML(driver.vehicle_number)}</td>
+          <td class="status ${active ? "active" : "inactive"}">
+            ${escapeHTML(driver.status)}
+          </td>
+          <td>
+            <button class="secondary" data-action="edit"
+              data-id="${escapeHTML(driver.id)}">Edit</button>
+            <button class="secondary" data-action="pin"
+              data-id="${escapeHTML(driver.id)}">Reset PIN</button>
+            <button class="${active ? "danger" : "success"}"
+              data-action="toggle"
+              data-id="${escapeHTML(driver.id)}"
+              data-status="${active ? "active" : "inactive"}">
+              ${active ? "Deactivate" : "Activate"}
+            </button>
+          </td>
+        </tr>`;
+    }).join("")
+    : '<tr><td colspan="7">No drivers registered yet</td></tr>';
+}
+
 async function loadDashboard() {
   try {
     const [summary, rides, drivers] = await Promise.all([
@@ -262,68 +254,24 @@ async function loadDashboard() {
     ]);
 
     ["total","requested","accepted","started","completed","cancelled"]
-      .forEach(key => {
-        $(key).textContent = summary[key] ?? 0;
-      });
+      .forEach(key => $(key).textContent = summary[key] ?? 0);
 
     $("earnings").textContent =
       "₹" + Number(summary.earnings || 0).toLocaleString("en-IN");
 
     allRides = rides;
     allDrivers = drivers;
-
     renderRides();
     renderDrivers();
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
-
   } catch (error) {
     $("message").textContent = error.message;
   }
 }
 
-// RENDER DRIVERS
-function renderDrivers() {
-  $("driversBody").innerHTML = allDrivers.length
-    ? allDrivers.map(driver => {
-        const isActive = String(driver.status).toLowerCase() === "active";
-
-        return `
-          <tr>
-            <td>${escapeHTML(driver.id)}</td>
-            <td>${escapeHTML(driver.name)}</td>
-            <td>${escapeHTML(driver.phone)}</td>
-            <td>${escapeHTML(driver.vehicle_type)}</td>
-            <td>${escapeHTML(driver.vehicle_number)}</td>
-            <td class="status ${isActive ? "active" : "inactive"}">
-              ${escapeHTML(driver.status)}
-            </td>
-            <td>
-              <button class="secondary"
-                data-action="edit"
-                data-id="${escapeHTML(driver.id)}">
-                Edit
-              </button>
-
-              <button class="${isActive ? "danger" : "success"}"
-                data-action="toggle"
-                data-id="${escapeHTML(driver.id)}"
-                data-status="${isActive ? "active" : "inactive"}">
-                ${isActive ? "Deactivate" : "Activate"}
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join("")
-    : '<tr><td colspan="7">No drivers registered yet</td></tr>';
-}
-
-// LOAD DRIVERS
 async function loadDrivers() {
-  $("driversBody").innerHTML =
-    '<tr><td colspan="7">Loading drivers...</td></tr>';
-
   try {
     allDrivers = await api("/api/admin/drivers");
     renderDrivers();
@@ -334,23 +282,16 @@ async function loadDrivers() {
   }
 }
 
-// ASSIGN DRIVER TO RIDE
+// ASSIGN RIDE
 $("ridesBody").addEventListener("click", async event => {
   const button = event.target.closest('button[data-action="assign"]');
   if (!button) return;
 
   const rideId = button.dataset.id;
-  const select = $(`driver-select-${rideId}`);
-  const driverId = select?.value;
+  const driverId = $(`driver-select-${rideId}`)?.value;
 
-  if (!driverId) {
-    alert("Please select an active driver first.");
-    return;
-  }
-
-  if (!confirm("Are you sure you want to assign this driver to the ride?")) {
-    return;
-  }
+  if (!driverId) return alert("Please select a driver.");
+  if (!confirm("Assign this driver to the ride?")) return;
 
   button.disabled = true;
   button.textContent = "Assigning...";
@@ -358,14 +299,10 @@ $("ridesBody").addEventListener("click", async event => {
   try {
     await api(`/api/admin/rides/${encodeURIComponent(rideId)}/assign`, {
       method: "PATCH",
-      body: JSON.stringify({
-        driver_id: driverId
-      })
+      body: JSON.stringify({ driver_id: driverId })
     });
-
     alert("Driver assigned successfully!");
     await loadDashboard();
-
   } catch (error) {
     alert(error.message);
     button.disabled = false;
@@ -373,9 +310,14 @@ $("ridesBody").addEventListener("click", async event => {
   }
 });
 
-// ADD DRIVER
+// ADD DRIVER WITH PIN
 $("driverForm").addEventListener("submit", async event => {
   event.preventDefault();
+
+  const pin = $("driverPin").value;
+  if (!/^[0-9]{4,6}$/.test(pin)) {
+    return alert("PIN must contain 4 to 6 digits.");
+  }
 
   $("driverMessage").textContent = "Adding driver...";
   $("driverMessage").style.color = "#64748b";
@@ -385,7 +327,8 @@ $("driverForm").addEventListener("submit", async event => {
     name: $("driverName").value.trim(),
     phone: $("driverPhone").value.trim(),
     vehicle_type: $("vehicleType").value,
-    vehicle_number: $("vehicleNumber").value.trim().toUpperCase()
+    vehicle_number: $("vehicleNumber").value.trim().toUpperCase(),
+    pin
   };
 
   try {
@@ -396,20 +339,19 @@ $("driverForm").addEventListener("submit", async event => {
 
     $("driverForm").reset();
     $("driverMessage").style.color = "#15803d";
-    $("driverMessage").textContent = "Driver added successfully!";
+    $("driverMessage").textContent =
+      "Driver added successfully. Share the PIN securely with the driver.";
 
     await loadDashboard();
-
   } catch (error) {
     $("driverMessage").style.color = "#dc2626";
     $("driverMessage").textContent = error.message;
-
   } finally {
     $("addDriverBtn").disabled = false;
   }
 });
 
-// DRIVER EDIT AND ACTIVE/INACTIVE
+// EDIT, RESET PIN, ACTIVATE/DEACTIVATE
 $("driversBody").addEventListener("click", async event => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
@@ -419,25 +361,20 @@ $("driversBody").addEventListener("click", async event => {
 
   try {
     if (action === "edit") {
-      const current = allDrivers.find(driver => String(driver.id) === String(id));
+      const current = allDrivers.find(d => String(d.id) === String(id));
+      if (!current) return;
 
-      const name = prompt("Enter driver name:", current?.name || "");
+      const name = prompt("Driver name:", current.name);
       if (name === null) return;
 
-      const phone = prompt("Enter mobile number:", current?.phone || "");
+      const phone = prompt("Mobile number:", current.phone);
       if (phone === null) return;
 
-      const vehicleType = prompt("Enter vehicle type (Bike, Auto, Car):", current?.vehicle_type || "");
+      const vehicleType = prompt("Vehicle type:", current.vehicle_type);
       if (vehicleType === null) return;
 
-      const vehicleNumber = prompt("Enter vehicle number:", current?.vehicle_number || "");
+      const vehicleNumber = prompt("Vehicle number:", current.vehicle_number);
       if (vehicleNumber === null) return;
-
-      if (!name.trim() || !phone.trim() ||
-          !vehicleType.trim() || !vehicleNumber.trim()) {
-        alert("All fields are required.");
-        return;
-      }
 
       await api(`/api/admin/drivers/${encodeURIComponent(id)}`, {
         method: "PATCH",
@@ -449,7 +386,27 @@ $("driversBody").addEventListener("click", async event => {
         })
       });
 
-      alert("Driver details updated successfully!");
+      alert("Driver details updated.");
+    }
+
+    if (action === "pin") {
+      const pin = prompt("Enter new 4–6 digit Driver PIN:");
+      if (pin === null) return;
+
+      if (!/^[0-9]{4,6}$/.test(pin)) {
+        return alert("PIN must contain 4 to 6 digits.");
+      }
+
+      const confirmPin = prompt("Confirm new PIN:");
+      if (confirmPin === null) return;
+      if (pin !== confirmPin) return alert("PINs do not match.");
+
+      await api(`/api/admin/drivers/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ pin })
+      });
+
+      alert("Driver PIN reset successfully.");
     }
 
     if (action === "toggle") {
@@ -465,17 +422,16 @@ $("driversBody").addEventListener("click", async event => {
         body: JSON.stringify({ status: newStatus })
       });
 
-      alert(`Driver ${newStatus} successfully!`);
+      alert(`Driver ${newStatus} successfully.`);
     }
 
     await loadDashboard();
-
   } catch (error) {
     alert(error.message);
   }
 });
 
-// LOGIN
+// ADMIN LOGIN
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
   $("message").textContent = "Logging in...";
@@ -483,27 +439,21 @@ $("loginForm").addEventListener("submit", async event => {
   try {
     await api("/api/admin/login", {
       method: "POST",
-      body: JSON.stringify({
-        password: $("password").value
-      })
+      body: JSON.stringify({ password: $("password").value })
     });
 
     $("password").value = "";
     $("message").textContent = "";
-
     showDashboard();
     await loadDashboard();
-
   } catch (error) {
     $("message").textContent = error.message;
   }
 });
 
-// REFRESH
 $("refreshBtn").addEventListener("click", loadDashboard);
 $("refreshDriversBtn").addEventListener("click", loadDrivers);
 
-// LOGOUT
 $("logoutBtn").addEventListener("click", async () => {
   try {
     await api("/api/admin/logout", { method: "POST" });
@@ -513,7 +463,7 @@ $("logoutBtn").addEventListener("click", async () => {
   }
 });
 
-// CHECK EXISTING ADMIN SESSION
+// CHECK ADMIN SESSION
 (async function start() {
   try {
     await api("/api/admin/me");
