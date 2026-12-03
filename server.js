@@ -47,9 +47,7 @@ function safeEqual(a, b) {
   const x = Buffer.from(String(a || ""));
   const y = Buffer.from(String(b || ""));
 
-  if (x.length !== y.length) {
-    return false;
-  }
+  if (x.length !== y.length) return false;
 
   return crypto.timingSafeEqual(x, y);
 }
@@ -191,6 +189,13 @@ async function initDb() {
       status TEXT NOT NULL DEFAULT 'active',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `);
+
+  // ADD DRIVER ID TO EXISTING RIDES TABLE
+  await pool.query(`
+    ALTER TABLE rides
+    ADD COLUMN IF NOT EXISTS driver_id BIGINT
+    REFERENCES drivers(id) ON DELETE SET NULL
   `);
 }
 
@@ -411,7 +416,6 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
 
 // =====================================
 // DRIVER MANAGEMENT APIs
-// All routes require Admin login
 // =====================================
 
 // GET ALL DRIVERS
@@ -538,6 +542,7 @@ app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
 
     if (name !== undefined) {
       updates.name = String(name).trim();
+
       if (!updates.name) {
         return res.status(400).json({
           error: "Driver name cannot be empty"
@@ -557,6 +562,7 @@ app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
 
     if (vehicle_type !== undefined) {
       updates.vehicle_type = String(vehicle_type).trim();
+
       if (!updates.vehicle_type) {
         return res.status(400).json({
           error: "Vehicle type cannot be empty"
@@ -566,6 +572,7 @@ app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
 
     if (vehicle_number !== undefined) {
       updates.vehicle_number = String(vehicle_number).trim();
+
       if (!updates.vehicle_number) {
         return res.status(400).json({
           error: "Vehicle number cannot be empty"
@@ -655,6 +662,115 @@ app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
   }
 });
 
+// =====================================
+// ADMIN ASSIGN DRIVER TO RIDE
+// =====================================
+app.patch(
+  "/api/admin/rides/:id/assign",
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const rideId = req.params.id;
+      const driverId = req.body?.driver_id;
+
+      if (!/^[0-9]+$/.test(rideId)) {
+        return res.status(400).json({
+          error: "Invalid ride ID"
+        });
+      }
+
+      if (!/^[0-9]+$/.test(String(driverId || ""))) {
+        return res.status(400).json({
+          error: "Valid driver ID is required"
+        });
+      }
+
+      let ride;
+
+      if (pool) {
+        const driverResult = await pool.query(
+          `SELECT id, name
+           FROM drivers
+           WHERE id=$1 AND status='active'`,
+          [driverId]
+        );
+
+        if (!driverResult.rows.length) {
+          return res.status(400).json({
+            error: "Driver not found or inactive"
+          });
+        }
+
+        const driver = driverResult.rows[0];
+
+        const result = await pool.query(
+          `UPDATE rides
+           SET driver_id=$2,
+               driver_name=$3
+           WHERE id=$1
+           AND status='requested'
+           RETURNING *`,
+          [rideId, driver.id, driver.name]
+        );
+
+        ride = result.rows[0];
+
+      } else {
+        const driver = memoryDrivers.find(
+          d => String(d.id) === String(driverId) &&
+               d.status === "active"
+        );
+
+        if (!driver) {
+          return res.status(400).json({
+            error: "Driver not found or inactive"
+          });
+        }
+
+        ride = memoryRides.find(
+          r => String(r.id) === String(rideId)
+        );
+
+        if (!ride) {
+          return res.status(404).json({
+            error: "Ride not found"
+          });
+        }
+
+        if (ride.status !== "requested") {
+          return res.status(400).json({
+            error: "Only requested rides can be assigned"
+          });
+        }
+
+        ride.driver_id = driver.id;
+        ride.driver_name = driver.name;
+      }
+
+      if (!ride) {
+        return res.status(404).json({
+          error: "Ride not found or not assignable"
+        });
+      }
+
+      io.emit("rides:update", await allRides());
+
+      res.json({
+        ok: true,
+        message: "Driver assigned successfully",
+        ride
+      });
+
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        error: "Could not assign driver"
+      });
+    }
+  }
+);
+
 // HEALTH CHECK
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -711,6 +827,7 @@ app.post("/api/rides", async (req, res) => {
         customer_name,
         pickup,
         dropoff,
+        driver_id: null,
         driver_name: null,
         status: "requested",
         fare: 99,
