@@ -6,6 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0755c9">
 <title>Sirsa Ride | Customer App</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#17233b}
@@ -40,6 +44,9 @@ button{cursor:pointer}
 .ride-details{line-height:1.9;font-size:14px;margin-top:12px}
 .hidden{display:none}
 footer{text-align:center;color:#718096;font-size:12px;padding:20px}
+#rideMap{height:300px;width:100%;border-radius:12px;margin-top:15px;background:#e2e8f0;z-index:1}
+.gps-status{padding:12px;border-radius:9px;background:#eff6ff;color:#0755c9;font-size:13px;margin-top:12px;line-height:1.6}
+.driver-pin{font-size:27px;text-align:center;line-height:32px}
 </style>
 </head>
 <body>
@@ -86,25 +93,37 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
   <label>Booking ID</label>
   <input id="trackId" type="number" min="1" placeholder="जैसे 4">
   <button class="primary" id="trackBtn" type="button">Track My Ride</button>
+
   <div id="trackingResult" class="hidden"></div>
+
+  <div id="mapSection" class="hidden">
+   <div id="gpsStatus" class="gps-status">📍 Driver की Location का इंतजार है...</div>
+   <div id="rideMap"></div>
+   <p class="muted">Map पर Driver की Location उपलब्ध होने पर दिखाई जाएगी। Location हर 5 सेकंड में अपडेट होगी।</p>
+  </div>
  </div>
 
  <div class="card">
   <h2>🚕 Driver Dashboard</h2>
   <p class="muted">Driver अपनी Assigned Bookings देखने और Ride Status अपडेट करने के लिए Login करें।</p>
-  <a href="/driver" style="display:block;text-align:center;background:#e8eef8;color:#0755c9;padding:13px;border-radius:10px;text-decoration:none;font-weight:bold">Driver Login</a>
+  <a href="/driver.html" style="display:block;text-align:center;background:#e8eef8;color:#0755c9;padding:13px;border-radius:10px;text-decoration:none;font-weight:bold">Driver Login</a>
  </div>
 
 </div>
 
 <footer>© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
 
-<script src="/socket.io/socket.io.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
 const $ = id => document.getElementById(id);
 
 let trackedRideId = localStorage.getItem("sirsaLastBookingId") || "";
-let allRides = [];
+let map = null;
+let driverMarker = null;
+let mapHasCentered = false;
+let trackingTimer = null;
+let mapReady = false;
 
 function statusInfo(status) {
  const map = {
@@ -123,21 +142,68 @@ function escapeHTML(value) {
  }[c]));
 }
 
-function renderTracking() {
+function setupMap(){
+ if(map || !window.L)return;
+
+ map=L.map("rideMap").setView([29.5349,75.0288],13);
+
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  maxZoom:19,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+ }).addTo(map);
+
+ mapReady=true;
+ setTimeout(()=>map.invalidateSize(),200);
+}
+
+function showDriverLocation(latitude,longitude){
+ const lat=Number(latitude);
+ const lng=Number(longitude);
+
+ if(!Number.isFinite(lat) || !Number.isFinite(lng) ||
+    lat < -90 || lat > 90 || lng < -180 || lng > 180){
+  $("gpsStatus").textContent="📍 Driver की GPS Location अभी उपलब्ध नहीं है।";
+  return;
+ }
+
+ setupMap();
+ if(!mapReady)return;
+
+ const position=[lat,lng];
+
+ if(!driverMarker){
+  const icon=L.divIcon({
+   className:"",
+   html:'<div class="driver-pin">🏍️</div>',
+   iconSize:[36,36],
+   iconAnchor:[18,18]
+  });
+
+  driverMarker=L.marker(position,{icon}).addTo(map);
+  driverMarker.bindPopup("Sirsa Ride Driver");
+ }else{
+  driverMarker.setLatLng(position);
+ }
+
+ if(!mapHasCentered){
+  map.setView(position,16);
+  mapHasCentered=true;
+ }
+
+ $("gpsStatus").textContent="🟢 Driver की Live Location मिल रही है।";
+}
+
+function clearDriverLocation(){
+ if(driverMarker && map){
+  map.removeLayer(driverMarker);
+ }
+ driverMarker=null;
+ mapHasCentered=false;
+}
+
+function renderTracking(ride) {
  const box = $("trackingResult");
- if (!trackedRideId) {
-  box.classList.add("hidden");
-  return;
- }
-
- const ride = allRides.find(r => String(r.id) === String(trackedRideId));
-
  box.classList.remove("hidden");
-
- if (!ride) {
-  box.innerHTML = '<p class="error">यह Booking ID नहीं मिली। ID जाँचें या दोबारा कोशिश करें।</p>';
-  return;
- }
 
  const stages = [
   ["requested","Booking Received"],
@@ -174,22 +240,77 @@ function renderTracking() {
    🚕 Driver: <b>${escapeHTML(ride.driver_name || "Driver का इंतजार है")}</b>
   </div>
   ${ride.status !== "cancelled" ? `<div class="steps">${progress}</div>` : progress}
-  <p class="muted">Status अपने आप हर 5 सेकंड में अपडेट होगा।</p>
-  <button class="secondary" onclick="refreshRides()">Refresh Now ↻</button>
+  <p class="muted">Ride Status अपने आप अपडेट होगा।</p>
+  <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
  `;
+
+ $("refreshNowButton").onclick=refreshRide;
+
+ const mapSection=$("mapSection");
+
+ if(ride.status==="started"){
+  mapSection.classList.remove("hidden");
+
+  const latitude=ride.driver_latitude;
+  const longitude=ride.driver_longitude;
+
+  if(latitude!==null && latitude!==undefined &&
+     longitude!==null && longitude!==undefined){
+   showDriverLocation(latitude,longitude);
+  }else{
+   $("gpsStatus").textContent="⏳ Driver की GPS Location का इंतजार है।";
+   setupMap();
+  }
+ }else{
+  mapSection.classList.add("hidden");
+  clearDriverLocation();
+ }
 }
 
-async function refreshRides() {
- try {
-  const response = await fetch("/api/rides", {cache:"no-store"});
-  if (!response.ok) throw new Error("Server Error");
+async function refreshRide(){
+ if(!trackedRideId)return;
 
-  allRides = await response.json();
-  renderTracking();
- } catch(e) {
+ try{
+  const response=await fetch(
+   "/api/rides/"+encodeURIComponent(trackedRideId)+"/tracking",
+   {cache:"no-store"}
+  );
+
+  const data=await response.json();
+
+  if(!response.ok){
+   throw new Error(data.error || "Booking नहीं मिली");
+  }
+
+  const ride=data.ride || data;
+
+  if(!ride || ride.id===undefined){
+   throw new Error("Booking की जानकारी उपलब्ध नहीं है।");
+  }
+
+  renderTracking(ride);
+
+  if(ride.status==="completed" || ride.status==="cancelled"){
+   stopTrackingPolling();
+  }
+
+ }catch(error){
   $("trackingResult").classList.remove("hidden");
-  $("trackingResult").innerHTML =
-   '<p class="error">Server से कनेक्शन नहीं हुआ। थोड़ी देर बाद कोशिश करें।</p>';
+  $("trackingResult").innerHTML=
+   '<p class="error">'+escapeHTML(error.message)+'</p>';
+ }
+}
+
+function startTrackingPolling(){
+ stopTrackingPolling();
+ refreshRide();
+ trackingTimer=setInterval(refreshRide,5000);
+}
+
+function stopTrackingPolling(){
+ if(trackingTimer){
+  clearInterval(trackingTimer);
+  trackingTimer=null;
  }
 }
 
@@ -236,7 +357,7 @@ $("bookingForm").addEventListener("submit", async event => {
   $("notice").innerHTML =
    `🎉 Booking सफल! आपकी Booking ID <b>#${escapeHTML(data.id)}</b> है।`;
 
-  await refreshRides();
+  startTrackingPolling();
 
   $("trackingResult").scrollIntoView({behavior:"smooth",block:"center"});
 
@@ -249,7 +370,7 @@ $("bookingForm").addEventListener("submit", async event => {
  }
 });
 
-$("trackBtn").addEventListener("click", async () => {
+$("trackBtn").addEventListener("click", () => {
  const id = $("trackId").value.trim();
 
  if (!/^[0-9]+$/.test(id) || Number(id) < 1) {
@@ -261,21 +382,14 @@ $("trackBtn").addEventListener("click", async () => {
 
  trackedRideId = id;
  localStorage.setItem("sirsaLastBookingId",id);
- await refreshRides();
+ startTrackingPolling();
 });
 
 $("trackId").value = trackedRideId;
 
-if (typeof io === "function") {
- const socket = io();
- socket.on("rides:update", data => {
-  allRides = data || [];
-  renderTracking();
- });
+if(trackedRideId){
+ startTrackingPolling();
 }
-
-refreshRides();
-setInterval(refreshRides,5000);
 </script>
 </body>
 </html>
