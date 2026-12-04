@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -166,6 +167,7 @@ function checkLoginLimit(ip) {
 }
 
 // PIN HASHING
+
 function hashPin(pin, salt) {
   return crypto.scryptSync(pin, salt, 64).toString("hex");
 }
@@ -229,6 +231,23 @@ async function initDb() {
   await pool.query(`
     ALTER TABLE drivers
     ADD COLUMN IF NOT EXISTS pin_salt TEXT
+  `);
+
+  // LIVE GPS COLUMNS
+
+  await pool.query(`
+    ALTER TABLE rides
+    ADD COLUMN IF NOT EXISTS driver_latitude DOUBLE PRECISION
+  `);
+
+  await pool.query(`
+    ALTER TABLE rides
+    ADD COLUMN IF NOT EXISTS driver_longitude DOUBLE PRECISION
+  `);
+
+  await pool.query(`
+    ALTER TABLE rides
+    ADD COLUMN IF NOT EXISTS driver_location_updated_at TIMESTAMPTZ
   `);
 }
 
@@ -762,6 +781,7 @@ app.post("/api/driver/login", async (req, res) => {
 });
 
 // CHECK DRIVER SESSION
+
 app.get("/api/driver/me", requireDriver, async (req, res) => {
   try {
     const driver = await getDriver(req.driverId);
@@ -788,12 +808,14 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
 });
 
 // DRIVER LOGOUT
+
 app.post("/api/driver/logout", requireDriver, (_req, res) => {
   clearCookie(res, DRIVER_COOKIE);
   res.json({ ok: true });
 });
 
 // DRIVER ASSIGNED RIDES
+
 app.get("/api/driver/rides", requireDriver, async (req, res) => {
   try {
     if (pool) {
@@ -821,6 +843,7 @@ app.get("/api/driver/rides", requireDriver, async (req, res) => {
 });
 
 // DRIVER EARNINGS
+
 app.get("/api/driver/earnings", requireDriver, async (req, res) => {
   try {
     if (pool) {
@@ -852,7 +875,10 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
   }
 });
 
+// =====================================
 // DRIVER UPDATE RIDE STATUS
+// =====================================
+
 app.patch(
   "/api/driver/rides/:id/status",
   requireDriver,
@@ -884,10 +910,13 @@ app.patch(
 
         const result = await pool.query(
           `UPDATE rides
-           SET status=$3
+           SET status=$3,
+               driver_latitude=CASE WHEN $3='completed' THEN NULL ELSE driver_latitude END,
+               driver_longitude=CASE WHEN $3='completed' THEN NULL ELSE driver_longitude END,
+               driver_location_updated_at=CASE WHEN $3='completed' THEN NULL ELSE driver_location_updated_at END
            WHERE id=$1
-           AND driver_id=$2
-           AND status=$4
+             AND driver_id=$2
+             AND status=$4
            RETURNING *`,
           [rideId, req.driverId, newStatus, previousStatus]
         );
@@ -901,6 +930,12 @@ app.patch(
 
         if (ride && transitions[ride.status] === newStatus) {
           ride.status = newStatus;
+
+          if (newStatus === "completed") {
+            ride.driver_latitude = null;
+            ride.driver_longitude = null;
+            ride.driver_location_updated_at = null;
+          }
         } else {
           ride = null;
         }
@@ -922,6 +957,91 @@ app.patch(
     } catch (error) {
       console.error(error);
       res.status(500).json({ error: "Could not update ride status" });
+    }
+  }
+);
+
+// =====================================
+// DRIVER LIVE GPS LOCATION
+// =====================================
+
+app.patch(
+  "/api/driver/rides/:id/location",
+  requireDriver,
+  async (req, res) => {
+    try {
+      const rideId = req.params.id;
+      const latitude = Number(req.body?.latitude);
+      const longitude = Number(req.body?.longitude);
+
+      if (!/^[0-9]+$/.test(rideId)) {
+        return res.status(400).json({ error: "Invalid ride ID" });
+      }
+
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 ||
+        longitude < -180 || longitude > 180
+      ) {
+        return res.status(400).json({
+          error: "Invalid GPS coordinates"
+        });
+      }
+
+      let location;
+
+      if (pool) {
+        const result = await pool.query(
+          `UPDATE rides
+           SET driver_latitude=$3,
+               driver_longitude=$4,
+               driver_location_updated_at=NOW()
+           WHERE id=$1
+             AND driver_id=$2
+             AND status='started'
+           RETURNING id,driver_latitude,driver_longitude,
+                     driver_location_updated_at`,
+          [rideId, req.driverId, latitude, longitude]
+        );
+
+        location = result.rows[0];
+      } else {
+        const ride = memoryRides.find(
+          r => String(r.id) === rideId &&
+               String(r.driver_id) === req.driverId &&
+               r.status === "started"
+        );
+
+        if (ride) {
+          ride.driver_latitude = latitude;
+          ride.driver_longitude = longitude;
+          ride.driver_location_updated_at = new Date().toISOString();
+
+          location = {
+            id: ride.id,
+            driver_latitude: ride.driver_latitude,
+            driver_longitude: ride.driver_longitude,
+            driver_location_updated_at: ride.driver_location_updated_at
+          };
+        }
+      }
+
+      if (!location) {
+        return res.status(403).json({
+          error: "GPS is allowed only for your started ride"
+        });
+      }
+
+      res.json({
+        ok: true,
+        location
+      });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({
+        error: "Could not update GPS location"
+      });
     }
   }
 );
@@ -963,7 +1083,9 @@ app.post("/api/rides", async (req, res) => {
       pickup.length > 250 ||
       dropoff.length > 250
     ) {
-      return res.status(400).json({ error: "Booking details are too long" });
+      return res.status(400).json({
+        error: "Booking details are too long"
+      });
     }
 
     let ride;
@@ -988,6 +1110,9 @@ app.post("/api/rides", async (req, res) => {
         driver_name: null,
         status: "requested",
         fare: 99,
+        driver_latitude: null,
+        driver_longitude: null,
+        driver_location_updated_at: null,
         created_at: new Date().toISOString()
       };
 
@@ -1003,7 +1128,68 @@ app.post("/api/rides", async (req, res) => {
   }
 });
 
+// CUSTOMER RIDE TRACKING
+// Demo endpoint: booking ID alone is not sufficient security for public launch.
+
+app.get("/api/rides/:id/tracking", async (req, res) => {
+  try {
+    const rideId = req.params.id;
+
+    if (!/^[0-9]+$/.test(rideId)) {
+      return res.status(400).json({ error: "Invalid booking ID" });
+    }
+
+    let ride;
+
+    if (pool) {
+      const result = await pool.query(
+        `SELECT id,pickup,dropoff,driver_name,status,fare,
+                driver_latitude,driver_longitude,
+                driver_location_updated_at
+         FROM rides
+         WHERE id=$1`,
+        [rideId]
+      );
+
+      ride = result.rows[0];
+    } else {
+      const found = memoryRides.find(
+        r => String(r.id) === rideId
+      );
+
+      if (found) {
+        ride = {
+          id: found.id,
+          pickup: found.pickup,
+          dropoff: found.dropoff,
+          driver_name: found.driver_name,
+          status: found.status,
+          fare: found.fare,
+          driver_latitude: found.driver_latitude ?? null,
+          driver_longitude: found.driver_longitude ?? null,
+          driver_location_updated_at:
+            found.driver_location_updated_at ?? null
+        };
+      }
+    }
+
+    if (!ride) {
+      return res.status(404).json({
+        error: "Booking not found"
+      });
+    }
+
+    res.json(ride);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      error: "Could not load tracking information"
+    });
+  }
+});
+
 // Disable old unauthenticated ride status update.
+
 app.patch("/api/rides/:id", (_req, res) => {
   res.status(403).json({
     error: "Direct ride updates are disabled. Use authenticated driver or admin actions."
