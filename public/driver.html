@@ -30,6 +30,8 @@ button:disabled{opacity:.5}
 .stat strong{display:block;font-size:24px;margin-top:8px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 footer{text-align:center;padding:20px;color:#64748b}
+.gps{background:#ecfdf5;color:#166534;padding:12px;border-radius:8px;margin-top:10px}
+.gps.error{background:#fee2e2;color:#991b1b}
 </style>
 </head>
 <body>
@@ -63,6 +65,7 @@ footer{text-align:center;padding:20px;color:#64748b}
 </div>
 <button class="red" id="logoutButton">Logout</button>
 </div>
+<div id="gpsMessage" class="gps">📍 GPS: अभी कोई Started Ride नहीं है।</div>
 </div>
 
 <div class="card">
@@ -95,6 +98,13 @@ footer{text-align:center;padding:20px;color:#64748b}
 <script>
 const $ = id => document.getElementById(id);
 
+let activeRideIds = [];
+let gpsWatchId = null;
+let lastGpsSent = 0;
+let latestPosition = null;
+let gpsSending = false;
+let dashboardRefreshTimer = null;
+
 async function api(url, options={}) {
   const response = await fetch(url,{
     ...options,
@@ -120,12 +130,20 @@ function message(element,text,error=false){
   element.appendChild(div);
 }
 
+function gpsMessage(text,error=false){
+  $("gpsMessage").textContent=text;
+  $("gpsMessage").className="gps"+(error?" error":"");
+}
+
 function showDashboard(driver){
   $("loginSection").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
   $("driverName").textContent="🚕 "+(driver.name || "Driver Dashboard");
   $("driverPhone").textContent=driver.phone || "";
   loadDashboard();
+
+  if(dashboardRefreshTimer) clearInterval(dashboardRefreshTimer);
+  dashboardRefreshTimer=setInterval(loadDashboard,10000);
 }
 
 async function loadDashboard(){
@@ -133,7 +151,6 @@ async function loadDashboard(){
 }
 
 async function loadRides(){
-  $("ridesList").textContent="Loading bookings...";
   $("ridesMessage").innerHTML="";
 
   try{
@@ -142,8 +159,11 @@ async function loadRides(){
 
     if(!rides.length){
       $("ridesList").textContent="अभी कोई Booking नहीं मिली।";
+      syncGps([]);
       return;
     }
+
+    const startedIds=[];
 
     rides.forEach(ride=>{
       const card=document.createElement("div");
@@ -190,6 +210,7 @@ async function loadRides(){
       }else if(ride.status==="started"){
         next="completed";
         text="Complete Ride";
+        startedIds.push(ride.id);
       }
 
       if(next){
@@ -207,10 +228,88 @@ async function loadRides(){
 
       $("ridesList").appendChild(card);
     });
+
+    syncGps(startedIds);
+
   }catch(error){
     $("ridesList").textContent="";
     message($("ridesMessage"),error.message,true);
   }
+}
+
+function syncGps(ids){
+  activeRideIds=ids.map(String);
+
+  if(activeRideIds.length===0){
+    stopGps();
+    gpsMessage("📍 GPS: अभी कोई Started Ride नहीं है।");
+    return;
+  }
+
+  if(!navigator.geolocation){
+    gpsMessage("इस मोबाइल ब्राउज़र में GPS उपलब्ध नहीं है।",true);
+    return;
+  }
+
+  if(gpsWatchId!==null)return;
+
+  gpsMessage("📍 GPS चालू किया जा रहा है। Location permission दें...");
+
+  gpsWatchId=navigator.geolocation.watchPosition(
+    position=>{
+      latestPosition=position;
+      sendGpsLocation();
+    },
+    error=>{
+      let msg="GPS Location प्राप्त नहीं हुई।";
+      if(error.code===1)msg="GPS Permission Denied. मोबाइल की Location Permission Allow करें।";
+      if(error.code===2)msg="GPS Location उपलब्ध नहीं है।";
+      if(error.code===3)msg="GPS Timeout. दोबारा कोशिश करें।";
+      gpsMessage("⚠️ "+msg,true);
+    },
+    {
+      enableHighAccuracy:true,
+      maximumAge:3000,
+      timeout:20000
+    }
+  );
+}
+
+async function sendGpsLocation(){
+  if(!latestPosition || !activeRideIds.length || gpsSending)return;
+
+  const now=Date.now();
+  if(now-lastGpsSent<5000)return;
+
+  gpsSending=true;
+
+  const latitude=latestPosition.coords.latitude;
+  const longitude=latestPosition.coords.longitude;
+
+  try{
+    for(const id of activeRideIds){
+      await api("/api/driver/rides/"+encodeURIComponent(id)+"/location",{
+        method:"PATCH",
+        body:JSON.stringify({latitude,longitude})
+      });
+    }
+
+    lastGpsSent=now;
+    gpsMessage("🟢 Live GPS चालू है। आपकी Location शेयर हो रही है।");
+  }catch(error){
+    gpsMessage("⚠️ GPS Update Error: "+error.message,true);
+  }finally{
+    gpsSending=false;
+  }
+}
+
+function stopGps(){
+  if(gpsWatchId!==null && navigator.geolocation){
+    navigator.geolocation.clearWatch(gpsWatchId);
+  }
+  gpsWatchId=null;
+  latestPosition=null;
+  lastGpsSent=0;
 }
 
 async function updateStatus(id,status,button){
@@ -267,12 +366,21 @@ $("loginForm").addEventListener("submit",async e=>{
 });
 
 $("logoutButton").onclick=async()=>{
+  stopGps();
+
+  if(dashboardRefreshTimer){
+    clearInterval(dashboardRefreshTimer);
+    dashboardRefreshTimer=null;
+  }
+
   try{
     await api("/api/driver/logout",{method:"POST"});
   }catch(error){}
+
   $("dashboard").classList.add("hidden");
   $("loginSection").classList.remove("hidden");
   $("pin").value="";
+  gpsMessage("📍 GPS बंद है।");
 };
 
 $("refreshButton").onclick=loadDashboard;
@@ -285,6 +393,8 @@ async function checkSession(){
     console.log("Driver not logged in");
   }
 }
+
+window.addEventListener("pagehide",stopGps);
 
 checkSession();
 </script>
