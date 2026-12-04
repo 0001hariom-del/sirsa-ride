@@ -1,44 +1,44 @@
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0755c9">
-<title>Sirsa Ride - Book Your Ride</title>
+<title>Sirsa Ride | Customer App</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#17233b}
-header{background:linear-gradient(135deg,#0755c9,#168bfa);color:white;padding:25px 20px 35px;border-radius:0 0 25px 25px}
-.brand{font-size:27px;font-weight:900;letter-spacing:1px}
-.tag{font-size:13px;margin-top:5px;opacity:.9}
-.container{max-width:600px;margin:-15px auto 30px;padding:0 15px}
-.card{background:white;border-radius:17px;padding:20px;margin-bottom:16px;box-shadow:0 5px 20px #17365d12}
-h2{font-size:19px;margin:0 0 17px}
+header{background:linear-gradient(135deg,#063b91,#0878ed);color:white;padding:25px 20px 45px;border-radius:0 0 25px 25px}
+.brand{font-size:28px;font-weight:900}
+.tag{font-size:13px;margin-top:6px}
+.container{max-width:550px;margin:-20px auto 25px;padding:0 14px}
+.card{background:white;padding:20px;border-radius:17px;margin-bottom:16px;box-shadow:0 5px 20px #17365d12}
+h2{font-size:19px;margin:0 0 16px}
 label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
-input{width:100%;padding:14px;border:1px solid #dce4ef;border-radius:10px;font-size:15px;outline:none}
-input:focus{border-color:#0875ed}
-.tabs{display:flex;gap:8px;margin-bottom:16px}
-.tab{flex:1;padding:12px;border:1px solid #dce4ef;border-radius:10px;background:white;font-weight:bold;cursor:pointer}
-.tab.active{background:#0755c9;color:white;border-color:#0755c9}
-.vehicles{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.vehicle{border:2px solid #e5eaf2;border-radius:12px;padding:13px 5px;text-align:center;cursor:pointer}
-.vehicle.active{border-color:#0875ed;background:#edf5ff}
-.vehicle .emoji{font-size:27px}
-.vehicle strong{display:block;font-size:14px;margin-top:5px}
-.vehicle small{color:#64748b}
+input{width:100%;padding:14px;border:1px solid #dce4ef;border-radius:10px;font-size:15px}
+.vehicle{background:#edf5ff;border:2px solid #0875ed;padding:15px;border-radius:12px;margin-top:15px}
+.vehicle strong{font-size:17px}
+.fare{display:flex;justify-content:space-between;background:#f2f7ff;padding:14px;border-radius:10px;margin-top:15px}
+.fare strong{font-size:23px;color:#0755c9}
 button{cursor:pointer}
 .primary{width:100%;border:0;border-radius:11px;padding:15px;background:#0755c9;color:white;font-size:16px;font-weight:bold;margin-top:17px}
 .primary:disabled{opacity:.5}
-.fare{display:flex;justify-content:space-between;margin-top:18px;padding:13px;background:#f2f7ff;border-radius:10px}
-.fare strong{color:#0755c9;font-size:20px}
-.ride{border:1px solid #e5eaf2;padding:14px;border-radius:12px;margin:12px 0}
-.ride p{font-size:14px;margin:8px 0}
-.status{font-size:12px;padding:5px 9px;border-radius:20px;background:#eaf2ff;color:#0755c9;font-weight:bold}
-.action{padding:9px 12px;border:0;border-radius:8px;background:#0755c9;color:white;margin:5px 5px 0 0}
-.secondary{background:#e8eef8;color:#17365d}
+.secondary{background:#e8eef8;color:#17365d;border:0;border-radius:9px;padding:11px}
+.status{display:inline-block;padding:7px 11px;border-radius:20px;background:#eaf2ff;color:#0755c9;font-weight:bold;font-size:12px}
+.steps{display:grid;gap:12px;margin-top:17px}
+.step{display:flex;align-items:center;gap:12px;color:#9aa5b5;font-size:14px}
+.dot{width:27px;height:27px;border:2px solid #cbd5e1;border-radius:50%;display:grid;place-items:center;font-size:12px}
+.step.done{color:#16834a;font-weight:bold}
+.step.done .dot{background:#16834a;color:white;border-color:#16834a}
+.step.current{color:#0755c9;font-weight:bold}
+.step.current .dot{border-color:#0755c9;color:#0755c9}
+.muted{font-size:12px;color:#64748b;line-height:1.6}
+#notice{font-size:14px;margin-top:12px;line-height:1.6}
+.error{color:#b42318}
+.success{color:#16834a}
+.ride-details{line-height:1.9;font-size:14px;margin-top:12px}
 .hidden{display:none}
-.muted{color:#64748b;font-size:13px}
-#message{font-size:14px;margin-top:12px}
 footer{text-align:center;color:#718096;font-size:12px;padding:20px}
 </style>
 </head>
@@ -50,224 +50,232 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
 </header>
 
 <div class="container">
+
  <div class="card">
-  <div class="tabs">
-   <button class="tab active" id="customerTab" onclick="showMode('customer')">👤 Customer</button>
-   <button class="tab" id="driverTab" onclick="showMode('driver')">🚕 Driver</button>
-  </div>
+  <h2>🏍️ अपनी Bike Taxi Book करें</h2>
 
-  <section id="customer">
-   <h2>अपनी Ride Book करें</h2>
+  <form id="bookingForm">
    <label>आपका नाम</label>
-   <input id="customerName" placeholder="अपना नाम लिखें">
+   <input id="customerName" maxlength="100" required placeholder="अपना नाम लिखें">
 
-   <label>Pickup Location</label>
-   <input id="pickup" placeholder="कहाँ से जाना है?">
+   <label>Pickup Location 📍</label>
+   <input id="pickup" maxlength="250" required placeholder="कहाँ से जाना है?">
 
-   <label>Drop Location</label>
-   <input id="dropoff" placeholder="कहाँ जाना है?">
+   <label>Drop Location 🏁</label>
+   <input id="dropoff" maxlength="250" required placeholder="कहाँ जाना है?">
 
-   <label>अपनी गाड़ी चुनें</label>
-   <div class="vehicles">
-    <div class="vehicle active" onclick="chooseVehicle(this,'Bike')">
-     <div class="emoji">🏍️</div><strong>Bike</strong><small>₹99 से</small>
-    </div>
-    <div class="vehicle" onclick="chooseVehicle(this,'Auto')">
-     <div class="emoji">🛺</div><strong>Auto</strong><small>₹99 से</small>
-    </div>
-    <div class="vehicle" onclick="chooseVehicle(this,'Car')">
-     <div class="emoji">🚘</div><strong>Car</strong><small>₹99 से</small>
-    </div>
+   <div class="vehicle">
+    🏍️ <strong>Bike Taxi</strong>
+    <div class="muted">Sirsa Ride Bike Service</div>
    </div>
 
    <div class="fare">
-    <span>Demo Base Fare</span><strong>₹99</strong>
+    <span>Demo Base Fare</span>
+    <strong>₹99</strong>
    </div>
-   <p class="muted">अभी सभी rides के लिए शुरुआती demo fare ₹99 है। वास्तविक दूरी के हिसाब से किराया अभी लागू नहीं है।</p>
-   <button class="primary" id="bookBtn" onclick="bookRide()">🚖 BOOK MY RIDE</button>
-   <div id="message"></div>
-  </section>
 
-  <section id="driver" class="hidden">
-   <h2>Driver Dashboard</h2>
-   <label>Driver का नाम</label>
-   <input id="driverName" placeholder="अपना नाम लिखें">
-   <button class="primary" onclick="loadRides()">Refresh Ride Requests ↻</button>
-   <div id="driverRides"></div>
-  </section>
+   <p class="muted">अभी Demo Fare ₹99 है। दूरी के हिसाब से किराया लागू नहीं है।</p>
+
+   <button class="primary" id="bookBtn" type="submit">🚖 BOOK MY RIDE</button>
+  </form>
+  <div id="notice"></div>
  </div>
 
- <div class="card" id="customerHistory">
-  <h2>मेरी Recent Rides</h2>
-  <div id="myRides" class="muted">अभी कोई Ride नहीं है।</div>
+ <div class="card">
+  <h2>📍 अपनी Ride Track करें</h2>
+  <label>Booking ID</label>
+  <input id="trackId" type="number" min="1" placeholder="जैसे 4">
+  <button class="primary" id="trackBtn" type="button">Track My Ride</button>
+  <div id="trackingResult" class="hidden"></div>
  </div>
+
+ <div class="card">
+  <h2>🚕 Driver Dashboard</h2>
+  <p class="muted">Driver अपनी Assigned Bookings देखने और Ride Status अपडेट करने के लिए Login करें।</p>
+  <a href="/driver" style="display:block;text-align:center;background:#e8eef8;color:#0755c9;padding:13px;border-radius:10px;text-decoration:none;font-weight:bold">Driver Login</a>
+ </div>
+
 </div>
 
 <footer>© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-let vehicleType = "Bike";
-let rides = [];
-let socket = null;
+const $ = id => document.getElementById(id);
 
-try {
- if (typeof io === "function") {
-  socket = io();
-  socket.on("rides:update", data => {
-   rides = data || [];
-   renderRides();
-  });
- }
-} catch(e) {}
+let trackedRideId = localStorage.getItem("sirsaLastBookingId") || "";
+let allRides = [];
 
-function showMode(mode) {
- document.getElementById("customer").classList.toggle("hidden",mode!=="customer");
- document.getElementById("driver").classList.toggle("hidden",mode!=="driver");
- document.getElementById("customerHistory").classList.toggle("hidden",mode!=="customer");
- document.getElementById("customerTab").classList.toggle("active",mode==="customer");
- document.getElementById("driverTab").classList.toggle("active",mode==="driver");
- if(mode==="driver") loadRides();
-}
-
-function chooseVehicle(el,type) {
- document.querySelectorAll(".vehicle").forEach(v=>v.classList.remove("active"));
- el.classList.add("active");
- vehicleType=type;
-}
-
-function statusText(status) {
- return {
-  requested:"नई Booking",
-  accepted:"Driver ने Accept की",
+function statusInfo(status) {
+ const map = {
+  requested:"Booking Received",
+  accepted:"Driver ने Ride Accept की",
   started:"यात्रा जारी है",
   completed:"यात्रा पूरी हुई",
-  cancelled:"Cancel"
- }[status] || status;
+  cancelled:"Ride Cancelled"
+ };
+ return map[status] || status;
 }
 
 function escapeHTML(value) {
- return String(value ?? "").replace(/[&<>"']/g,c=>({
+ return String(value ?? "").replace(/[&<>"']/g, c => ({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
  }[c]));
 }
 
-async function bookRide() {
- const name=document.getElementById("customerName").value.trim();
- const pickup=document.getElementById("pickup").value.trim();
- const dropoff=document.getElementById("dropoff").value.trim();
- const msg=document.getElementById("message");
- const btn=document.getElementById("bookBtn");
-
- if(!name||!pickup||!dropoff) {
-  msg.textContent="कृपया नाम, Pickup और Drop भरें।";
-  msg.style.color="red";
+function renderTracking() {
+ const box = $("trackingResult");
+ if (!trackedRideId) {
+  box.classList.add("hidden");
   return;
  }
 
- btn.disabled=true;
- msg.textContent="Booking भेजी जा रही है...";
+ const ride = allRides.find(r => String(r.id) === String(trackedRideId));
+
+ box.classList.remove("hidden");
+
+ if (!ride) {
+  box.innerHTML = '<p class="error">यह Booking ID नहीं मिली। ID जाँचें या दोबारा कोशिश करें।</p>';
+  return;
+ }
+
+ const stages = [
+  ["requested","Booking Received"],
+  ["accepted","Driver Accepted"],
+  ["started","Ride Started"],
+  ["completed","Ride Completed"]
+ ];
+
+ const order = ["requested","accepted","started","completed"];
+ const current = order.indexOf(ride.status);
+
+ let progress = stages.map((s,i) => {
+  const done = current >= i && current !== -1;
+  const active = current === i;
+  return `
+   <div class="step ${done?"done":""} ${active?"current":""}">
+    <span class="dot">${done?"✓":i+1}</span>
+    <span>${s[1]}</span>
+   </div>`;
+ }).join("");
+
+ if (ride.status === "cancelled") {
+  progress = '<p class="error"><b>यह Ride Cancel हो गई है।</b></p>';
+ }
+
+ box.innerHTML = `
+  <hr style="border:0;border-top:1px solid #e5eaf2;margin:18px 0">
+  <span class="status">${escapeHTML(statusInfo(ride.status))}</span>
+  <h2 style="margin-top:15px">Booking #${escapeHTML(ride.id)}</h2>
+  <div class="ride-details">
+   📍 Pickup: <b>${escapeHTML(ride.pickup)}</b><br>
+   🏁 Drop: <b>${escapeHTML(ride.dropoff)}</b><br>
+   💰 Fare: <b>₹${Number(ride.fare || 99)}</b><br>
+   🚕 Driver: <b>${escapeHTML(ride.driver_name || "Driver का इंतजार है")}</b>
+  </div>
+  ${ride.status !== "cancelled" ? `<div class="steps">${progress}</div>` : progress}
+  <p class="muted">Status अपने आप हर 5 सेकंड में अपडेट होगा।</p>
+  <button class="secondary" onclick="refreshRides()">Refresh Now ↻</button>
+ `;
+}
+
+async function refreshRides() {
  try {
-  const response=await fetch("/api/rides",{
+  const response = await fetch("/api/rides", {cache:"no-store"});
+  if (!response.ok) throw new Error("Server Error");
+
+  allRides = await response.json();
+  renderTracking();
+ } catch(e) {
+  $("trackingResult").classList.remove("hidden");
+  $("trackingResult").innerHTML =
+   '<p class="error">Server से कनेक्शन नहीं हुआ। थोड़ी देर बाद कोशिश करें।</p>';
+ }
+}
+
+$("bookingForm").addEventListener("submit", async event => {
+ event.preventDefault();
+
+ const name = $("customerName").value.trim();
+ const pickup = $("pickup").value.trim();
+ const dropoff = $("dropoff").value.trim();
+ const btn = $("bookBtn");
+
+ if (!name || !pickup || !dropoff) return;
+
+ if (pickup.toLowerCase() === dropoff.toLowerCase()) {
+  $("notice").className = "error";
+  $("notice").textContent = "Pickup और Drop अलग-अलग होने चाहिए।";
+  return;
+ }
+
+ btn.disabled = true;
+ btn.textContent = "Booking भेजी जा रही है...";
+ $("notice").textContent = "";
+
+ try {
+  const response = await fetch("/api/rides", {
    method:"POST",
    headers:{"Content-Type":"application/json"},
    body:JSON.stringify({
     customer_name:name,
-    pickup:pickup,
-    dropoff:dropoff
+    pickup,
+    dropoff
    })
   });
-  const data=await response.json();
-  if(!response.ok) throw new Error(data.error||"Booking failed");
 
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Booking Failed");
+
+  trackedRideId = String(data.id);
+  localStorage.setItem("sirsaLastBookingId",trackedRideId);
   localStorage.setItem("sirsaRideName",name);
-  msg.textContent="🎉 आपकी Ride Request भेज दी गई है! Booking ID: "+data.id;
-  msg.style.color="green";
-  await loadRides();
+
+  $("trackId").value = trackedRideId;
+  $("notice").className = "success";
+  $("notice").innerHTML =
+   `🎉 Booking सफल! आपकी Booking ID <b>#${escapeHTML(data.id)}</b> है।`;
+
+  await refreshRides();
+
+  $("trackingResult").scrollIntoView({behavior:"smooth",block:"center"});
+
  } catch(e) {
-  msg.textContent="Error: "+e.message+" | Server चालू है या नहीं जाँचें।";
-  msg.style.color="red";
+  $("notice").className = "error";
+  $("notice").textContent = "Booking Error: " + e.message;
  } finally {
-  btn.disabled=false;
+  btn.disabled = false;
+  btn.textContent = "🚖 BOOK MY RIDE";
  }
-}
+});
 
-async function loadRides() {
- try {
-  const response=await fetch("/api/rides");
-  if(!response.ok) throw new Error("Server error");
-  rides=await response.json();
-  renderRides();
- } catch(e) {
-  document.getElementById("driverRides").innerHTML=
-   '<p class="muted">Server से कनेक्शन नहीं हुआ।</p>';
- }
-}
+$("trackBtn").addEventListener("click", async () => {
+ const id = $("trackId").value.trim();
 
-async function updateRide(id,status) {
- const driverName=document.getElementById("driverName").value.trim();
- if(["accepted","started","completed"].includes(status)&&!driverName) {
-  alert("पहले Driver का नाम लिखें।");
-  return;
- }
- try {
-  const response=await fetch("/api/rides/"+encodeURIComponent(id),{
-   method:"PATCH",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({status,driver_name:driverName})
-  });
-  const data=await response.json();
-  if(!response.ok) throw new Error(data.error||"Update failed");
-  await loadRides();
- } catch(e) {
-  alert("Error: "+e.message);
- }
-}
-
-function renderRides() {
- const driver=document.getElementById("driverRides");
- const name=document.getElementById("customerName").value.trim() ||
-  localStorage.getItem("sirsaRideName") || "";
-
- if(!rides.length) {
-  driver.innerHTML='<p class="muted">अभी कोई Ride Request नहीं है।</p>';
-  document.getElementById("myRides").textContent="अभी कोई Ride नहीं है।";
+ if (!/^[0-9]+$/.test(id) || Number(id) < 1) {
+  $("trackingResult").classList.remove("hidden");
+  $("trackingResult").innerHTML =
+   '<p class="error">कृपया सही Booking ID डालें।</p>';
   return;
  }
 
- driver.innerHTML=rides.map(r=>`
-  <div class="ride">
-   <span class="status">${escapeHTML(statusText(r.status))}</span>
-   <p><b>Booking #${escapeHTML(r.id)}</b></p>
-   <p>👤 ${escapeHTML(r.customer_name)}</p>
-   <p>📍 ${escapeHTML(r.pickup)}</p>
-   <p>🏁 ${escapeHTML(r.dropoff)}</p>
-   <p>💰 ₹${escapeHTML(r.fare)}</p>
-   <p>🚕 Driver: ${escapeHTML(r.driver_name||"अभी Assign नहीं")}</p>
-   ${r.status==="requested"?`<button class="action" onclick="updateRide('${escapeHTML(r.id)}','accepted')">Accept Ride</button>`:""}
-   ${r.status==="accepted"?`<button class="action" onclick="updateRide('${escapeHTML(r.id)}','started')">Start Ride</button>`:""}
-   ${r.status==="started"?`<button class="action" onclick="updateRide('${escapeHTML(r.id)}','completed')">Complete Ride</button>`:""}
-   ${r.status==="requested"?`<button class="action secondary" onclick="updateRide('${escapeHTML(r.id)}','cancelled')">Cancel</button>`:""}
-  </div>
- `).join("");
+ trackedRideId = id;
+ localStorage.setItem("sirsaLastBookingId",id);
+ await refreshRides();
+});
 
- const mine=rides.filter(r=>r.customer_name.toLowerCase()===name.toLowerCase());
- document.getElementById("myRides").innerHTML=mine.length?mine.map(r=>`
-  <div class="ride">
-   <b>Booking #${escapeHTML(r.id)}</b>
-   <p>${escapeHTML(r.pickup)} → ${escapeHTML(r.dropoff)}</p>
-   <span class="status">${escapeHTML(statusText(r.status))}</span>
-   <p>किराया: ₹${escapeHTML(r.fare)}</p>
-   <p>Driver: ${escapeHTML(r.driver_name||"Driver का इंतजार है")}</p>
-  </div>
- `).join(""):'<p class="muted">अभी कोई Ride नहीं है।</p>';
+$("trackId").value = trackedRideId;
+
+if (typeof io === "function") {
+ const socket = io();
+ socket.on("rides:update", data => {
+  allRides = data || [];
+  renderTracking();
+ });
 }
 
-document.getElementById("customerName").value=
- localStorage.getItem("sirsaRideName")||"";
-
-loadRides();
-setInterval(loadRides,15000);
+refreshRides();
+setInterval(refreshRides,5000);
 </script>
 </body>
 </html>
