@@ -419,7 +419,10 @@ async function refreshRide(){
  try{
   const response=await fetch(
    "/api/rides/"+encodeURIComponent(trackedRideId)+"/tracking",
-   {cache:"no-store"}
+   {
+    cache:"no-store",
+    headers:{"x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""}
+   }
   );
 
   const data=await response.json();
