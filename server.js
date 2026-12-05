@@ -316,7 +316,7 @@ function distanceKm(aLat,aLng,bLat,bLng) {
   const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLng/2)**2;
   return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
-async function dispatchRide(rideId) {
+async function dispatchRideNow(rideId) {
   let ride,candidates=[],busy=new Set();
   if(pool){
     ride=(await pool.query("SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL",[rideId])).rows[0];
@@ -337,6 +337,15 @@ async function dispatchRide(rideId) {
   if(ride)io.emit("rides:update",await allRides());
   return ride;
 }
+
+// Serialize dispatch decisions so one online driver is not offered two rides at once.
+let dispatchQueue = Promise.resolve();
+async function dispatchRide(rideId) {
+  const task = dispatchQueue.then(() => dispatchRideNow(rideId));
+  dispatchQueue = task.catch(() => null);
+  return task;
+}
+
 async function expireAndRedispatch(){
   let expired=[];
   if(pool)expired=(await pool.query(`UPDATE rides SET dispatch_attempted_driver_ids=dispatch_attempted_driver_ids||jsonb_build_array(driver_id::text),driver_id=NULL,driver_name=NULL,offer_expires_at=NULL WHERE status='requested' AND driver_id IS NOT NULL AND offer_expires_at<NOW() RETURNING id`)).rows;
