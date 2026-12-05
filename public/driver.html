@@ -101,6 +101,7 @@ footer{text-align:center;padding:20px;color:#64748b}
 const $ = id => document.getElementById(id);
 
 let activeRideIds = [];
+let acceptedRideIds = [];
 let isOnline = false;
 let gpsWatchId = null;
 let lastGpsSent = 0;
@@ -165,11 +166,13 @@ async function loadRides(){
 
     if(!rides.length){
       $("ridesList").textContent="अभी कोई Booking नहीं मिली।";
+      acceptedRideIds=[];
       syncGps([]);
       return;
     }
 
     const startedIds=[];
+    acceptedRideIds=rides.filter(ride=>ride.status==="accepted").map(ride=>String(ride.id));
 
     rides.forEach(ride=>{
       const card=document.createElement("div");
@@ -297,8 +300,8 @@ async function goOnline(){
   },error=>gpsMessage("GPS permission दें: "+error.message,true),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
 async function goOffline(){
-  if(activeRideIds.length>0){
-    gpsMessage("आपकी Ride चल रही है। Ride पूरी होने के बाद ही Offline हो सकते हैं।",true);
+  if(activeRideIds.length>0 || acceptedRideIds.length>0){
+    gpsMessage("आपकी एक Ride Accepted/Started है। उसे Complete करें या Cancel & Find Next Driver करें, उसके बाद Offline हों।",true);
     return false;
   }
 
@@ -414,8 +417,8 @@ $("loginForm").addEventListener("submit",async e=>{
 });
 
 $("logoutButton").onclick=async()=>{
-  if(activeRideIds.length>0){
-    gpsMessage("⚠️ आपकी Ride चल रही है। Ride पूरी होने के बाद Logout करें।",true);
+  if(activeRideIds.length>0 || acceptedRideIds.length>0){
+    gpsMessage("⚠️ आपकी Ride Accepted/Started है। पहले Complete करें या Accepted Ride को अगले Driver के लिए छोड़ें।",true);
     return;
   }
 
