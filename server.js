@@ -1241,7 +1241,7 @@ app.post("/api/rides", async (req, res) => {
            dropoff_longitude,
            route_distance_km
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
          RETURNING *`,
         [
           customerName,
