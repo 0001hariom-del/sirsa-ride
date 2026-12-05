@@ -1344,28 +1344,37 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
       });
     }
 
+    const accessToken = String(req.headers["x-booking-token"] || "");
+    const suppliedHash = accessToken
+      ? crypto.createHash("sha256").update(accessToken).digest("hex")
+      : "";
     let ride;
+    let storedTokenHash = "";
 
     if (pool) {
       const result = await pool.query(
         `SELECT
-           id,
-           pickup,
-           dropoff,
-           driver_name,
-           status,
-           fare,
-           pickup_latitude,
-           pickup_longitude,
-           driver_latitude,
-           driver_longitude,
-           driver_location_updated_at
-         FROM rides
-         WHERE id=$1`,
+           r.id,
+           r.pickup,
+           r.dropoff,
+           r.driver_name,
+           r.status,
+           r.fare,
+           r.pickup_latitude,
+           r.pickup_longitude,
+           r.driver_latitude,
+           r.driver_longitude,
+           r.driver_location_updated_at,
+           t.token_hash AS customer_token_hash
+         FROM rides r
+         LEFT JOIN ride_customer_tokens t ON t.ride_id=r.id
+         WHERE r.id=$1`,
         [rideId]
       );
 
       ride = result.rows[0];
+      storedTokenHash = ride?.customer_token_hash || "";
+      if (ride) delete ride.customer_token_hash;
     } else {
       const found = memoryRides.find(
         r => String(r.id) === rideId
@@ -1386,12 +1395,20 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
           driver_location_updated_at:
             found.driver_location_updated_at ?? null
         };
+        storedTokenHash = memoryRideTokens.get(rideId) || "";
       }
     }
 
     if (!ride) {
       return res.status(404).json({
         error: "Booking not found"
+      });
+    }
+
+    // New bookings require their private access token; older bookings remain trackable.
+    if (storedTokenHash && (!suppliedHash || !safeEqual(storedTokenHash, suppliedHash))) {
+      return res.status(403).json({
+        error: "इस Booking को Track करने के लिए उसी डिवाइस का Booking Access जरूरी है।"
       });
     }
 
