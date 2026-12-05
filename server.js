@@ -1247,6 +1247,7 @@ app.post("/api/rides", async (req, res) => {
           customerName,
           pickup,
           dropoff,
+          calculatedFare,
           pickupLatitude,
           pickupLongitude,
           dropoffLatitude,
