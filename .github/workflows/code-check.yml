@@ -1,0 +1,38 @@
+name: Sirsa Ride Code Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check backend JavaScript
+        run: node --check server.js
+      - name: Check inline browser JavaScript
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          files = list(pathlib.Path("public").glob("*.html"))
+          count = 0
+          for html in files:
+              source = html.read_text(encoding="utf-8")
+              for i, match in enumerate(re.finditer(r"<script(?:\\s[^>]*)?>(.*?)</script\\s*>", source, re.I | re.S), 1):
+                  js = match.group(1).strip()
+                  if not js:
+                      continue
+                  with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
+                      f.write(js)
+                      f.flush()
+                      subprocess.run(["node", "--check", f.name], check=True)
+                  print(f"OK: {html} inline script {i}")
+                  count += 1
+          if count == 0:
+              raise SystemExit("No inline JavaScript found")
+          print(f"Checked {count} inline script(s)")
+          PY
