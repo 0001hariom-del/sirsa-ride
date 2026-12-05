@@ -1625,7 +1625,7 @@ async function razorpayApi(url, method, body, credentials) {
 async function getCustomerPaymentRide(rideId, tokenHash) {
   if (pool) {
     const result = await pool.query(
-      `SELECT r.id,r.status,r.fare,r.payment_method,r.payment_status,r.razorpay_order_id,
+      `SELECT r.id,r.status,r.fare,r.payment_method,r.payment_status,r.razorpay_order_id,r.razorpay_payment_id,
               t.token_hash AS customer_token_hash
        FROM rides r LEFT JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`,
       [rideId]
@@ -1735,7 +1735,15 @@ app.post("/api/rides/:id/payment/verify", async (req, res) => {
     const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
     const ride = await getCustomerPaymentRide(rideId, tokenHash);
     if (!ride || ride.status !== "completed") return res.status(409).json({ error: "Ride verify नहीं हो सकी।" });
-    if (ride.payment_status === "paid") return res.json({ ok: true, message: "Payment पहले ही verify हो चुकी है।" });
+    if (ride.payment_status === "paid") {
+      if (ride.razorpay_order_id === orderId && ride.razorpay_payment_id === paymentId) {
+        return res.json({ ok: true, message: "Payment पहले ही verify हो चुकी है।" });
+      }
+      return res.status(409).json({ error: "इस Booking पर दूसरी Payment पहले ही verify हो चुकी है।" });
+    }
+    if (ride.payment_status !== "pending" || !["upi", "card"].includes(String(ride.payment_method || "").toLowerCase())) {
+      return res.status(409).json({ error: "इस Booking पर कोई सक्रिय online payment नहीं मिली।" });
+    }
     if (ride.razorpay_order_id !== orderId) return res.status(400).json({ error: "Order ID इस Booking से मेल नहीं खाती।" });
     const credentials = razorpayCredentials();
     const expected = crypto.createHmac("sha256", credentials.keySecret).update(orderId + "|" + paymentId).digest("hex");
@@ -1752,8 +1760,10 @@ app.post("/api/rides/:id/payment/verify", async (req, res) => {
         [rideId, paymentId, orderId]
       );
       if (!updated.rowCount) {
-        const current = await pool.query("SELECT payment_status FROM rides WHERE id=$1", [rideId]);
-        if (current.rows[0]?.payment_status !== "paid") return res.status(409).json({ error: "Payment status update नहीं हो पाया।" });
+        const current = await pool.query("SELECT payment_status,razorpay_payment_id,razorpay_order_id FROM rides WHERE id=$1", [rideId]);
+        if (current.rows[0]?.payment_status !== "paid" || current.rows[0]?.razorpay_payment_id !== paymentId || current.rows[0]?.razorpay_order_id !== orderId) {
+          return res.status(409).json({ error: "इस Booking पर दूसरी Payment पहले ही verify हो चुकी है या Payment status update नहीं हो पाया।" });
+        }
       }
     } else { ride.payment_status = "paid"; ride.razorpay_payment_id = paymentId; }
     res.json({ ok: true, message: "Razorpay payment verify और capture हो गई।", payment_status: "paid" });
