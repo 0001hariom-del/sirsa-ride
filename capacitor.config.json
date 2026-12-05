@@ -1,0 +1,12 @@
+{
+  "appId": "com.sirsaride.app",
+  "appName": "Sirsa Ride",
+  "webDir": "www",
+  "server": {
+    "url": "https://sirsa-ride-1.onrender.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "sirsa-ride-1.onrender.com"
+    ]
+  }
+}
