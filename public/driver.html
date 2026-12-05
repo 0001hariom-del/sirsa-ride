@@ -65,7 +65,9 @@ footer{text-align:center;padding:20px;color:#64748b}
 </div>
 <button class="red" id="logoutButton">Logout</button>
 </div>
-<div id="gpsMessage" class="gps">📍 GPS: अभी कोई Started Ride नहीं है।</div>
+<div id="gpsMessage" class="gps">📍 GPS बंद है। Online होने पर आपकी location nearby booking के लिए साझा होगी।</div>
+<button id="onlineButton" class="green">🟢 Go Online & Share Location</button>
+<button id="offlineButton" class="grey" disabled>Go Offline</button>
 </div>
 
 <div class="card">
@@ -99,6 +101,7 @@ footer{text-align:center;padding:20px;color:#64748b}
 const $ = id => document.getElementById(id);
 
 let activeRideIds = [];
+let isOnline = false;
 let gpsWatchId = null;
 let lastGpsSent = 0;
 let latestPosition = null;
@@ -219,6 +222,12 @@ async function loadRides(){
         if(next==="completed")btn.className="green";
         btn.onclick=()=>updateStatus(ride.id,next,btn);
         card.appendChild(btn);
+        if(ride.status==="requested"){
+          const reject=document.createElement("button");reject.textContent="Reject";reject.className="red";
+          reject.onclick=async()=>{reject.disabled=true;try{await api("/api/driver/rides/"+encodeURIComponent(ride.id)+"/reject",{method:"POST"});await loadDashboard();}catch(error){message($("ridesMessage"),error.message,true);reject.disabled=false;}};
+          card.appendChild(reject);
+          const timer=document.createElement("p");timer.textContent="30 सेकंड में Accept करें, नहीं तो अगला Driver मिलेगा।";card.appendChild(timer);
+        }
       }else if(ride.status==="completed"){
         const done=document.createElement("b");
         done.textContent="✓ यात्रा पूरी हुई";
@@ -239,44 +248,44 @@ async function loadRides(){
 
 function syncGps(ids){
   activeRideIds=ids.map(String);
-
-  if(activeRideIds.length===0){
-    stopGps();
-    gpsMessage("📍 GPS: अभी कोई Started Ride नहीं है।");
-    return;
-  }
-
-  if(!navigator.geolocation){
-    gpsMessage("इस मोबाइल ब्राउज़र में GPS उपलब्ध नहीं है।",true);
-    return;
-  }
-
+  if(!isOnline&&activeRideIds.length===0){stopGps();return;}
+  if(!navigator.geolocation){gpsMessage("इस मोबाइल ब्राउज़र में GPS उपलब्ध नहीं है۔",true);return;}
   if(gpsWatchId!==null)return;
-
   gpsMessage("📍 GPS चालू किया जा रहा है। Location permission दें...");
-
-  gpsWatchId=navigator.geolocation.watchPosition(
-    position=>{
-      latestPosition=position;
-      sendGpsLocation();
-    },
-    error=>{
-      let msg="GPS Location प्राप्त नहीं हुई।";
-      if(error.code===1)msg="GPS Permission Denied. मोबाइल की Location Permission Allow करें।";
-      if(error.code===2)msg="GPS Location उपलब्ध नहीं है।";
-      if(error.code===3)msg="GPS Timeout. दोबारा कोशिश करें।";
-      gpsMessage("⚠️ "+msg,true);
-    },
-    {
-      enableHighAccuracy:true,
-      maximumAge:3000,
-      timeout:20000
-    }
-  );
+  gpsWatchId=navigator.geolocation.watchPosition(position=>{
+    latestPosition=position;sendGpsLocation();if(isOnline)sendAvailability(true);
+  },error=>{
+    let msg="GPS Location प्राप्त नहीं हुई。";
+    if(error.code===1)msg="GPS Permission Denied. मोबाइल की Location Permission Allow करें।";
+    if(error.code===2)msg="GPS Location उपलब्ध नहीं है।";
+    if(error.code===3)msg="GPS Timeout. दोबारा कोशिश करें।";
+    gpsMessage("⚠️ "+msg,true);
+  },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+}
+async function sendAvailability(online){
+  if(online&&!latestPosition)return;
+  const body={online};
+  if(online){body.latitude=latestPosition.coords.latitude;body.longitude=latestPosition.coords.longitude;}
+  await api("/api/driver/availability",{method:"POST",body:JSON.stringify(body)});
+}
+async function goOnline(){
+  if(!navigator.geolocation)return gpsMessage("इस मोबाइल में GPS उपलब्ध नहीं है।",true);
+  gpsMessage("GPS permission का इंतज़ार है...");
+  navigator.geolocation.getCurrentPosition(async position=>{
+    latestPosition=position;
+    try{await sendAvailability(true);isOnline=true;$("onlineButton").disabled=true;$("offlineButton").disabled=false;gpsMessage("🟢 आप Online हैं। Nearby Bike bookings मिलेंगी।");syncGps(activeRideIds);}
+    catch(error){gpsMessage(error.message,true);}
+  },error=>gpsMessage("GPS permission दें: "+error.message,true),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+async function goOffline(){
+  isOnline=false;stopGps();
+  try{await api("/api/driver/availability",{method:"POST",body:JSON.stringify({online:false})});}catch(error){}
+  $("onlineButton").disabled=false;$("offlineButton").disabled=true;
+  gpsMessage("⚪ आप Offline हैं। Location साझा नहीं हो रही।");
 }
 
 async function sendGpsLocation(){
-  if(!latestPosition || !activeRideIds.length || gpsSending)return;
+  if(!latestPosition || (!activeRideIds.length&&!isOnline) || gpsSending)return;
 
   const now=Date.now();
   if(now-lastGpsSent<5000)return;
@@ -366,6 +375,7 @@ $("loginForm").addEventListener("submit",async e=>{
 });
 
 $("logoutButton").onclick=async()=>{
+  await goOffline();
   stopGps();
 
   if(dashboardRefreshTimer){
@@ -384,6 +394,8 @@ $("logoutButton").onclick=async()=>{
 };
 
 $("refreshButton").onclick=loadDashboard;
+$("onlineButton").onclick=goOnline;
+$("offlineButton").onclick=goOffline;
 
 async function checkSession(){
   try{
