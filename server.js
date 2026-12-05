@@ -3,13 +3,12 @@ require("dotenv").config();
 const express = require("express");
 const http = require("http");
 const crypto = require("crypto");
-const { Server } = require("socket.io");
 const { Pool } = require("pg");
 const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*" } });
+
 
 const port = process.env.PORT || 3000;
 const SESSION_MS = 8 * 60 * 60 * 1000;
@@ -334,7 +333,7 @@ async function dispatchRideNow(rideId) {
   const driver=eligible[0];if(!driver)return null;
   if(pool)ride=(await pool.query(`UPDATE rides SET driver_id=$2,driver_name=$3,offer_expires_at=NOW()+INTERVAL '30 seconds' WHERE id=$1 AND status='requested' AND driver_id IS NULL RETURNING *`,[rideId,driver.id,driver.name])).rows[0]||null;
   else{ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);if(ride){ride.driver_id=driver.id;ride.driver_name=driver.name;ride.offer_expires_at=new Date(Date.now()+30000).toISOString();}}
-  if(ride)io.emit("rides:update",await allRides());
+  if(ride)
   return ride;
 }
 
@@ -964,7 +963,7 @@ app.patch(
         });
       }
 
-      io.emit("rides:update", await allRides());
+     
 
       res.json({
         ok: true,
@@ -990,7 +989,6 @@ app.post("/api/driver/rides/:id/reject",requireDriver,async(req,res)=>{
     if(pool){const r=await pool.query(`UPDATE rides SET dispatch_attempted_driver_ids=dispatch_attempted_driver_ids||jsonb_build_array(driver_id::text),driver_id=NULL,driver_name=NULL,offer_expires_at=NULL WHERE id=$1 AND driver_id=$2 AND status='requested' RETURNING id`,[id,req.driverId]);rejected=r.rowCount>0;}
     else{const ride=memoryRides.find(r=>String(r.id)===id&&String(r.driver_id)===req.driverId&&r.status==='requested');if(ride){ride.dispatch_attempted_driver_ids=[...(ride.dispatch_attempted_driver_ids||[]),String(req.driverId)];ride.driver_id=null;ride.driver_name=null;ride.offer_expires_at=null;rejected=true;}}
     if(!rejected)return res.status(409).json({error:"Offer is no longer available"});
-    const next=await dispatchRide(id);io.emit("rides:update",await allRides());res.json({ok:true,redispatched:!!next});
   }catch(error){console.error(error);res.status(500).json({error:"Could not reject ride"});}
 });
 
@@ -1046,7 +1044,7 @@ app.post("/api/driver/rides/:id/cancel", requireDriver, async (req, res) => {
       });
     }
     const next = await dispatchRide(id);
-    io.emit("rides:update", await allRides());
+  
     res.json({ ok: true, redispatched: !!next });
   } catch (error) {
     console.error(error);
@@ -1292,7 +1290,7 @@ app.post("/api/rides", async (req, res) => {
     }
 
     await dispatchRide(ride.id);
-    io.emit("rides:update", await allRides());
+   
 
     res.status(201).json({ ...ride, fare: calculatedFare, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
@@ -1349,7 +1347,7 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
         error: "Booking Cancel नहीं हुई। Access Token गलत है या Ride अब Cancel नहीं हो सकती।"
       });
     }
-    io.emit("rides:update", await allRides());
+   
     res.json({ ok: true, message: "Booking cancelled", ride: cancelled });
   } catch (error) {
     console.error(error);
