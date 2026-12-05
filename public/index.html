@@ -43,7 +43,7 @@ button{cursor:pointer}
 .hidden{display:none}
 footer{text-align:center;color:#718096;font-size:12px;padding:20px}
 #rideMap{height:300px;width:100%;border-radius:12px;margin-top:15px;background:#e2e8f0;z-index:1}
-#pickupMap{height:270px;width:100%;border-radius:12px;margin-top:12px;background:#e2e8f0;z-index:1}
+#pickupMap,#dropMap{height:270px;width:100%;border-radius:12px;margin-top:12px;background:#e2e8f0;z-index:1}
 .gps-status{padding:12px;border-radius:9px;background:#eff6ff;color:#0755c9;font-size:13px;margin-top:12px;line-height:1.6}
 .driver-pin{font-size:27px;text-align:center;line-height:32px}
 .map-actions{display:flex;gap:8px;margin-top:10px}
@@ -81,7 +81,9 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
    </div>
 
    <label>Drop Location 🏁</label>
-   <input id="dropoff" maxlength="250" required placeholder="कहाँ जाना है?">
+   <input id="dropoff" maxlength="250" required placeholder="नीचे Map पर Drop चुनें" readonly>
+   <div id="dropMap"></div>
+   <div class="pickup-info" id="dropoffInfo">Drop Map पर टैप करें या Pin खींचकर मंजिल चुनें।</div>
 
    <div class="vehicle">
     🏍️ <strong>Bike Taxi</strong>
@@ -89,11 +91,10 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
    </div>
 
    <div class="fare">
-    <span>Demo Base Fare</span>
-    <strong>₹99</strong>
+    <span>अनुमानित किराया</span>
+    <strong id="farePreview">₹15 से</strong>
    </div>
-
-   <p class="muted">अभी Demo Fare ₹99 है। दूरी के हिसाब से किराया लागू नहीं है।</p>
+   <p class="muted">पहला 1 KM ₹15, उसके बाद हर शुरू हुए KM पर ₹5। किराया सड़क के Route Distance से तय होगा।</p>
 
    <button class="primary" id="bookBtn" type="submit">🚖 BOOK MY RIDE</button>
   </form>
@@ -135,6 +136,9 @@ const SIRSA = [29.5349,75.0288];
 let pickupMap = null;
 let pickupMarker = null;
 let pickupCoords = null;
+let dropoffMap = null;
+let dropoffMarker = null;
+let dropoffCoords = null;
 let map = null;
 let driverMarker = null;
 let mapHasCentered = false;
@@ -177,6 +181,21 @@ function setupPickupMap(){
 
  setTimeout(()=>pickupMap.invalidateSize(),200);
 }
+
+function setupDropMap(){
+ if(dropoffMap||!window.L)return;
+ dropoffMap=L.map("dropMap").setView(SIRSA,13);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(dropoffMap);
+ dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
+ setTimeout(()=>dropoffMap.invalidateSize(),200);
+}
+async function reverseGeocodeDropoff(lat,lng){
+ $("dropoffInfo").textContent="⏳ Drop का पता खोजा जा रहा है...";
+ try{const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng));if(!r.ok)throw Error();const d=await r.json();$("dropoff").value=d?.display_name||lat.toFixed(6)+", "+lng.toFixed(6);}catch(e){$("dropoff").value=lat.toFixed(6)+", "+lng.toFixed(6);}
+ $("dropoffInfo").textContent="✅ Drop चुना गया: "+$("dropoff").value;updateFarePreview();
+}
+function selectDropoff(lat,lng){dropoffCoords={latitude:Number(lat),longitude:Number(lng)};const p=[lat,lng];if(!dropoffMarker){dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}else dropoffMarker.setLatLng(p);dropoffMap.setView(p,16);reverseGeocodeDropoff(lat,lng);}
+async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="₹15 से";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const fare=15+Math.max(0,Math.ceil(km)-1)*5;$("farePreview").textContent="₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
 
 async function reverseGeocode(lat,lng){
  $("pickupInfo").textContent="⏳ Location का पता खोजा जा रहा है...";
@@ -227,6 +246,7 @@ function selectPickup(lat,lng){
 
  pickupMap.setView(position,16);
  reverseGeocode(lat,lng);
+ updateFarePreview();
 }
 
 $("currentLocationBtn").addEventListener("click",()=>{
@@ -494,7 +514,9 @@ $("bookingForm").addEventListener("submit",async event=>{
     pickup,
     dropoff,
     pickup_latitude:pickupCoords.latitude,
-    pickup_longitude:pickupCoords.longitude
+    pickup_longitude:pickupCoords.longitude,
+    dropoff_latitude:dropoffCoords.latitude,
+    dropoff_longitude:dropoffCoords.longitude
    })
   });
 
@@ -544,6 +566,7 @@ $("trackBtn").addEventListener("click",()=>{
 });
 
 setupPickupMap();
+setupDropMap();
 
 $("trackId").value=trackedRideId;
 
