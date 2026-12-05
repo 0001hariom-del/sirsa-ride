@@ -494,8 +494,13 @@ $("bookingForm").addEventListener("submit",async event=>{
   $("notice").textContent="कृपया Pickup Map पर Pin लगाकर Location चुनें।";
   return;
  }
+ if(!dropoffCoords){
+  $("notice").className="error";
+  $("notice").textContent="कृपया Drop Map पर Pin लगाकर मंजिल चुनें।";
+  return;
+ }
 
- if(pickup.toLowerCase()===dropoff.toLowerCase()){
+ if(pickupCoords.latitude===dropoffCoords.latitude && pickupCoords.longitude===dropoffCoords.longitude){
   $("notice").className="error";
   $("notice").textContent="Pickup और Drop अलग-अलग होने चाहिए।";
   return;
