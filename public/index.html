@@ -370,7 +370,7 @@ function renderTracking(ride){
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   <p class="muted">Ride Status अपने आप अपडेट होगा।</p>
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
-  ${["requested","accepted"].includes(ride.status)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
+  ${["requested","accepted"].includes(ride.status)&&localStorage.getItem("sirsaBookingToken:"+ride.id)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
  `;
 
  $("refreshNowButton").onclick=refreshRide;
@@ -399,7 +399,7 @@ async function cancelCustomerRide(){
  if(button){button.disabled=true;button.textContent="Cancel हो रही है...";}
  try{
   const response=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/cancel",{
-   method:"POST",headers:{"Content-Type":"application/json"}
+   method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""}
   });
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||"Booking Cancel नहीं हुई");
@@ -501,6 +501,9 @@ $("bookingForm").addEventListener("submit",async event=>{
 
   trackedRideId=String(data.id);
 
+  if(data.customer_access_token){
+   localStorage.setItem("sirsaBookingToken:"+trackedRideId,data.customer_access_token);
+  }
   localStorage.setItem("sirsaLastBookingId",trackedRideId);
   localStorage.setItem("sirsaRideName",name);
 
