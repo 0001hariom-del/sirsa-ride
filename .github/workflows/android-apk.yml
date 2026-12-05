@@ -1,4 +1,4 @@
-name: Build Sirsa Ride Android APK
+name: Build Sirsa Ride Android Apps
 
 on:
   workflow_dispatch:
@@ -14,6 +14,18 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app_id: com.sirsaride.customer
+            app_name: Sirsa Ride
+            start_url: https://sirsa-ride-1.onrender.com
+            artifact_name: Sirsa-Ride-Customer-APK
+          - app_id: com.sirsaride.captain
+            app_name: Sirsa Captain
+            start_url: https://sirsa-ride-1.onrender.com/driver.html
+            artifact_name: Sirsa-Ride-Captain-APK
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,6 +40,29 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Configure app entry point
+        env:
+          APP_ID: ${{ matrix.app_id }}
+          APP_NAME: ${{ matrix.app_name }}
+          START_URL: ${{ matrix.start_url }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          config = {
+            "appId": os.environ["APP_ID"],
+            "appName": os.environ["APP_NAME"],
+            "webDir": "www",
+            "server": {
+              "url": os.environ["START_URL"],
+              "cleartext": False,
+              "allowNavigation": ["sirsa-ride-1.onrender.com"]
+            }
+          }
+          with open("capacitor.config.json", "w") as f:
+            json.dump(config, f, indent=2)
+          print("Configured", config["appName"], "to open", config["server"]["url"])
+          PY
 
       - name: Install Capacitor tooling
         run: |
@@ -50,7 +85,7 @@ jobs:
               <uses-feature android:name="android.hardware.location.gps" android:required="false" />
           '''
           if "android.permission.ACCESS_COARSE_LOCATION" not in content:
-              content = content.replace("    <application", permissions + "\n    <application", 1)
+              content = content.replace("    <application", permissions + "\\n    <application", 1)
           manifest.write_text(content)
           print("Android GPS permissions added to", manifest)
           PY
@@ -64,7 +99,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sirsa-Ride-Android-APK
+          name: ${{ matrix.artifact_name }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
