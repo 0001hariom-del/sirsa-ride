@@ -85,7 +85,7 @@ jobs:
               <uses-feature android:name="android.hardware.location.gps" android:required="false" />
           '''
           if "android.permission.ACCESS_COARSE_LOCATION" not in content:
-              content = content.replace("    <application", permissions + "\\n    <application", 1)
+              content = content.replace("    <application", permissions + "\n    <application", 1)
           manifest.write_text(content)
           print("Android GPS permissions added to", manifest)
           PY
