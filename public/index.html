@@ -49,6 +49,7 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
 .map-actions{display:flex;gap:8px;margin-top:10px}
 .map-actions button{flex:1}
 .pickup-info{font-size:12px;color:#64748b;margin-top:9px;line-height:1.5}
+.payment-choice{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.payment-choice button{flex:1;min-width:90px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:bold;color:#17365d}.payment-choice button:disabled{opacity:.45}.payment-note{font-size:12px;color:#64748b;line-height:1.5;margin-top:9px}
 </style>
 </head>
 <body>
@@ -388,11 +389,25 @@ function renderTracking(ride){
    🚕 Driver: <b>${escapeHTML(ride.status==="requested"?(ride.driver_id?"Nearby driver को Booking भेजी गई है":"Nearby driver का इंतजार है"):(ride.driver_name||"—"))}</b>
   </div>
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
+  ${ride.status==="completed"?`
+   <div style="margin-top:16px;padding:14px;background:#f5f8ff;border-radius:12px">
+    <b>💳 Payment Method चुनें</b>
+    ${ride.payment_method?'<p class="success">Payment Method: '+escapeHTML(ride.payment_method.toUpperCase())+' — '+(ride.payment_status==="cash_collected_customer_confirmed"?"Cash Paid (Customer Confirmed)":"Status: "+escapeHTML(ride.payment_status))+'</p>':`
+     <div class="payment-choice">
+      <button type="button" id="payCashButton">💵 Cash</button>
+      <button type="button" disabled title="Online payment gateway setup pending">📱 UPI</button>
+      <button type="button" disabled title="Online payment gateway setup pending">💳 Card</button>
+     </div>
+     <div class="payment-note">UPI और Card जल्द चालू होंगे। Cash चुनने पर पुष्टि होगी कि आपने Captain को नकद भुगतान कर दिया है।</div>
+    `}
+   </div>`:''}
   <p class="muted">Ride Status अपने आप अपडेट होगा।</p>
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
   ${["requested","accepted"].includes(ride.status)&&localStorage.getItem("sirsaBookingToken:"+ride.id)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
  `;
 
+ const cashButton=$("payCashButton");
+ if(cashButton)cashButton.onclick=()=>savePaymentMethod("cash");
  $("refreshNowButton").onclick=refreshRide;
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
@@ -409,6 +424,28 @@ function renderTracking(ride){
  }else{
   $("mapSection").classList.add("hidden");
   clearDriverLocation();
+ }
+}
+
+async function savePaymentMethod(method){
+ if(!trackedRideId)return;
+ if(!confirm("क्या आपने Captain को पूरी Ride का Cash भुगतान कर दिया है?"))return;
+ const button=$("payCashButton");
+ if(button){button.disabled=true;button.textContent="Saving...";}
+ try{
+  const response=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/payment",{
+   method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""},
+   body:JSON.stringify({method})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Payment save नहीं हुआ");
+  $("notice").className="success";
+  $("notice").textContent=data.message;
+  await refreshRide();
+ }catch(error){
+  $("notice").className="error";
+  $("notice").textContent=error.message;
+  if(button){button.disabled=false;button.textContent="💵 Cash";}
  }
 }
 
