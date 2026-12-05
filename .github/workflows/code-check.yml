@@ -22,7 +22,7 @@ jobs:
           count = 0
           for html in files:
               source = html.read_text(encoding="utf-8")
-              for i, match in enumerate(re.finditer(r"<script(?:\\s[^>]*)?>(.*?)</script\\s*>", source, re.I | re.S), 1):
+              for i, match in enumerate(re.finditer(r"<script(?:\s[^>]*)?>(.*?)</script\s*>", source, re.I | re.S), 1):
                   js = match.group(1).strip()
                   if not js:
                       continue
