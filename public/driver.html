@@ -164,6 +164,8 @@ function showDashboard(driver){
   loadDashboard();
 
   if(dashboardRefreshTimer) clearInterval(dashboardRefreshTimer);
+  if(window.offerCountdownTimer)clearInterval(window.offerCountdownTimer);
+  window.offerCountdownTimer=setInterval(updateOfferCountdowns,1000);
   dashboardRefreshTimer=setInterval(()=>{
     loadDashboard();
     if(isOnline&&latestPosition)sendAvailability(true).catch(error=>gpsMessage(error.message,true));
@@ -265,7 +267,7 @@ async function loadRides(){
           const reject=document.createElement("button");reject.textContent="Reject";reject.className="red";
           reject.onclick=async()=>{reject.disabled=true;try{await api("/api/driver/rides/"+encodeURIComponent(ride.id)+"/reject",{method:"POST"});await loadDashboard();}catch(error){message($("ridesMessage"),error.message,true);reject.disabled=false;}};
           card.appendChild(reject);
-          const timer=document.createElement("p");timer.textContent="30 सेकंड में Accept करें, नहीं तो अगला Driver मिलेगा।";card.appendChild(timer);
+          const timer=document.createElement("p");timer.className="offer-timer";timer.dataset.expires=ride.offer_expires_at||"";timer.textContent="Offer की समय-सीमा देखी जा रही है...";card.appendChild(timer);
         }
       }else if(ride.status==="completed"){
         const done=document.createElement("b");
@@ -283,6 +285,20 @@ async function loadRides(){
     $("ridesList").textContent="";
     message($("ridesMessage"),error.message,true);
   }
+}
+
+function updateOfferCountdowns(){
+  document.querySelectorAll(".offer-timer").forEach(timer=>{
+    const expires=Date.parse(timer.dataset.expires||"");
+    if(!Number.isFinite(expires)){
+      timer.textContent="Offer की समय-सीमा उपलब्ध नहीं है।";
+      return;
+    }
+    const seconds=Math.max(0,Math.ceil((expires-Date.now())/1000));
+    timer.textContent=seconds>0
+      ? "⏳ "+seconds+" सेकंड में Offer expire होगा। समय पर Accept करें।"
+      : "⌛ Offer expire हो रहा है। अगला Driver खोजा जा रहा है...";
+  });
 }
 
 function syncGps(ids){
