@@ -39,6 +39,22 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Add Android location permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permissions = '''    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+          '''
+          if "android.permission.ACCESS_COARSE_LOCATION" not in content:
+              content = content.replace("    <application", permissions + "\n    <application", 1)
+          manifest.write_text(content)
+          print("Android GPS permissions added to", manifest)
+          PY
+
       - name: Build installable debug APK
         run: |
           cd android
