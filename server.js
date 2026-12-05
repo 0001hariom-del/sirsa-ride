@@ -922,6 +922,7 @@ app.patch(
            WHERE id=$1
              AND driver_id=$2
              AND status=$4
+             AND ($3 <> 'accepted' OR offer_expires_at > NOW())
            RETURNING *`,
           [rideId, req.driverId, newStatus, previousStatus]
         );
@@ -933,7 +934,8 @@ app.patch(
                String(r.driver_id) === req.driverId
         );
 
-        if (ride && transitions[ride.status] === newStatus) {
+        const offerStillValid = !ride?.offer_expires_at || new Date(ride.offer_expires_at).getTime() > Date.now();
+        if (ride && transitions[ride.status] === newStatus && (newStatus !== "accepted" || offerStillValid)) {
           ride.status = newStatus;
           if (newStatus === "accepted") ride.offer_expires_at = null;
 
