@@ -370,9 +370,12 @@ function renderTracking(ride){
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   <p class="muted">Ride Status अपने आप अपडेट होगा।</p>
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
+  ${["requested","accepted"].includes(ride.status)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
  `;
 
  $("refreshNowButton").onclick=refreshRide;
+ const cancelButton=$("cancelRideButton");
+ if(cancelButton)cancelButton.onclick=cancelCustomerRide;
 
  if(ride.status==="started"){
   $("mapSection").classList.remove("hidden");
@@ -386,6 +389,27 @@ function renderTracking(ride){
  }else{
   $("mapSection").classList.add("hidden");
   clearDriverLocation();
+ }
+}
+
+async function cancelCustomerRide(){
+ if(!trackedRideId)return;
+ if(!confirm("क्या आप यह Booking Cancel करना चाहते हैं?"))return;
+ const button=$("cancelRideButton");
+ if(button){button.disabled=true;button.textContent="Cancel हो रही है...";}
+ try{
+  const response=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/cancel",{
+   method:"POST",headers:{"Content-Type":"application/json"}
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Booking Cancel नहीं हुई");
+  $("notice").className="success";
+  $("notice").textContent="आपकी Booking Cancel हो गई है।";
+  await refreshRide();
+ }catch(error){
+  $("notice").className="error";
+  $("notice").textContent=error.message;
+  if(button){button.disabled=false;button.textContent="Cancel Booking";}
  }
 }
 
