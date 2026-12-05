@@ -972,6 +972,66 @@ app.post("/api/driver/rides/:id/reject",requireDriver,async(req,res)=>{
   }catch(error){console.error(error);res.status(500).json({error:"Could not reject ride"});}
 });
 
+
+// =====================================
+// DRIVER CANCEL ACCEPTED RIDE; OFFER TO NEXT DRIVER
+// =====================================
+app.post("/api/driver/rides/:id/cancel", requireDriver, async (req, res) => {
+  try {
+    const id = req.params.id;
+    if (!/^[0-9]+$/.test(id)) {
+      return res.status(400).json({ error: "Invalid ride ID" });
+    }
+    let cancelled = false;
+    if (pool) {
+      const result = await pool.query(
+        `UPDATE rides
+         SET dispatch_attempted_driver_ids =
+               dispatch_attempted_driver_ids || jsonb_build_array(driver_id::text),
+             driver_id=NULL, driver_name=NULL, status='requested',
+             offer_expires_at=NULL,
+             driver_latitude=NULL, driver_longitude=NULL,
+             driver_location_updated_at=NULL
+         WHERE id=$1 AND driver_id=$2 AND status='accepted'
+         RETURNING id`,
+        [id, req.driverId]
+      );
+      cancelled = result.rowCount > 0;
+    } else {
+      const ride = memoryRides.find(
+        r => String(r.id) === id &&
+             String(r.driver_id) === req.driverId &&
+             r.status === "accepted"
+      );
+      if (ride) {
+        ride.dispatch_attempted_driver_ids = [
+          ...(ride.dispatch_attempted_driver_ids || []),
+          String(req.driverId)
+        ];
+        ride.driver_id = null;
+        ride.driver_name = null;
+        ride.status = "requested";
+        ride.offer_expires_at = null;
+        ride.driver_latitude = null;
+        ride.driver_longitude = null;
+        ride.driver_location_updated_at = null;
+        cancelled = true;
+      }
+    }
+    if (!cancelled) {
+      return res.status(409).json({
+        error: "केवल Accepted Ride को Cancel करके अगला Driver खोजा जा सकता है।"
+      });
+    }
+    const next = await dispatchRide(id);
+    io.emit("rides:update", await allRides());
+    res.json({ ok: true, redispatched: !!next });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not cancel ride" });
+  }
+});
+
 // =====================================
 // DRIVER LIVE GPS LOCATION
 // =====================================
@@ -1196,6 +1256,47 @@ app.post("/api/rides", async (req, res) => {
     res.status(500).json({
       error: "Could not create booking"
     });
+  }
+});
+
+
+// =====================================
+// CUSTOMER CANCEL BOOKING
+// =====================================
+app.post("/api/rides/:id/cancel", async (req, res) => {
+  try {
+    const id = req.params.id;
+    if (!/^[0-9]+$/.test(id)) {
+      return res.status(400).json({ error: "Invalid booking ID" });
+    }
+    let cancelled;
+    if (pool) {
+      const result = await pool.query(
+        `UPDATE rides
+         SET status='cancelled', offer_expires_at=NULL
+         WHERE id=$1 AND status IN ('requested','accepted')
+         RETURNING id,status`,
+        [id]
+      );
+      cancelled = result.rows[0];
+    } else {
+      const ride = memoryRides.find(r => String(r.id) === id);
+      if (ride && ["requested","accepted"].includes(ride.status)) {
+        ride.status = "cancelled";
+        ride.offer_expires_at = null;
+        cancelled = { id: ride.id, status: ride.status };
+      }
+    }
+    if (!cancelled) {
+      return res.status(409).json({
+        error: "यह Ride अब Cancel नहीं हो सकती। शुरू हो चुकी या पहले ही Cancel हुई Ride को Cancel नहीं किया जा सकता।"
+      });
+    }
+    io.emit("rides:update", await allRides());
+    res.json({ ok: true, message: "Booking cancelled", ride: cancelled });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not cancel booking" });
   }
 });
 
