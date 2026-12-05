@@ -71,15 +71,32 @@ footer{text-align:center;padding:20px;color:#64748b}
 </div>
 
 <div class="card">
-<h3>💰 मेरी कमाई</h3>
+<h3>💰 Captain Wallet & कमाई</h3>
 <div class="stats">
-<div class="stat">पूरी हुई राइड
-<strong id="completedCount">0</strong>
+<div class="stat">पूरी हुई राइड<strong id="completedCount">0</strong></div>
+<div class="stat">आपकी कमाई (85%)<strong id="totalEarnings">₹0</strong></div>
+<div class="stat">निकालने योग्य बैलेंस<strong id="availableBalance">₹0</strong></div>
+<div class="stat">Pending Withdrawal<strong id="pendingWithdrawal">₹0</strong></div>
 </div>
-<div class="stat">कुल कमाई
-<strong id="totalEarnings">₹0</strong>
+<p class="small-text">हर पूरी हुई राइड पर 15% Sirsa Ride कमीशन और 85% Captain Wallet में जोड़ा जाएगा।</p>
 </div>
+
+<div class="card">
+<h3>🏦 पैसे निकालें (UPI)</h3>
+<form id="withdrawForm">
+<label>UPI ID</label>
+<input id="withdrawUpi" type="text" placeholder="आपकी UPI ID जैसे name@upi" autocomplete="off" required>
+<label>Withdrawal Amount (₹)</label>
+<input id="withdrawAmount" type="number" min="1" step="1" placeholder="रकम दर्ज करें" required>
+<button type="submit" id="withdrawButton" class="green">Withdrawal Request भेजें</button>
+</form>
+<div id="withdrawMessage"></div>
+<p class="small-text">Request Admin को जाएगी। भुगतान UPI से करने के बाद Admin इसे Paid mark करेगा। Gateway अभी connect नहीं है, इसलिए यह automatic transfer नहीं है।</p>
 </div>
+
+<div class="card">
+<h3>📜 Withdrawal History</h3>
+<div id="withdrawalHistory">अभी कोई Withdrawal नहीं।</div>
 </div>
 
 <div class="card">
@@ -384,13 +401,63 @@ async function updateStatus(id,status,button){
 
 async function loadEarnings(){
   try{
-    const data=await api("/api/driver/earnings");
+    const [data,withdrawals]=await Promise.all([
+      api("/api/driver/earnings"),
+      api("/api/driver/withdrawals")
+    ]);
     $("completedCount").textContent=data.completed_rides ?? 0;
-    $("totalEarnings").textContent="₹"+Number(data.total_earnings ?? 0);
+    $("totalEarnings").textContent="₹"+Number(data.total_earnings ?? 0).toLocaleString("en-IN");
+    $("availableBalance").textContent="₹"+Number(data.available_balance ?? 0).toLocaleString("en-IN");
+    $("pendingWithdrawal").textContent="₹"+Number(data.pending_withdrawal ?? 0).toLocaleString("en-IN");
+    $("withdrawAmount").max=String(Math.max(0,Number(data.available_balance||0)));
+    if(withdrawals.length) $("withdrawUpi").value=withdrawals[0].upi_id;
+    renderWithdrawalHistory(withdrawals);
   }catch(error){
     console.error(error);
   }
 }
+
+function renderWithdrawalHistory(items){
+  const host=$("withdrawalHistory");
+  host.innerHTML="";
+  if(!items.length){host.textContent="अभी कोई Withdrawal Request नहीं है।";return;}
+  items.forEach(item=>{
+    const row=document.createElement("div");
+    row.className="ride";
+    const title=document.createElement("b");
+    title.textContent="₹"+Number(item.amount).toLocaleString("en-IN")+" — "+String(item.status).toUpperCase();
+    row.appendChild(title);
+    const detail=document.createElement("p");
+    detail.textContent="UPI: "+item.upi_id+" | "+new Date(item.created_at).toLocaleString("en-IN");
+    row.appendChild(detail);
+    if(item.payment_reference){
+      const ref=document.createElement("p");
+      ref.textContent="Payment Ref: "+item.payment_reference;
+      row.appendChild(ref);
+    }
+    host.appendChild(row);
+  });
+}
+
+$("withdrawForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=$("withdrawButton");
+  button.disabled=true;
+  $("withdrawMessage").textContent="Request भेजी जा रही है...";
+  try{
+    const result=await api("/api/driver/withdrawals",{
+      method:"POST",
+      body:JSON.stringify({amount:Number($("withdrawAmount").value),upi_id:$("withdrawUpi").value.trim()})
+    });
+    message($("withdrawMessage"),result.message);
+    $("withdrawAmount").value="";
+    await loadEarnings();
+  }catch(error){
+    message($("withdrawMessage"),error.message,true);
+  }finally{
+    button.disabled=false;
+  }
+});
 
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
