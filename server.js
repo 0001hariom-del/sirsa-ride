@@ -1151,17 +1151,11 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-app.get("/api/rides", async (_req, res) => {
-  try {
-    res.json(await allRides());
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Could not load rides" });
-  }
+app.get("/api/rides", (_req, res) => {
+  return res.status(403).json({
+    error: "Access to the public ride list is not allowed"
+  });
 });
-
-// =====================================
-// CUSTOMER CREATE BOOKING
 // =====================================
 
 app.post("/api/rides", async (req, res) => {
