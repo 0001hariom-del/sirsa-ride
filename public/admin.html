@@ -93,6 +93,20 @@ th{background:#eff6ff}
 
 <div class="panel" style="margin-top:20px">
 <div class="section-title">
+<h2>💸 Captain Withdrawal Requests</h2>
+<button class="secondary" id="refreshWithdrawalsBtn">Refresh Withdrawals</button>
+</div>
+<p class="small-text">Pending request पर UPI भुगतान करने के बाद UTR दर्ज करके Paid करें।</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>ID</th><th>Captain</th><th>Amount</th><th>UPI ID</th><th>Status</th><th>Requested</th><th>Payment Ref</th><th>Action</th></tr></thead>
+<tbody id="withdrawalsBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+</table>
+</div>
+</div>
+
+<div class="panel" style="margin-top:20px">
+<div class="section-title">
 <h2>Driver Management</h2>
 <button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
 </div>
@@ -219,6 +233,53 @@ function renderDrivers() {
     : '<tr><td colspan="7">No drivers registered yet</td></tr>';
 }
 
+async function loadWithdrawals(){
+  try{
+    const items=await api("/api/admin/withdrawals");
+    const host=$("withdrawalsBody");
+    host.innerHTML="";
+    if(!items.length){host.innerHTML='<tr><td colspan="8">No withdrawal requests yet</td></tr>';return;}
+    items.forEach(item=>{
+      const tr=document.createElement("tr");
+      const values=[item.id,item.driver_name+" ("+item.driver_phone+")","₹"+Number(item.amount).toLocaleString("en-IN"),item.upi_id,item.status,new Date(item.created_at).toLocaleString("en-IN"),item.payment_reference||"—"];
+      values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
+      const action=document.createElement("td");
+      if(item.status==="pending"){
+        const paid=document.createElement("button");paid.className="success";paid.textContent="Mark Paid";
+        paid.onclick=async()=>{
+          const reference=prompt("UPI payment का UTR / Transaction Reference दर्ज करें:");
+          if(reference===null)return;
+          if(reference.trim().length<4){alert("Valid transaction reference दर्ज करें।");return;}
+          if(!confirm("क्या आपने ₹"+item.amount+" इस Captain को UPI से भेज दिए हैं?"))return;
+          paid.disabled=true;
+          try{
+            await api("/api/admin/withdrawals/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"paid",payment_reference:reference.trim()})});
+            await loadWithdrawals();
+          }catch(error){alert(error.message);paid.disabled=false;}
+        };
+        const reject=document.createElement("button");reject.className="danger";reject.textContent="Reject";
+        reject.onclick=async()=>{
+          if(!confirm("इस withdrawal request को Reject करना है? Amount Captain के available balance में वापस जुड़ जाएगा।"))return;
+          reject.disabled=true;
+          try{
+            await api("/api/admin/withdrawals/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"rejected"})});
+            await loadWithdrawals();
+          }catch(error){alert(error.message);reject.disabled=false;}
+        };
+        action.append(paid,reject);
+      }else{
+        action.textContent=item.status==="paid"?"Paid":"Rejected";
+      }
+      tr.appendChild(action);
+      host.appendChild(tr);
+    });
+  }catch(error){
+    $("withdrawalsBody").innerHTML="";
+    const tr=document.createElement("tr"),td=document.createElement("td");
+    td.colSpan=8;td.textContent=error.message;tr.appendChild(td);$("withdrawalsBody").appendChild(tr);
+  }
+}
+
 async function loadDashboard() {
   try {
     const [summary, rides, drivers] = await Promise.all([
@@ -237,6 +298,7 @@ async function loadDashboard() {
     allDrivers = drivers;
     renderRides();
     renderDrivers();
+    await loadWithdrawals();
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
@@ -399,6 +461,7 @@ $("loginForm").addEventListener("submit", async event => {
 
 $("refreshBtn").addEventListener("click", loadDashboard);
 $("refreshDriversBtn").addEventListener("click", loadDrivers);
+$("refreshWithdrawalsBtn").addEventListener("click", loadWithdrawals);
 
 $("logoutBtn").addEventListener("click", async () => {
   try {
