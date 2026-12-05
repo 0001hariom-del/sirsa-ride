@@ -219,6 +219,22 @@ async function loadRides(){
         startedIds.push(ride.id);
       }
 
+      if(ride.status==="accepted"){
+        const cancelBtn=document.createElement("button");
+        cancelBtn.textContent="Cancel & Find Next Driver";
+        cancelBtn.className="red";
+        cancelBtn.onclick=async()=>{
+          if(!confirm("क्या आप यह Ride Cancel करके अगले Driver को भेजना चाहते हैं?"))return;
+          cancelBtn.disabled=true;
+          try{
+            const result=await api("/api/driver/rides/"+encodeURIComponent(ride.id)+"/cancel",{method:"POST"});
+            message($("ridesMessage"),result.redispatched?"Ride अगले Driver को भेज दी गई।":"Ride Cancel हुई, अभी कोई दूसरा Online Driver उपलब्ध नहीं है।");
+            await loadDashboard();
+          }catch(error){message($("ridesMessage"),error.message,true);cancelBtn.disabled=false;}
+        };
+        card.appendChild(cancelBtn);
+      }
+
       if(next){
         const btn=document.createElement("button");
         btn.textContent=text;
