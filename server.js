@@ -788,7 +788,7 @@ app.post("/api/driver/availability",requireDriver,async(req,res)=>{
   try{
     const online=req.body?.online===true,lat=req.body?.latitude==null?null:Number(req.body.latitude),lng=req.body?.longitude==null?null:Number(req.body.longitude);
     if(online&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180))return res.status(400).json({error:"Valid GPS coordinates are required"});
-    if(pool)await pool.query(`UPDATE drivers SET is_online=$2,latitude=CASE WHEN $2 THEN $3 ELSE NULL END,longitude=CASE WHEN $2 THEN $4 ELSE NULL END,location_updated_at=CASE WHEN $2 THEN NOW() ELSE NULL END WHERE id=$1 AND status='active'`,[req.driverId,online,lat,lng]);
+    if(pool)await pool.query(`UPDATE drivers SET is_online=$2,latitude=CASE WHEN $2 THEN $3::double precision ELSE NULL::double precision END,longitude=CASE WHEN $2 THEN $4::double precision ELSE NULL::double precision END,location_updated_at=CASE WHEN $2 THEN NOW() ELSE NULL END WHERE id=$1 AND status='active'`,[req.driverId,online,lat,lng]);
     else{const driver=await getDriver(req.driverId);if(!driver||driver.status!=="active")return res.status(403).json({error:"Driver account inactive"});Object.assign(driver,{is_online:online,latitude:online?lat:null,longitude:online?lng:null,location_updated_at:online?new Date().toISOString():null});}
     if(online){const pending=pool?(await pool.query("SELECT id FROM rides WHERE status='requested' AND driver_id IS NULL ORDER BY created_at")).rows:memoryRides.filter(r=>r.status==='requested'&&!r.driver_id);for(const ride of pending)await dispatchRide(ride.id);}
     res.json({ok:true,online});
