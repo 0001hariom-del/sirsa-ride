@@ -274,6 +274,9 @@ async function initDb() {
     ALTER TABLE rides
     ADD COLUMN IF NOT EXISTS pickup_longitude DOUBLE PRECISION
   `);
+  await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_latitude DOUBLE PRECISION`);
+  await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_longitude DOUBLE PRECISION`);
+  await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_distance_km DOUBLE PRECISION`);
 }
 
 // =====================================
@@ -1209,6 +1212,17 @@ app.post("/api/rides", async (req, res) => {
       });
     }
 
+    const dropoffLatitude = req.body?.dropoff_latitude == null || req.body.dropoff_latitude === "" ? null : Number(req.body.dropoff_latitude);
+    const dropoffLongitude = req.body?.dropoff_longitude == null || req.body.dropoff_longitude === "" ? null : Number(req.body.dropoff_longitude);
+    if (pickupLatitude === null || pickupLongitude === null || dropoffLatitude === null || dropoffLongitude === null || !Number.isFinite(dropoffLatitude) || !Number.isFinite(dropoffLongitude) || dropoffLatitude < -90 || dropoffLatitude > 90 || dropoffLongitude < -180 || dropoffLongitude > 180) return res.status(400).json({ error: "Pickup और Drop दोनों Map पर चुनना जरूरी है।" });
+    const routeUrl = `https://router.project-osrm.org/route/v1/driving/${pickupLongitude},${pickupLatitude};${dropoffLongitude},${dropoffLatitude}?overview=false`;
+    const routeResponse = await fetch(routeUrl, { signal: AbortSignal.timeout(10000) });
+    if (!routeResponse.ok) throw new Error("Route service unavailable");
+    const routeData = await routeResponse.json();
+    const distanceMeters = routeData?.routes?.[0]?.distance;
+    if (routeData.code !== "Ok" || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return res.status(400).json({ error: "इस Pickup और Drop के बीच सड़क का Route नहीं मिला।" });
+    const routeDistanceKm = distanceMeters / 1000;
+    const calculatedFare = 15 + Math.max(0, Math.ceil(routeDistanceKm) - 1) * 5;
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
     let ride;
@@ -1222,16 +1236,22 @@ app.post("/api/rides", async (req, res) => {
            dropoff,
            fare,
            pickup_latitude,
-           pickup_longitude
+           pickup_longitude,
+           dropoff_latitude,
+           dropoff_longitude,
+           route_distance_km
          )
-         VALUES ($1,$2,$3,99,$4,$5)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
          RETURNING *`,
         [
           customerName,
           pickup,
           dropoff,
           pickupLatitude,
-          pickupLongitude
+          pickupLongitude,
+          dropoffLatitude,
+          dropoffLongitude,
+          routeDistanceKm
         ]
       );
 
@@ -1249,9 +1269,12 @@ app.post("/api/rides", async (req, res) => {
         driver_id: null,
         driver_name: null,
         status: "requested",
-        fare: 99,
+        fare: calculatedFare,
         pickup_latitude: pickupLatitude,
         pickup_longitude: pickupLongitude,
+        dropoff_latitude: dropoffLatitude,
+        dropoff_longitude: dropoffLongitude,
+        route_distance_km: routeDistanceKm,
         driver_latitude: null,
         driver_longitude: null,
         driver_location_updated_at: null,
@@ -1265,7 +1288,7 @@ app.post("/api/rides", async (req, res) => {
     await dispatchRide(ride.id);
     io.emit("rides:update", await allRides());
 
-    res.status(201).json({ ...ride, customer_access_token: customerAccessToken });
+    res.status(201).json({ ...ride, fare: calculatedFare, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
     console.error(error);
     res.status(500).json({
