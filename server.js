@@ -231,6 +231,12 @@ async function initDb() {
     ALTER TABLE drivers
     ADD COLUMN IF NOT EXISTS pin_salt TEXT
   `);
+  await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS is_online BOOLEAN NOT NULL DEFAULT FALSE`);
+  await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION`);
+  await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION`);
+  await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS location_updated_at TIMESTAMPTZ`);
+  await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dispatch_attempted_driver_ids JSONB NOT NULL DEFAULT '[]'::jsonb`);
+  await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ`);
 
   // LIVE GPS COLUMNS
 
@@ -291,15 +297,40 @@ async function allDrivers() {
 }
 
 async function getDriver(id) {
-  if (pool) {
-    const result = await pool.query(
-      "SELECT * FROM drivers WHERE id=$1",
-      [id]
-    );
-    return result.rows[0];
+  if (pool) { const result=await pool.query("SELECT * FROM drivers WHERE id=$1",[id]); return result.rows[0]; }
+  return memoryDrivers.find(d=>String(d.id)===String(id));
+}
+function distanceKm(aLat,aLng,bLat,bLng) {
+  const rad=v=>v*Math.PI/180,dLat=rad(bLat-aLat),dLng=rad(bLng-aLng);
+  const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLng/2)**2;
+  return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+async function dispatchRide(rideId) {
+  let ride,candidates=[],busy=new Set();
+  if(pool){
+    ride=(await pool.query("SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL",[rideId])).rows[0];
+    if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
+    busy=new Set((await pool.query("SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND status IN ('accepted','started')")).rows.map(x=>String(x.driver_id)));
+    candidates=(await pool.query(`SELECT id,name,latitude,longitude FROM drivers WHERE status='active' AND is_online=TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL AND location_updated_at>NOW()-INTERVAL '90 seconds' AND LOWER(vehicle_type)='bike'`)).rows;
+  }else{
+    ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);
+    if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
+    memoryRides.filter(r=>r.driver_id&&['accepted','started'].includes(r.status)).forEach(r=>busy.add(String(r.driver_id)));
+    candidates=memoryDrivers.filter(d=>d.status==='active'&&d.is_online&&d.latitude!=null&&d.longitude!=null&&Date.now()-new Date(d.location_updated_at||0).getTime()<90000&&String(d.vehicle_type).toLowerCase()==='bike');
   }
-
-  return memoryDrivers.find(d => String(d.id) === String(id));
+  const tried=Array.isArray(ride.dispatch_attempted_driver_ids)?ride.dispatch_attempted_driver_ids.map(String):[];
+  const eligible=candidates.filter(d=>!busy.has(String(d.id))&&!tried.includes(String(d.id))).map(d=>({...d,distance:distanceKm(+ride.pickup_latitude,+ride.pickup_longitude,+d.latitude,+d.longitude)})).filter(d=>d.distance<=25).sort((x,y)=>x.distance-y.distance);
+  const driver=eligible[0];if(!driver)return null;
+  if(pool)ride=(await pool.query(`UPDATE rides SET driver_id=$2,driver_name=$3,offer_expires_at=NOW()+INTERVAL '30 seconds' WHERE id=$1 AND status='requested' AND driver_id IS NULL RETURNING *`,[rideId,driver.id,driver.name])).rows[0]||null;
+  else{ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);if(ride){ride.driver_id=driver.id;ride.driver_name=driver.name;ride.offer_expires_at=new Date(Date.now()+30000).toISOString();}}
+  if(ride)io.emit("rides:update",await allRides());
+  return ride;
+}
+async function expireAndRedispatch(){
+  let expired=[];
+  if(pool)expired=(await pool.query(`UPDATE rides SET dispatch_attempted_driver_ids=dispatch_attempted_driver_ids||jsonb_build_array(driver_id::text),driver_id=NULL,driver_name=NULL,offer_expires_at=NULL WHERE status='requested' AND driver_id IS NOT NULL AND offer_expires_at<NOW() RETURNING id`)).rows;
+  else memoryRides.forEach(r=>{if(r.status==='requested'&&r.driver_id&&r.offer_expires_at&&new Date(r.offer_expires_at).getTime()<Date.now()){r.dispatch_attempted_driver_ids=[...(r.dispatch_attempted_driver_ids||[]),String(r.driver_id)];r.driver_id=null;r.driver_name=null;r.offer_expires_at=null;expired.push({id:r.id});}});
+  for(const item of expired)await dispatchRide(item.id);
 }
 
 // =====================================
@@ -807,6 +838,20 @@ app.post("/api/driver/logout", requireDriver, (_req, res) => {
 });
 
 // =====================================
+// DRIVER OPT-IN GPS / ONLINE STATUS
+// =====================================
+app.post("/api/driver/availability",requireDriver,async(req,res)=>{
+  try{
+    const online=req.body?.online===true,lat=req.body?.latitude==null?null:Number(req.body.latitude),lng=req.body?.longitude==null?null:Number(req.body.longitude);
+    if(online&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180))return res.status(400).json({error:"Valid GPS coordinates are required"});
+    if(pool)await pool.query(`UPDATE drivers SET is_online=$2,latitude=CASE WHEN $2 THEN $3 ELSE NULL END,longitude=CASE WHEN $2 THEN $4 ELSE NULL END,location_updated_at=CASE WHEN $2 THEN NOW() ELSE NULL END WHERE id=$1 AND status='active'`,[req.driverId,online,lat,lng]);
+    else{const driver=await getDriver(req.driverId);if(!driver||driver.status!=="active")return res.status(403).json({error:"Driver account inactive"});Object.assign(driver,{is_online:online,latitude:online?lat:null,longitude:online?lng:null,location_updated_at:online?new Date().toISOString():null});}
+    if(online){const pending=pool?(await pool.query("SELECT id FROM rides WHERE status='requested' AND driver_id IS NULL ORDER BY created_at")).rows:memoryRides.filter(r=>r.status==='requested'&&!r.driver_id);for(const ride of pending)await dispatchRide(ride.id);}
+    res.json({ok:true,online});
+  }catch(error){console.error(error);res.status(500).json({error:"Could not update driver availability"});}
+});
+
+// =====================================
 // DRIVER ASSIGNED RIDES
 // =====================================
 
@@ -915,6 +960,7 @@ app.patch(
         const result = await pool.query(
           `UPDATE rides
            SET status=$3,
+               offer_expires_at=CASE WHEN $3='accepted' THEN NULL ELSE offer_expires_at END,
                driver_latitude=CASE WHEN $3='completed' THEN NULL ELSE driver_latitude END,
                driver_longitude=CASE WHEN $3='completed' THEN NULL ELSE driver_longitude END,
                driver_location_updated_at=CASE WHEN $3='completed' THEN NULL ELSE driver_location_updated_at END
@@ -934,6 +980,7 @@ app.patch(
 
         if (ride && transitions[ride.status] === newStatus) {
           ride.status = newStatus;
+          if (newStatus === "accepted") ride.offer_expires_at = null;
 
           if (newStatus === "completed") {
             ride.driver_latitude = null;
@@ -966,6 +1013,20 @@ app.patch(
     }
   }
 );
+
+// =====================================
+// REJECT OFFER; TRY NEXT NEAREST DRIVER
+// =====================================
+app.post("/api/driver/rides/:id/reject",requireDriver,async(req,res)=>{
+  try{
+    const id=req.params.id;if(!/^[0-9]+$/.test(id))return res.status(400).json({error:"Invalid ride ID"});
+    let rejected=false;
+    if(pool){const r=await pool.query(`UPDATE rides SET dispatch_attempted_driver_ids=dispatch_attempted_driver_ids||jsonb_build_array(driver_id::text),driver_id=NULL,driver_name=NULL,offer_expires_at=NULL WHERE id=$1 AND driver_id=$2 AND status='requested' RETURNING id`,[id,req.driverId]);rejected=r.rowCount>0;}
+    else{const ride=memoryRides.find(r=>String(r.id)===id&&String(r.driver_id)===req.driverId&&r.status==='requested');if(ride){ride.dispatch_attempted_driver_ids=[...(ride.dispatch_attempted_driver_ids||[]),String(req.driverId)];ride.driver_id=null;ride.driver_name=null;ride.offer_expires_at=null;rejected=true;}}
+    if(!rejected)return res.status(409).json({error:"Offer is no longer available"});
+    const next=await dispatchRide(id);io.emit("rides:update",await allRides());res.json({ok:true,redispatched:!!next});
+  }catch(error){console.error(error);res.status(500).json({error:"Could not reject ride"});}
+});
 
 // =====================================
 // DRIVER LIVE GPS LOCATION
@@ -1182,6 +1243,7 @@ app.post("/api/rides", async (req, res) => {
       memoryRides.unshift(ride);
     }
 
+    await dispatchRide(ride.id);
     io.emit("rides:update", await allRides());
 
     res.status(201).json(ride);
@@ -1301,6 +1363,7 @@ app.get("*", (_req, res) => {
 
 initDb()
   .then(() => {
+    setInterval(() => expireAndRedispatch().catch(error => console.error("Dispatch sweep failed:",error)),5000);
     server.listen(port, () => {
       console.log(`Sirsa Ride running on ${port}`);
     });
