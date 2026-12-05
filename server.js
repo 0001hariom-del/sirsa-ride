@@ -249,6 +249,8 @@ async function initDb() {
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ`);
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_method TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid'");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT");
 
   // LIVE GPS COLUMNS
 
@@ -1562,7 +1564,7 @@ app.post("/api/rides/:id/payment", async (req, res) => {
     if (!/^[0-9]+$/.test(rideId)) return res.status(400).json({ error: "Invalid booking ID" });
     if (!["cash", "upi", "card"].includes(method)) return res.status(400).json({ error: "Payment method सही नहीं है।" });
     if (accessToken.length < 40 || accessToken.length > 100) return res.status(403).json({ error: "Booking access token जरूरी है।" });
-    if (method !== "cash") return res.status(503).json({ error: "UPI और Card Online Payment Gateway अभी configure नहीं हुआ है। फिलहाल Cash चुनें।" });
+    if (method !== "cash") return res.status(400).json({ error: "UPI/Card के लिए Razorpay Checkout शुरू करें।" });
     const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
     if (pool) {
       const result = await pool.query(
@@ -1586,6 +1588,125 @@ app.post("/api/rides/:id/payment", async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Payment method save नहीं हो पाया।" });
+  }
+});
+
+// =====================================
+// RAZORPAY ONLINE PAYMENT
+// =====================================
+function razorpayCredentials() {
+  const keyId = String(process.env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = String(process.env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keyId || !keySecret) throw new Error("Razorpay API keys Render Environment में configure नहीं हैं।");
+  if (process.env.PAYMENTS_TEST_MODE !== "false" && !keyId.startsWith("rzp_test_")) {
+    throw new Error("अभी Razorpay Test Mode Key लगाएँ। Live payments फिलहाल बंद हैं।");
+  }
+  return { keyId, keySecret };
+}
+async function razorpayApi(url, method, body, credentials) {
+  const response = await fetch("https://api.razorpay.com/v1" + url, {
+    method: method || "GET",
+    headers: {
+      "Authorization": "Basic " + Buffer.from(credentials.keyId + ":" + credentials.keySecret).toString("base64"),
+      ...(body ? { "Content-Type": "application/json" } : {})
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error?.description || "Razorpay API request failed");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+async function getCustomerPaymentRide(rideId, tokenHash) {
+  if (pool) {
+    const result = await pool.query(
+      `SELECT r.id,r.status,r.fare,r.payment_method,r.payment_status,r.razorpay_order_id,
+              t.token_hash AS customer_token_hash
+       FROM rides r LEFT JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`,
+      [rideId]
+    );
+    const ride = result.rows[0];
+    if (!ride || !safeEqual(ride.customer_token_hash || "", tokenHash)) return null;
+    return ride;
+  }
+  const ride = memoryRides.find(r => String(r.id) === String(rideId));
+  if (!ride || !safeEqual(memoryRideTokens.get(String(rideId)) || "", tokenHash)) return null;
+  return ride;
+}
+app.post("/api/rides/:id/payment/order", async (req, res) => {
+  try {
+    const rideId = String(req.params.id || "");
+    const method = String(req.body?.method || "").toLowerCase();
+    const accessToken = String(req.headers["x-booking-token"] || "");
+    if (!/^[0-9]+$/.test(rideId)) return res.status(400).json({ error: "Invalid booking ID" });
+    if (!["upi", "card"].includes(method)) return res.status(400).json({ error: "UPI या Card चुनें।" });
+    if (accessToken.length < 40 || accessToken.length > 100) return res.status(403).json({ error: "Booking access token जरूरी है।" });
+    const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
+    const ride = await getCustomerPaymentRide(rideId, tokenHash);
+    if (!ride || ride.status !== "completed") return res.status(409).json({ error: "सिर्फ पूरी हुई Ride का भुगतान किया जा सकता है।" });
+    if (ride.payment_status === "paid" || ride.payment_status === "cash_collected_customer_confirmed") return res.status(409).json({ error: "इस Ride का भुगतान पहले ही दर्ज है।" });
+    const credentials = razorpayCredentials();
+    const amount = Math.round(Number(ride.fare || 0) * 100);
+    if (!Number.isSafeInteger(amount) || amount < 100) return res.status(400).json({ error: "Ride का किराया सही नहीं है।" });
+    const order = await razorpayApi("/orders", "POST", {
+      amount, currency: "INR", receipt: "ride_" + rideId,
+      notes: { ride_id: rideId, payment_method_requested: method, platform: "Sirsa Ride" }
+    }, credentials);
+    if (pool) {
+      const saved = await pool.query(
+        "UPDATE rides SET razorpay_order_id=$2,payment_method=$3,payment_status='pending' WHERE id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_collected_customer_confirmed') RETURNING id",
+        [rideId, order.id, method]
+      );
+      if (!saved.rowCount) return res.status(409).json({ error: "Payment state बदल गई है। Refresh करके दोबारा कोशिश करें।" });
+    } else {
+      ride.razorpay_order_id = order.id; ride.payment_method = method; ride.payment_status = "pending";
+    }
+    res.json({ ok: true, key_id: credentials.keyId, order_id: order.id, amount: order.amount, currency: order.currency, name: "Sirsa Ride", description: "Ride #" + rideId + " payment" });
+  } catch (error) {
+    console.error("Razorpay order error:", error.message);
+    res.status(error.status || 500).json({ error: error.message || "Payment order नहीं बन पाया।" });
+  }
+});
+app.post("/api/rides/:id/payment/verify", async (req, res) => {
+  try {
+    const rideId = String(req.params.id || "");
+    const accessToken = String(req.headers["x-booking-token"] || "");
+    const orderId = String(req.body?.razorpay_order_id || "");
+    const paymentId = String(req.body?.razorpay_payment_id || "");
+    const signature = String(req.body?.razorpay_signature || "");
+    if (!/^[0-9]+$/.test(rideId) || !orderId || !paymentId || !signature) return res.status(400).json({ error: "Payment verification details अधूरी हैं।" });
+    if (accessToken.length < 40 || accessToken.length > 100) return res.status(403).json({ error: "Booking access token जरूरी है।" });
+    const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
+    const ride = await getCustomerPaymentRide(rideId, tokenHash);
+    if (!ride || ride.status !== "completed") return res.status(409).json({ error: "Ride verify नहीं हो सकी।" });
+    if (ride.payment_status === "paid") return res.json({ ok: true, message: "Payment पहले ही verify हो चुकी है।" });
+    if (ride.razorpay_order_id !== orderId) return res.status(400).json({ error: "Order ID इस Booking से मेल नहीं खाती।" });
+    const credentials = razorpayCredentials();
+    const expected = crypto.createHmac("sha256", credentials.keySecret).update(orderId + "|" + paymentId).digest("hex");
+    if (!safeEqual(expected, signature)) return res.status(400).json({ error: "Razorpay signature verification असफल।" });
+    let payment = await razorpayApi("/payments/" + encodeURIComponent(paymentId), "GET", null, credentials);
+    if (payment.order_id !== orderId || Number(payment.amount) !== Math.round(Number(ride.fare || 0) * 100)) return res.status(400).json({ error: "Payment amount या Order ID मेल नहीं खाती।" });
+    if (payment.status === "authorized") {
+      payment = await razorpayApi("/payments/" + encodeURIComponent(paymentId) + "/capture", "POST", { amount: payment.amount, currency: payment.currency || "INR" }, credentials);
+    }
+    if (payment.status !== "captured") return res.status(409).json({ error: "Payment capture pending है। Razorpay status: " + payment.status });
+    if (pool) {
+      const updated = await pool.query(
+        "UPDATE rides SET payment_status='paid',razorpay_payment_id=$2 WHERE id=$1 AND razorpay_order_id=$3 AND payment_status='pending' RETURNING id",
+        [rideId, paymentId, orderId]
+      );
+      if (!updated.rowCount) {
+        const current = await pool.query("SELECT payment_status FROM rides WHERE id=$1", [rideId]);
+        if (current.rows[0]?.payment_status !== "paid") return res.status(409).json({ error: "Payment status update नहीं हो पाया।" });
+      }
+    } else { ride.payment_status = "paid"; ride.razorpay_payment_id = paymentId; }
+    res.json({ ok: true, message: "Razorpay payment verify और capture हो गई।", payment_status: "paid" });
+  } catch (error) {
+    console.error("Razorpay verification error:", error.message);
+    res.status(error.status || 500).json({ error: error.message || "Payment verification असफल।" });
   }
 });
 
