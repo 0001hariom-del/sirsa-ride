@@ -457,6 +457,44 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
   }
 });
 
+app.get("/api/admin/withdrawals", requireAdmin, async (_req,res) => {
+  try {
+    if(pool) {
+      const result=await pool.query("SELECT w.id,w.driver_id,d.name AS driver_name,d.phone AS driver_phone,w.amount,w.upi_id,w.status,w.payment_reference,w.created_at,w.processed_at FROM captain_withdrawals w JOIN drivers d ON d.id=w.driver_id ORDER BY CASE WHEN w.status='pending' THEN 0 ELSE 1 END,w.created_at DESC LIMIT 200");
+      return res.json(result.rows);
+    }
+    res.json(memoryWithdrawals.map(w=>{
+      const driver=memoryDrivers.find(d=>String(d.id)===String(w.driver_id))||{};
+      return {...w,driver_name:driver.name||"Captain",driver_phone:driver.phone||""};
+    }).sort((x,y)=>new Date(y.created_at)-new Date(x.created_at)));
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:"Could not load withdrawal requests"});
+  }
+});
+
+app.patch("/api/admin/withdrawals/:id", requireAdmin, async (req,res) => {
+  const id=String(req.params.id||"");
+  const status=String(req.body?.status||"");
+  const reference=String(req.body?.payment_reference||"").trim();
+  if(!/^[0-9]+$/.test(id)||!["paid","rejected"].includes(status)) return res.status(400).json({error:"Invalid withdrawal update"});
+  if(status==="paid"&&reference.length<4) return res.status(400).json({error:"Paid mark करने के लिए UTR/Transaction Reference दर्ज करें।"});
+  try {
+    if(pool) {
+      const result=await pool.query("UPDATE captain_withdrawals SET status=$2,payment_reference=$3,processed_at=NOW() WHERE id=$1 AND status='pending' RETURNING id,status,payment_reference,processed_at",[id,status,status==="paid"?reference:null]);
+      if(!result.rowCount) return res.status(409).json({error:"यह request पहले ही process हो चुकी है।"});
+      return res.json({ok:true,withdrawal:result.rows[0]});
+    }
+    const item=memoryWithdrawals.find(w=>String(w.id)===id&&w.status==="pending");
+    if(!item) return res.status(409).json({error:"यह request पहले ही process हो चुकी है।"});
+    item.status=status;item.payment_reference=status==="paid"?reference:null;item.processed_at=new Date().toISOString();
+    return res.json({ok:true,withdrawal:item});
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:"Could not update withdrawal request"});
+  }
+});
+
 // =====================================
 // ADMIN DRIVER MANAGEMENT
 // =====================================
