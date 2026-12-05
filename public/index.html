@@ -379,6 +379,27 @@ function renderTracking(ride){
   progress='<p class="error"><b>यह Ride Cancel हो गई है।</b></p>';
  }
 
+ let paymentHtml="";
+ if(ride.status==="completed"){
+  const paymentHeader='<b>💳 Payment Method</b>';
+  const paymentWrapStart='<div style="margin-top:16px;padding:14px;background:#f5f8ff;border-radius:12px">';
+  if(ride.payment_status==="paid"){
+   paymentHtml=paymentWrapStart+paymentHeader+'<p class="success">✅ Online Payment सफल — '+escapeHTML((ride.payment_method||"").toUpperCase())+'</p></div>';
+  }else if(ride.payment_status==="cash_collected_customer_confirmed"){
+   paymentHtml=paymentWrapStart+paymentHeader+'<p class="success">✅ Cash Paid (Customer Confirmed)</p></div>';
+  }else if(ride.payment_status==="pending"){
+   paymentHtml=paymentWrapStart+paymentHeader+
+    '<div class="payment-choice">'+
+    (ride.payment_method==="upi"?'<button type="button" id="payUpiButton">📱 UPI से दोबारा कोशिश</button>':"")+
+    (ride.payment_method==="card"?'<button type="button" id="payCardButton">💳 Card से दोबारा कोशिश</button>':"")+
+    '</div><div class="payment-note">इस Booking पर '+escapeHTML((ride.payment_method||"online").toUpperCase())+' payment शुरू हो चुकी है। सुरक्षा के लिए Cash और दूसरा payment तरीका बंद है। उसी तरीके से दोबारा कोशिश करें; भुगतान पहले ही हो गया हो तो Support से संपर्क करें।</div></div>';
+  }else{
+   paymentHtml=paymentWrapStart+paymentHeader+
+    '<div class="payment-choice"><button type="button" id="payCashButton">💵 Cash</button><button type="button" id="payUpiButton">📱 UPI</button><button type="button" id="payCardButton">💳 Card</button></div>'+
+    '<div class="payment-note">UPI या Card से सुरक्षित Razorpay Checkout द्वारा भुगतान करें। Cash चुनने पर पुष्टि होगी कि आपने Captain को नकद भुगतान कर दिया है।</div></div>';
+  }
+ }
+
  box.innerHTML=`
   <hr style="border:0;border-top:1px solid #e5eaf2;margin:18px 0">
   <span class="status">${escapeHTML(statusInfo(ride.status))}</span>
@@ -390,25 +411,7 @@ function renderTracking(ride){
    🚕 Driver: <b>${escapeHTML(ride.status==="requested"?(ride.driver_id?"Nearby driver को Booking भेजी गई है":"Nearby driver का इंतजार है"):(ride.driver_name||"—"))}</b>
   </div>
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
-   ${ride.status==="completed"?`
-    <div style="margin-top:16px;padding:14px;background:#f5f8ff;border-radius:12px">
-     <b>💳 Payment Method चुनें</b>
-     ${ride.payment_status==="paid"?'<p class="success">✅ Online Payment सफल — '+escapeHTML((ride.payment_method||"").toUpperCase())+'</p>':ride.payment_status==="cash_collected_customer_confirmed"?'<p class="success">✅ Cash Paid (Customer Confirmed)</p>':`
-      ${ride.payment_status==="pending"?`
-       <div class="payment-choice">
-        ${ride.payment_method==="upi"?'<button type="button" id="payUpiButton">📱 UPI से दोबारा कोशिश</button>':''}
-        ${ride.payment_method==="card"?'<button type="button" id="payCardButton">💳 Card से दोबारा कोशिश</button>':''}
-       </div>
-       <div class="payment-note">इस Booking पर ${escapeHTML((ride.payment_method||"online").toUpperCase())} payment शुरू हो चुकी है। सुरक्षा के लिए Cash और दूसरा payment तरीका बंद है। उसी तरीके से दोबारा कोशिश करें; भुगतान पहले ही हो गया हो तो Support से संपर्क करें।</div>
-      `:`
-       <div class="payment-choice">
-        <button type="button" id="payCashButton">💵 Cash</button>
-        <button type="button" id="payUpiButton">📱 UPI</button>
-        <button type="button" id="payCardButton">💳 Card</button>
-       </div>
-       <div class="payment-note">UPI या Card से सुरक्षित Razorpay Checkout द्वारा भुगतान करें। Cash चुनने पर पुष्टि होगी कि आपने Captain को नकद भुगतान कर दिया है।</div>
-      `}
-    </div>`:''}
+  ${paymentHtml}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
   ${["requested","accepted"].includes(ride.status)&&localStorage.getItem("sirsaBookingToken:"+ride.id)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
