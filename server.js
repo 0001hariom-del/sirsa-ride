@@ -310,12 +310,12 @@ async function dispatchRide(rideId) {
   if(pool){
     ride=(await pool.query("SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL",[rideId])).rows[0];
     if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
-    busy=new Set((await pool.query("SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND status IN ('accepted','started')")).rows.map(x=>String(x.driver_id)));
+    busy=new Set((await pool.query("SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))")).rows.map(x=>String(x.driver_id)));
     candidates=(await pool.query(`SELECT id,name,latitude,longitude FROM drivers WHERE status='active' AND is_online=TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL AND location_updated_at>NOW()-INTERVAL '90 seconds' AND LOWER(vehicle_type)='bike'`)).rows;
   }else{
     ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);
     if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
-    memoryRides.filter(r=>r.driver_id&&['accepted','started'].includes(r.status)).forEach(r=>busy.add(String(r.driver_id)));
+    memoryRides.filter(r=>r.driver_id&&(['accepted','started'].includes(r.status)||(r.status==='requested'&&r.offer_expires_at&&new Date(r.offer_expires_at).getTime()>Date.now()))).forEach(r=>busy.add(String(r.driver_id)));
     candidates=memoryDrivers.filter(d=>d.status==='active'&&d.is_online&&d.latitude!=null&&d.longitude!=null&&Date.now()-new Date(d.location_updated_at||0).getTime()<90000&&String(d.vehicle_type).toLowerCase()==='bike');
   }
   const tried=Array.isArray(ride.dispatch_attempted_driver_ids)?ride.dispatch_attempted_driver_ids.map(String):[];
@@ -656,63 +656,7 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
 });
 
 // =====================================
-// ADMIN ASSIGN DRIVER TO RIDE
 // =====================================
-
-app.patch("/api/admin/rides/:id/assign", requireAdmin, async (req, res) => {
-  try {
-    const rideId = req.params.id;
-    const driverId = String(req.body?.driver_id || "");
-
-    if (!/^[0-9]+$/.test(rideId) || !/^[0-9]+$/.test(driverId)) {
-      return res.status(400).json({ error: "Invalid ride or driver ID" });
-    }
-
-    const driver = await getDriver(driverId);
-
-    if (!driver || driver.status !== "active") {
-      return res.status(404).json({
-        error: "Active driver not found"
-      });
-    }
-
-    let ride;
-
-    if (pool) {
-      const result = await pool.query(
-        `UPDATE rides
-         SET driver_id=$2, driver_name=$3
-         WHERE id=$1 AND status='requested'
-         RETURNING *`,
-        [rideId, driverId, driver.name]
-      );
-
-      ride = result.rows[0];
-    } else {
-      ride = memoryRides.find(r => String(r.id) === String(rideId));
-
-      if (ride && ride.status === "requested") {
-        ride.driver_id = driver.id;
-        ride.driver_name = driver.name;
-      } else {
-        ride = null;
-      }
-    }
-
-    if (!ride) {
-      return res.status(404).json({
-        error: "Requested ride not found or cannot be assigned"
-      });
-    }
-
-    io.emit("ride_updated", ride);
-
-    res.json({ ok: true, ride });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Could not assign driver" });
-  }
-});// =====================================
 // DRIVER LOGIN
 // =====================================
 
