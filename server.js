@@ -22,6 +22,7 @@ const sessionSecret =
 let pool = null;
 let memoryRides = [];
 let memoryDrivers = [];
+let memoryWithdrawals = [];
 const memoryRideTokens = new Map();
 
 const loginAttempts = new Map();
@@ -242,6 +243,8 @@ async function initDb() {
   await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS location_updated_at TIMESTAMPTZ`);
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS upi_id TEXT");
+  await pool.query("CREATE TABLE IF NOT EXISTS captain_withdrawals (id BIGSERIAL PRIMARY KEY, driver_id BIGINT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, amount INTEGER NOT NULL CHECK (amount > 0), upi_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','rejected')), payment_reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), processed_at TIMESTAMPTZ)");
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dispatch_attempted_driver_ids JSONB NOT NULL DEFAULT '[]'::jsonb`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ`);
 
@@ -937,32 +940,77 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
   try {
     if (pool) {
       const result = await pool.query(
-        `SELECT
-         COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides,
-         COALESCE(SUM(fare) FILTER (WHERE status='completed'),0)::int AS total_earnings
-         FROM rides WHERE driver_id=$1`,
+        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed'),0)::int AS total_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed'),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
         [req.driverId]
       );
-
-      return res.json(result.rows[0]);
+      const data=result.rows[0];
+      data.available_balance=Math.max(0,Number(data.total_earnings)-Number(data.pending_withdrawal)-Number(data.withdrawn));
+      return res.json(data);
     }
-
-    const completed = memoryRides.filter(
-      r => String(r.driver_id) === req.driverId &&
-           r.status === "completed"
-    );
-
-    res.json({
-      completed_rides: completed.length,
-      total_earnings: completed.reduce(
-        (sum, ride) => sum + Number(ride.fare || 0), 0
-      )
-    });
-  } catch (error) {
+    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
+    const total=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const platform=completed.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
+    const own=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId);
+    const pending=own.filter(w=>w.status==="pending").reduce((sum,w)=>sum+w.amount,0);
+    const withdrawn=own.filter(w=>w.status==="paid").reduce((sum,w)=>sum+w.amount,0);
+    res.json({completed_rides:completed.length,total_earnings:total,platform_commission:platform,pending_withdrawal:pending,withdrawn,available_balance:Math.max(0,total-pending-withdrawn)});
+  } catch(error) {
     console.error(error);
-    res.status(500).json({
-      error: "Could not load earnings"
-    });
+    res.status(500).json({error:"Could not load earnings"});
+  }
+});
+
+app.get("/api/driver/withdrawals", requireDriver, async (req,res) => {
+  try {
+    if(pool) {
+      const result=await pool.query("SELECT id,amount,upi_id,status,payment_reference,created_at,processed_at FROM captain_withdrawals WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 50",[req.driverId]);
+      return res.json(result.rows);
+    }
+    res.json(memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId).sort((x,y)=>new Date(y.created_at)-new Date(x.created_at)));
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:"Could not load withdrawal history"});
+  }
+});
+
+app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
+  const amount=Number(req.body?.amount);
+  const upiId=String(req.body?.upi_id||"").trim();
+  if(!Number.isSafeInteger(amount)||amount<1) return res.status(400).json({error:"Withdrawal amount कम से कम ₹1 और पूरे रुपये में होना चाहिए।"});
+  if(!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) return res.status(400).json({error:"सही UPI ID दर्ज करें, जैसे name@upi।"});
+  let client;
+  try {
+    if(pool) {
+      client=await pool.connect();
+      await client.query("BEGIN");
+      const driver=await client.query("SELECT id FROM drivers WHERE id=$1 FOR UPDATE",[req.driverId]);
+      if(!driver.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({error:"Captain account नहीं मिला।"}); }
+      const earned=await client.query("SELECT COALESCE(SUM(ROUND(fare * 0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed'",[req.driverId]);
+      const reserved=await client.query("SELECT COALESCE(SUM(amount),0)::int AS amount FROM captain_withdrawals WHERE driver_id=$1 AND status IN ('pending','paid')",[req.driverId]);
+      const available=Number(earned.rows[0].amount)-Number(reserved.rows[0].amount);
+      if(amount>available) { await client.query("ROLLBACK"); return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"}); }
+      await client.query("UPDATE drivers SET upi_id=$2 WHERE id=$1",[req.driverId,upiId]);
+      const inserted=await client.query("INSERT INTO captain_withdrawals (driver_id,amount,upi_id) VALUES ($1,$2,$3) RETURNING id,amount,upi_id,status,created_at",[req.driverId,amount,upiId]);
+      await client.query("COMMIT");
+      return res.status(201).json({ok:true,message:"Withdrawal request भेज दी गई है। Admin payment करके Paid mark करेगा।",withdrawal:inserted.rows[0]});
+    }
+    const driver=memoryDrivers.find(item=>String(item.id)===req.driverId);
+    if(!driver) return res.status(404).json({error:"Captain account नहीं मिला।"});
+    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
+    const earned=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const reserved=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+w.amount,0);
+    const available=earned-reserved;
+    if(amount>available) return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"});
+    driver.upi_id=upiId;
+    const withdrawal={id:memoryWithdrawals.length+1,driver_id:req.driverId,amount,upi_id:upiId,status:"pending",created_at:new Date().toISOString()};
+    memoryWithdrawals.push(withdrawal);
+    return res.status(201).json({ok:true,message:"Withdrawal request भेज दी गई है।",withdrawal});
+  } catch(error) {
+    if(client) await client.query("ROLLBACK").catch(()=>{});
+    console.error(error);
+    res.status(500).json({error:"Withdrawal request नहीं भेजी जा सकी।"});
+  } finally {
+    if(client) client.release();
   }
 });
 
