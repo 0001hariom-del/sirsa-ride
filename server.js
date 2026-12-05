@@ -944,7 +944,7 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
   try {
     if (pool) {
       const result = await pool.query(
-        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed'),0)::int AS total_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed'),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
+        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_collected_customer_confirmed')),0)::int AS total_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_collected_customer_confirmed')),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
         [req.driverId]
       );
       const data=result.rows[0];
@@ -952,8 +952,9 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
       return res.json(data);
     }
     const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
-    const total=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
-    const platform=completed.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
+    const settled=completed.filter(r=>["paid","cash_collected_customer_confirmed"].includes(r.payment_status));
+    const total=settled.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const platform=settled.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
     const own=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId);
     const pending=own.filter(w=>w.status==="pending").reduce((sum,w)=>sum+w.amount,0);
     const withdrawn=own.filter(w=>w.status==="paid").reduce((sum,w)=>sum+w.amount,0);
@@ -989,7 +990,7 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
       await client.query("BEGIN");
       const driver=await client.query("SELECT id FROM drivers WHERE id=$1 FOR UPDATE",[req.driverId]);
       if(!driver.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({error:"Captain account नहीं मिला।"}); }
-      const earned=await client.query("SELECT COALESCE(SUM(ROUND(fare * 0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed'",[req.driverId]);
+      const earned=await client.query("SELECT COALESCE(SUM(ROUND(fare * 0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_collected_customer_confirmed')",[req.driverId]);
       const reserved=await client.query("SELECT COALESCE(SUM(amount),0)::int AS amount FROM captain_withdrawals WHERE driver_id=$1 AND status IN ('pending','paid')",[req.driverId]);
       const available=Number(earned.rows[0].amount)-Number(reserved.rows[0].amount);
       if(amount>available) { await client.query("ROLLBACK"); return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"}); }
@@ -1000,7 +1001,7 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
     }
     const driver=memoryDrivers.find(item=>String(item.id)===req.driverId);
     if(!driver) return res.status(404).json({error:"Captain account नहीं मिला।"});
-    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
+    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_collected_customer_confirmed"].includes(r.payment_status));
     const earned=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const reserved=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+w.amount,0);
     const available=earned-reserved;
