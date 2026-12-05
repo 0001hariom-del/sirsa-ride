@@ -913,7 +913,7 @@ app.get("/api/driver/rides", requireDriver, async (req, res) => {
     if (pool) {
       const result = await pool.query(
         `SELECT id,customer_name,pickup,dropoff,driver_name,
-         driver_id,status,fare,created_at
+         driver_id,status,fare,created_at,offer_expires_at
          FROM rides
          WHERE driver_id=$1
          ORDER BY created_at DESC`,
