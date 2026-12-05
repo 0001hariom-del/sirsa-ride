@@ -247,6 +247,8 @@ async function initDb() {
   await pool.query("CREATE TABLE IF NOT EXISTS captain_withdrawals (id BIGSERIAL PRIMARY KEY, driver_id BIGINT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, amount INTEGER NOT NULL CHECK (amount > 0), upi_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','rejected')), payment_reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), processed_at TIMESTAMPTZ)");
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dispatch_attempted_driver_ids JSONB NOT NULL DEFAULT '[]'::jsonb`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ`);
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_method TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid'");
 
   // LIVE GPS COLUMNS
 
@@ -1550,6 +1552,44 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
 });
 
 // =====================================
+// CUSTOMER PAYMENT METHOD (CASH LIVE; ONLINE GATEWAY PENDING)
+// =====================================
+app.post("/api/rides/:id/payment", async (req, res) => {
+  try {
+    const rideId = req.params.id;
+    const method = String(req.body?.method || "").toLowerCase();
+    const accessToken = String(req.headers["x-booking-token"] || "");
+    if (!/^[0-9]+$/.test(rideId)) return res.status(400).json({ error: "Invalid booking ID" });
+    if (!["cash", "upi", "card"].includes(method)) return res.status(400).json({ error: "Payment method सही नहीं है।" });
+    if (accessToken.length < 40 || accessToken.length > 100) return res.status(403).json({ error: "Booking access token जरूरी है।" });
+    if (method !== "cash") return res.status(503).json({ error: "UPI और Card Online Payment Gateway अभी configure नहीं हुआ है। फिलहाल Cash चुनें।" });
+    const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
+    if (pool) {
+      const result = await pool.query(
+        `UPDATE rides r
+         SET payment_method='cash', payment_status='cash_collected_customer_confirmed'
+         WHERE r.id=$1 AND r.status='completed'
+           AND EXISTS (SELECT 1 FROM ride_customer_tokens t WHERE t.ride_id=r.id AND t.token_hash=$2)
+         RETURNING id,payment_method,payment_status`,
+        [rideId, tokenHash]
+      );
+      if (!result.rowCount) return res.status(409).json({ error: "Ride पूरी नहीं हुई या Booking Token गलत है।" });
+      return res.json({ ok: true, message: "Cash payment को Customer द्वारा paid mark कर दिया गया। Captain को नकद भुगतान सुनिश्चित करें।", payment: result.rows[0] });
+    }
+    const ride = memoryRides.find(r => String(r.id) === rideId);
+    const storedHash = memoryRideTokens.get(rideId) || "";
+    if (!ride || ride.status !== "completed" || !safeEqual(storedHash, tokenHash)) return res.status(409).json({ error: "Ride पूरी नहीं हुई या Booking Token गलत है।" });
+    if (ride.payment_method && ride.payment_method !== "cash") return res.status(409).json({ error: "Payment method पहले से दर्ज है।" });
+    ride.payment_method = "cash";
+    ride.payment_status = "cash_collected_customer_confirmed";
+    return res.json({ ok: true, message: "Cash payment को Customer द्वारा paid mark कर दिया गया। Captain को नकद भुगतान सुनिश्चित करें।", payment: { id: ride.id, payment_method: ride.payment_method, payment_status: ride.payment_status } });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Payment method save नहीं हो पाया।" });
+  }
+});
+
+// =====================================
 // CUSTOMER RIDE TRACKING
 // =====================================
 
@@ -1582,6 +1622,8 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
            r.driver_name,
            r.status,
            r.fare,
+           r.payment_method,
+           r.payment_status,
            r.pickup_latitude,
            r.pickup_longitude,
            r.driver_latitude,
@@ -1611,6 +1653,8 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
           driver_name: found.driver_name,
           status: found.status,
           fare: found.fare,
+          payment_method: found.payment_method ?? null,
+          payment_status: found.payment_status ?? "unpaid",
           pickup_latitude: found.pickup_latitude ?? null,
           pickup_longitude: found.pickup_longitude ?? null,
           driver_latitude: found.driver_latitude ?? null,
