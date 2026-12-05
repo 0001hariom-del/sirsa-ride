@@ -385,7 +385,7 @@ function renderTracking(ride){
    📍 Pickup: <b>${escapeHTML(ride.pickup)}</b><br>
    🏁 Drop: <b>${escapeHTML(ride.dropoff)}</b><br>
    💰 Fare: <b>₹${Number(ride.fare||99)}</b><br>
-   🚕 Driver: <b>${escapeHTML(ride.driver_name||"Driver का इंतजार है")}</b>
+   🚕 Driver: <b>${escapeHTML(ride.status==="requested"?(ride.driver_id?"Nearby driver को Booking भेजी गई है":"Nearby driver का इंतजार है"):(ride.driver_name||"—"))}</b>
   </div>
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   <p class="muted">Ride Status अपने आप अपडेट होगा।</p>
