@@ -805,13 +805,58 @@ app.post("/api/driver/logout", requireDriver, (_req, res) => {
 // =====================================
 app.post("/api/driver/availability",requireDriver,async(req,res)=>{
   try{
-    const online=req.body?.online===true,lat=req.body?.latitude==null?null:Number(req.body.latitude),lng=req.body?.longitude==null?null:Number(req.body.longitude);
-    if(online&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180))return res.status(400).json({error:"Valid GPS coordinates are required"});
-    if(pool)await pool.query(`UPDATE drivers SET is_online=$2,latitude=CASE WHEN $2 THEN $3::double precision ELSE NULL::double precision END,longitude=CASE WHEN $2 THEN $4::double precision ELSE NULL::double precision END,location_updated_at=CASE WHEN $2 THEN NOW() ELSE NULL END WHERE id=$1 AND status='active'`,[req.driverId,online,lat,lng]);
-    else{const driver=await getDriver(req.driverId);if(!driver||driver.status!=="active")return res.status(403).json({error:"Driver account inactive"});Object.assign(driver,{is_online:online,latitude:online?lat:null,longitude:online?lng:null,location_updated_at:online?new Date().toISOString():null});}
-    if(online){const pending=pool?(await pool.query("SELECT id FROM rides WHERE status='requested' AND driver_id IS NULL ORDER BY created_at")).rows:memoryRides.filter(r=>r.status==='requested'&&!r.driver_id);for(const ride of pending)await dispatchRide(ride.id);}
+    const online=req.body?.online===true;
+    const lat=req.body?.latitude==null?null:Number(req.body.latitude);
+    const lng=req.body?.longitude==null?null:Number(req.body.longitude);
+
+    if(online&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180)){
+      return res.status(400).json({error:"Valid GPS coordinates are required"});
+    }
+
+    if(pool){
+      const result=await pool.query(
+        `UPDATE drivers
+         SET is_online=$2,
+             latitude=CASE WHEN $2 THEN $3::double precision ELSE NULL::double precision END,
+             longitude=CASE WHEN $2 THEN $4::double precision ELSE NULL::double precision END,
+             location_updated_at=CASE WHEN $2 THEN NOW() ELSE NULL END
+         WHERE id=$1 AND status='active'`,
+        [req.driverId,online,lat,lng]
+      );
+
+      if(result.rowCount===0){
+        return res.status(403).json({error:"Driver account inactive or not found"});
+      }
+    }else{
+      const driver=await getDriver(req.driverId);
+
+      if(!driver||driver.status!=="active"){
+        return res.status(403).json({error:"Driver account inactive"});
+      }
+
+      Object.assign(driver,{
+        is_online:online,
+        latitude:online?lat:null,
+        longitude:online?lng:null,
+        location_updated_at:online?new Date().toISOString():null
+      });
+    }
+
+    if(online){
+      const pending=pool
+        ?(await pool.query("SELECT id FROM rides WHERE status='requested' AND driver_id IS NULL ORDER BY created_at")).rows
+        :memoryRides.filter(r=>r.status==='requested'&&!r.driver_id);
+
+      for(const ride of pending){
+        await dispatchRide(ride.id);
+      }
+    }
+
     res.json({ok:true,online});
-  }catch(error){console.error(error);res.status(500).json({error:"Could not update driver availability"});}
+  }catch(error){
+    console.error(error);
+    res.status(500).json({error:"Could not update driver availability"});
+  }
 });
 
 // =====================================
@@ -982,15 +1027,78 @@ app.patch(
 // =====================================
 // REJECT OFFER; TRY NEXT NEAREST DRIVER
 // =====================================
-app.post("/api/driver/rides/:id/reject",requireDriver,async(req,res)=>{
-  try{
-    const id=req.params.id;if(!/^[0-9]+$/.test(id))return res.status(400).json({error:"Invalid ride ID"});
-    let rejected=false;
-    if(pool){const r=await pool.query(`UPDATE rides SET dispatch_attempted_driver_ids=dispatch_attempted_driver_ids||jsonb_build_array(driver_id::text),driver_id=NULL,driver_name=NULL,offer_expires_at=NULL WHERE id=$1 AND driver_id=$2 AND status='requested' RETURNING id`,[id,req.driverId]);rejected=r.rowCount>0;}
-    else{const ride=memoryRides.find(r=>String(r.id)===id&&String(r.driver_id)===req.driverId&&r.status==='requested');if(ride){ride.dispatch_attempted_driver_ids=[...(ride.dispatch_attempted_driver_ids||[]),String(req.driverId)];ride.driver_id=null;ride.driver_name=null;ride.offer_expires_at=null;rejected=true;}}
-    if(!rejected)return res.status(409).json({error:"Offer is no longer available"});
-  }catch(error){console.error(error);res.status(500).json({error:"Could not reject ride"});}
+
+ app.post("/api/driver/rides/:id/reject", requireDriver, async (req, res) => {
+  try {
+    const id = req.params.id;
+
+    if (!/^[0-9]+$/.test(id)) {
+      return res.status(400).json({ error: "Invalid ride ID" });
+    }
+
+    let rejected = false;
+
+    if (pool) {
+      const result = await pool.query(
+        `UPDATE rides
+         SET dispatch_attempted_driver_ids =
+               dispatch_attempted_driver_ids || jsonb_build_array(driver_id::text),
+             driver_id = NULL,
+             driver_name = NULL,
+             offer_expires_at = NULL
+         WHERE id = $1
+           AND driver_id = $2
+           AND status = 'requested'
+         RETURNING id`,
+        [id, req.driverId]
+      );
+
+      rejected = result.rowCount > 0;
+    } else {
+      const ride = memoryRides.find(
+        r =>
+          String(r.id) === id &&
+          String(r.driver_id) === req.driverId &&
+          r.status === "requested"
+      );
+
+      if (ride) {
+        ride.dispatch_attempted_driver_ids = [
+          ...(ride.dispatch_attempted_driver_ids || []),
+          String(req.driverId)
+        ];
+
+        ride.driver_id = null;
+        ride.driver_name = null;
+        ride.offer_expires_at = null;
+
+        rejected = true;
+      }
+    }
+
+    if (!rejected) {
+      return res.status(409).json({
+        error: "Offer is no longer available"
+      });
+    }
+
+    const next = await dispatchRide(id);
+
+    return res.json({
+      ok: true,
+      message: "Offer rejected successfully",
+      redispatched: !!next
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      error: "Could not reject ride"
+    });
+  }
 });
+
 
 
 // =====================================
@@ -1433,11 +1541,15 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
     }
 
     // New bookings require their private access token; older bookings remain trackable.
-    if (storedTokenHash && (!suppliedHash || !safeEqual(storedTokenHash, suppliedHash))) {
-      return res.status(403).json({
-        error: "इस Booking को Track करने के लिए उसी डिवाइस का Booking Access जरूरी है।"
-      });
-    }
+    if (
+  !storedTokenHash ||
+  !suppliedHash ||
+  !safeEqual(storedTokenHash, suppliedHash)
+) {
+  return res.status(403).json({
+    error: "Valid booking access token required"
+  });
+}
 
     res.json(ride);
   } catch (error) {

@@ -297,12 +297,32 @@ async function goOnline(){
   },error=>gpsMessage("GPS permission दें: "+error.message,true),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
 async function goOffline(){
-  isOnline=false;stopGps();
-  try{await api("/api/driver/availability",{method:"POST",body:JSON.stringify({online:false})});}catch(error){}
-  $("onlineButton").disabled=false;$("offlineButton").disabled=true;
-  gpsMessage("⚪ आप Offline हैं। Location साझा नहीं हो रही।");
-}
+  if(activeRideIds.length>0){
+    gpsMessage("आपकी Ride चल रही है। Ride पूरी होने के बाद ही Offline हो सकते हैं।",true);
+    return false;
+  }
 
+  isOnline=false;
+  stopGps();
+
+  try{
+    await api("/api/driver/availability",{
+      method:"POST",
+      body:JSON.stringify({online:false})
+    });
+
+    $("onlineButton").disabled=false;
+    $("offlineButton").disabled=true;
+    gpsMessage("आप Offline हैं। Location साझा नहीं हो रही।");
+    return true;
+
+  }catch(error){
+    $("onlineButton").disabled=false;
+    $("offlineButton").disabled=false;
+    gpsMessage("Offline status update नहीं हुआ: "+error.message,true);
+    return false;
+  }
+}
 async function sendGpsLocation(){
   if(!latestPosition || (!activeRideIds.length&&!isOnline) || gpsSending)return;
 
@@ -394,7 +414,18 @@ $("loginForm").addEventListener("submit",async e=>{
 });
 
 $("logoutButton").onclick=async()=>{
-  await goOffline();
+  if(activeRideIds.length>0){
+    gpsMessage("⚠️ आपकी Ride चल रही है। Ride पूरी होने के बाद Logout करें।",true);
+    return;
+  }
+
+  const offline=await goOffline();
+
+  if(offline!==true){
+    gpsMessage("Logout नहीं हुआ। पहले Offline status ठीक करें।",true);
+    return;
+  }
+
   stopGps();
 
   if(dashboardRefreshTimer){
@@ -404,7 +435,10 @@ $("logoutButton").onclick=async()=>{
 
   try{
     await api("/api/driver/logout",{method:"POST"});
-  }catch(error){}
+  }catch(error){
+    gpsMessage("Logout request failed: "+error.message,true);
+    return;
+  }
 
   $("dashboard").classList.add("hidden");
   $("loginSection").classList.remove("hidden");
@@ -425,9 +459,8 @@ async function checkSession(){
   }
 }
 
-window.addEventListener("pagehide",stopGps);
-
 checkSession();
+window.addEventListener("pagehide",stopGps);
 </script>
 
 </body>
