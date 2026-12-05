@@ -1571,6 +1571,7 @@ app.post("/api/rides/:id/payment", async (req, res) => {
         `UPDATE rides r
          SET payment_method='cash', payment_status='cash_collected_customer_confirmed'
          WHERE r.id=$1 AND r.status='completed'
+           AND COALESCE(r.payment_status,'unpaid')='unpaid' AND r.payment_method IS NULL
            AND EXISTS (SELECT 1 FROM ride_customer_tokens t WHERE t.ride_id=r.id AND t.token_hash=$2)
          RETURNING id,payment_method,payment_status`,
         [rideId, tokenHash]
