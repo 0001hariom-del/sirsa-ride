@@ -81,11 +81,11 @@ th{background:#eff6ff}
 <thead>
 <tr>
 <th>ID</th><th>Customer</th><th>Pickup</th><th>Drop</th>
-<th>Driver</th><th>Status</th><th>Fare</th><th>Assign Driver</th>
+<th>Driver</th><th>Status</th><th>Fare</th>
 </tr>
 </thead>
 <tbody id="ridesBody">
-<tr><td colspan="8">Loading...</td></tr>
+<tr><td colspan="7">Loading...</td></tr>
 </tbody>
 </table>
 </div>
@@ -170,34 +170,11 @@ function showLogin() {
 }
 
 function renderRides() {
-  const activeDrivers = allDrivers.filter(
-    driver => String(driver.status).toLowerCase() === "active"
-  );
-
   $("ridesBody").innerHTML = allRides.length
     ? allRides.map(ride => {
-      const pending = String(ride.status).toLowerCase() === "requested";
-      let assignment = '<span class="small-text">Not available</span>';
-
-      if (pending && activeDrivers.length) {
-        assignment = `
-          <div class="assign-box">
-            <select id="driver-select-${escapeHTML(ride.id)}">
-              <option value="">Select active driver</option>
-              ${activeDrivers.map(driver => `
-                <option value="${escapeHTML(driver.id)}">
-                  ${escapeHTML(driver.name)} - ${escapeHTML(driver.vehicle_type)}
-                </option>
-              `).join("")}
-            </select>
-            <button class="success" data-action="assign"
-              data-id="${escapeHTML(ride.id)}">Assign</button>
-          </div>`;
-      } else if (pending) {
-        assignment = '<span class="small-text">No active drivers</span>';
-      } else if (ride.driver_name) {
-        assignment = '<span class="assigned">Assigned</span>';
-      }
+      const assignment = ride.driver_name
+        ? '<span class="assigned">Auto-offered to nearest driver</span>'
+        : '<span class="small-text">Finding nearby online driver…</span>';
 
       return `
         <tr>
@@ -208,10 +185,9 @@ function renderRides() {
           <td>${escapeHTML(ride.driver_name || "Not assigned")}</td>
           <td class="status">${escapeHTML(ride.status)}</td>
           <td>₹${escapeHTML(ride.fare)}</td>
-          <td>${assignment}</td>
         </tr>`;
     }).join("")
-    : '<tr><td colspan="8">No bookings yet</td></tr>';
+    : '<tr><td colspan="7">No bookings yet</td></tr>';
 }
 
 function renderDrivers() {
@@ -281,34 +257,6 @@ async function loadDrivers() {
       `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
   }
 }
-
-// ASSIGN RIDE
-$("ridesBody").addEventListener("click", async event => {
-  const button = event.target.closest('button[data-action="assign"]');
-  if (!button) return;
-
-  const rideId = button.dataset.id;
-  const driverId = $(`driver-select-${rideId}`)?.value;
-
-  if (!driverId) return alert("Please select a driver.");
-  if (!confirm("Assign this driver to the ride?")) return;
-
-  button.disabled = true;
-  button.textContent = "Assigning...";
-
-  try {
-    await api(`/api/admin/rides/${encodeURIComponent(rideId)}/assign`, {
-      method: "PATCH",
-      body: JSON.stringify({ driver_id: driverId })
-    });
-    alert("Driver assigned successfully!");
-    await loadDashboard();
-  } catch (error) {
-    alert(error.message);
-    button.disabled = false;
-    button.textContent = "Assign";
-  }
-});
 
 // ADD DRIVER WITH PIN
 $("driverForm").addEventListener("submit", async event => {
