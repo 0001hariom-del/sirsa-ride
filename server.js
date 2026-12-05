@@ -23,6 +23,7 @@ const sessionSecret =
 let pool = null;
 let memoryRides = [];
 let memoryDrivers = [];
+const memoryRideTokens = new Map();
 
 const loginAttempts = new Map();
 
@@ -201,6 +202,13 @@ async function initDb() {
       status TEXT NOT NULL DEFAULT 'requested',
       fare INTEGER NOT NULL DEFAULT 99,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ride_customer_tokens (
+      ride_id BIGINT PRIMARY KEY REFERENCES rides(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL
     )
   `);
 
@@ -1201,6 +1209,8 @@ app.post("/api/rides", async (req, res) => {
       });
     }
 
+    const customerAccessToken = crypto.randomBytes(32).toString("base64url");
+    const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
     let ride;
 
     if (pool) {
@@ -1226,6 +1236,10 @@ app.post("/api/rides", async (req, res) => {
       );
 
       ride = result.rows[0];
+      await pool.query(
+        "INSERT INTO ride_customer_tokens (ride_id, token_hash) VALUES ($1,$2)",
+        [ride.id, customerTokenHash]
+      );
     } else {
       ride = {
         id: Date.now(),
@@ -1245,12 +1259,13 @@ app.post("/api/rides", async (req, res) => {
       };
 
       memoryRides.unshift(ride);
+      memoryRideTokens.set(String(ride.id), customerTokenHash);
     }
 
     await dispatchRide(ride.id);
     io.emit("rides:update", await allRides());
 
-    res.status(201).json(ride);
+    res.status(201).json({ ...ride, customer_access_token: customerAccessToken });
   } catch (error) {
     console.error(error);
     res.status(500).json({
@@ -1266,22 +1281,35 @@ app.post("/api/rides", async (req, res) => {
 app.post("/api/rides/:id/cancel", async (req, res) => {
   try {
     const id = req.params.id;
+    const accessToken = String(req.headers["x-booking-token"] || "");
     if (!/^[0-9]+$/.test(id)) {
       return res.status(400).json({ error: "Invalid booking ID" });
     }
+    if (accessToken.length < 40 || accessToken.length > 100) {
+      return res.status(403).json({ error: "इस Booking को Cancel करने की अनुमति नहीं है। उसी डिवाइस से Booking खोलें जिससे आपने Ride बुक की थी।" });
+    }
+
+    const suppliedHash = crypto.createHash("sha256").update(accessToken).digest("hex");
     let cancelled;
     if (pool) {
       const result = await pool.query(
         `UPDATE rides
          SET status='cancelled', offer_expires_at=NULL
-         WHERE id=$1 AND status IN ('requested','accepted')
+         WHERE id=$1
+           AND status IN ('requested','accepted')
+           AND EXISTS (
+             SELECT 1 FROM ride_customer_tokens t
+             WHERE t.ride_id=rides.id AND t.token_hash=$2
+           )
          RETURNING id,status`,
-        [id]
+        [id, suppliedHash]
       );
       cancelled = result.rows[0];
     } else {
       const ride = memoryRides.find(r => String(r.id) === id);
-      if (ride && ["requested","accepted"].includes(ride.status)) {
+      const storedHash = memoryRideTokens.get(id) || "";
+      if (ride && safeEqual(storedHash, suppliedHash) &&
+          ["requested","accepted"].includes(ride.status)) {
         ride.status = "cancelled";
         ride.offer_expires_at = null;
         cancelled = { id: ride.id, status: ride.status };
@@ -1289,7 +1317,7 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
     }
     if (!cancelled) {
       return res.status(409).json({
-        error: "यह Ride अब Cancel नहीं हो सकती। शुरू हो चुकी या पहले ही Cancel हुई Ride को Cancel नहीं किया जा सकता।"
+        error: "Booking Cancel नहीं हुई। Access Token गलत है या Ride अब Cancel नहीं हो सकती।"
       });
     }
     io.emit("rides:update", await allRides());
