@@ -951,9 +951,10 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
       data.available_balance=Math.max(0,Number(data.total_earnings)-Number(data.pending_withdrawal)-Number(data.withdrawn));
       return res.json(data);
     }
-    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_collected_customer_confirmed"].includes(r.payment_status));
-    const total=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
-    const platform=completed.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
+    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
+    const settled=completed.filter(r=>["paid","cash_collected_customer_confirmed"].includes(r.payment_status));
+    const total=settled.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const platform=settled.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
     const own=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId);
     const pending=own.filter(w=>w.status==="pending").reduce((sum,w)=>sum+w.amount,0);
     const withdrawn=own.filter(w=>w.status==="paid").reduce((sum,w)=>sum+w.amount,0);
