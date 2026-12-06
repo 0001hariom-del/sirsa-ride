@@ -283,6 +283,15 @@ async function initDb() {
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_latitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_longitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_distance_km DOUBLE PRECISION`);
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_category TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_weight_kg NUMERIC(7,2)");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_dimensions TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS receiver_name TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS receiver_phone TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS delivery_stops JSONB NOT NULL DEFAULT '[]'::jsonb");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS delivery_instructions TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS is_fragile BOOLEAN NOT NULL DEFAULT FALSE");
 }
 
 // =====================================
