@@ -68,6 +68,8 @@ footer{text-align:center;padding:20px;color:#64748b}
 <div id="gpsMessage" class="gps">📍 GPS बंद है। Online होने पर आपकी location nearby booking के लिए साझा होगी।</div>
 <button id="onlineButton" class="green">🟢 Go Online & Share Location</button>
 <button id="offlineButton" class="grey" disabled>Go Offline</button>
+<button id="soundButton" class="grey" type="button" aria-pressed="false">🔔 Booking Sound: OFF</button>
+<p class="small-text">नई Ride या Parcel request आने पर तेज़ आवाज़ में लगातार alert बजेगा, जब तक आप request खोलकर जवाब नहीं देते।</p>
 </div>
 
 <div class="card">
@@ -125,6 +127,48 @@ let lastGpsSent = 0;
 let latestPosition = null;
 let gpsSending = false;
 let dashboardRefreshTimer = null;
+let bookingAudioContext = null;
+let bookingAlertTimer = null;
+let lastRequestedBookingIds = new Set();
+let soundEnabled = false;
+let audioUnlocked = false;
+
+function unlockBookingAudio(){
+  try{
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass)return false;
+    if(!bookingAudioContext)bookingAudioContext=new AudioContextClass();
+    if(bookingAudioContext.state==="suspended")bookingAudioContext.resume();
+    audioUnlocked=true;
+    return true;
+  }catch(error){return false;}
+}
+function playBookingBeep(){
+  if(!soundEnabled||!audioUnlocked||!bookingAudioContext)return;
+  try{
+    const ctx=bookingAudioContext;
+    [0,0.22,0.44].forEach((delay,index)=>{
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
+      osc.type="sawtooth";
+      osc.frequency.value=index===1?1120:880;
+      gain.gain.setValueAtTime(0.0001,ctx.currentTime+delay);
+      gain.gain.exponentialRampToValueAtTime(0.32,ctx.currentTime+delay+0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+delay+0.19);
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.start(ctx.currentTime+delay);osc.stop(ctx.currentTime+delay+0.2);
+    });
+  }catch(error){}
+}
+function startBookingAlert(){
+  if(!soundEnabled)return;
+  if(bookingAlertTimer)clearInterval(bookingAlertTimer);
+  playBookingBeep();
+  bookingAlertTimer=setInterval(playBookingBeep,1500);
+}
+function stopBookingAlert(){
+  if(bookingAlertTimer){clearInterval(bookingAlertTimer);bookingAlertTimer=null;}
+}
 
 async function api(url, options={}) {
   const response = await fetch(url,{
@@ -181,6 +225,11 @@ async function loadRides(){
 
   try{
     const rides=await api("/api/driver/rides");
+    const requestedNow=new Set(rides.filter(ride=>ride.status==="requested").map(ride=>String(ride.id)));
+    const newRequest=[...requestedNow].some(id=>!lastRequestedBookingIds.has(id));
+    if(isOnline&&newRequest&&soundEnabled)startBookingAlert();
+    lastRequestedBookingIds=requestedNow;
+    if(!requestedNow.size)stopBookingAlert();
     $("ridesList").innerHTML="";
 
     if(!rides.length){
@@ -543,7 +592,16 @@ $("logoutButton").onclick=async()=>{
 };
 
 $("refreshButton").onclick=loadDashboard;
-$("onlineButton").onclick=goOnline;
+$("onlineButton").onclick=()=>{unlockBookingAudio();goOnline();};
+$("soundButton").onclick=()=>{
+  unlockBookingAudio();
+  soundEnabled=!soundEnabled;
+  $("soundButton").textContent=soundEnabled?"🔔 Booking Sound: ON":"🔔 Booking Sound: OFF";
+  $("soundButton").setAttribute("aria-pressed",String(soundEnabled));
+  $("soundButton").className=soundEnabled?"green":"grey";
+  if(!soundEnabled)stopBookingAlert();
+  else if(isOnline)playBookingBeep();
+};
 $("offlineButton").onclick=goOffline;
 
 async function checkSession(){
