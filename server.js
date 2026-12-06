@@ -26,6 +26,7 @@ let memoryWithdrawals = [];
 const memoryRideTokens = new Map();
 
 const loginAttempts = new Map();
+const bookingRateLimits = new Map();
 
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "20kb" }));
@@ -1386,18 +1387,37 @@ app.get("/api/rides", (_req, res) => {
 
 app.post("/api/rides", async (req, res) => {
   try {
-    const authHeader = String(req.headers.authorization || "");
-    const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-    if (!idToken) return res.status(401).json({ error: "Booking से पहले मोबाइल OTP verify करें।" });
-    let firebaseCustomer;
-    try {
-      firebaseCustomer = await verifyFirebaseCustomerToken(idToken);
-    } catch (authError) {
-      return res.status(401).json({ error: "मोबाइल OTP verification expire है। दोबारा Verify करें।" });
+    // OTP is postponed on Firebase Spark; set CUSTOMER_OTP_REQUIRED=true to enforce it later.
+    let customerPhone = String(req.body?.customer_phone || "").trim().replace(/[\\s()-]/g, "");
+    if (/^\\d{10}$/.test(customerPhone)) customerPhone = "+91" + customerPhone;
+    if (!/^\\+91[6-9]\\d{9}$/.test(customerPhone)) {
+      return res.status(400).json({ error: "कृपया सही 10 अंकों का मोबाइल नंबर डालें।" });
     }
-    const postedPhone = String(req.body?.customer_phone || "").trim();
-    if (!postedPhone || postedPhone !== firebaseCustomer.phoneNumber) {
-      return res.status(403).json({ error: "Verified mobile number और booking number match नहीं करते।" });
+    if (process.env.CUSTOMER_OTP_REQUIRED === "true") {
+      const authHeader = String(req.headers.authorization || "");
+      const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!idToken) return res.status(401).json({ error: "Booking से पहले मोबाइल OTP verify करें।" });
+      let firebaseCustomer;
+      try {
+        firebaseCustomer = await verifyFirebaseCustomerToken(idToken);
+      } catch (authError) {
+        return res.status(401).json({ error: "मोबाइल OTP verification expire है। दोबारा Verify करें।" });
+      }
+      if (customerPhone !== customerPhone) {
+        return res.status(403).json({ error: "Verified mobile number और booking number match नहीं करते।" });
+      }
+      customerPhone = customerPhone;
+    }
+    const bookingIp = String(req.ip || req.socket?.remoteAddress || "unknown");
+    const now = Date.now();
+    const previous = bookingRateLimits.get(bookingIp);
+    if (previous && previous.resetAt > now && previous.count >= 5) {
+      return res.status(429).json({ error: "बहुत अधिक booking requests आई हैं। 15 मिनट बाद दोबारा कोशिश करें।" });
+    }
+    if (!previous || previous.resetAt <= now) bookingRateLimits.set(bookingIp, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    else previous.count += 1;
+    if (bookingRateLimits.size > 10000) {
+      for (const [ip, entry] of bookingRateLimits) if (entry.resetAt <= now) bookingRateLimits.delete(ip);
     }
     const customerName = String(req.body?.customer_name || "").trim();
     const pickup = String(req.body?.pickup || "").trim();
@@ -1514,7 +1534,7 @@ app.post("/api/rides", async (req, res) => {
          RETURNING *`,
         [
           customerName,
-          firebaseCustomer.phoneNumber,
+          customerPhone,
           pickup,
           dropoff,
           calculatedFare,
@@ -1544,7 +1564,7 @@ app.post("/api/rides", async (req, res) => {
       ride = {
         id: Date.now(),
         customer_name: customerName,
-        customer_phone: firebaseCustomer.phoneNumber,
+        customer_phone: customerPhone,
         pickup,
         dropoff,
         driver_id: null,
