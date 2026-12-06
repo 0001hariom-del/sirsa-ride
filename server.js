@@ -822,7 +822,8 @@ app.post("/api/driver/login", async (req, res) => {
         name: driver.name,
         phone: driver.phone,
         vehicle_type: driver.vehicle_type,
-        vehicle_number: driver.vehicle_number
+        vehicle_number: driver.vehicle_number,
+        is_online: driver.is_online === true
       }
     });
   } catch (error) {
@@ -855,7 +856,8 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
         name: driver.name,
         phone: driver.phone,
         vehicle_type: driver.vehicle_type,
-        vehicle_number: driver.vehicle_number
+        vehicle_number: driver.vehicle_number,
+        is_online: driver.is_online === true
       }
     });
   } catch (error) {
