@@ -1595,8 +1595,8 @@ app.post("/api/rides", async (req, res) => {
       memoryRideTokens.set(String(ride.id), customerTokenHash);
     }
 
-    await dispatchRide(ride.id);
-   
+    // Return the latest dispatch result so the customer immediately sees the offered driver.
+    ride = await dispatchRide(ride.id) || ride;
 
     res.status(201).json({ ...ride, fare: calculatedFare, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
