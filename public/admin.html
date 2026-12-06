@@ -134,11 +134,11 @@ th{background:#eff6ff}
 <thead>
 <tr>
 <th>ID</th><th>Name</th><th>Mobile</th><th>Vehicle</th>
-<th>Vehicle Number</th><th>Status</th><th>Actions</th>
+<th>Vehicle Number</th><th>Status</th><th>KYC</th><th>Documents</th><th>Actions</th>
 </tr>
 </thead>
 <tbody id="driversBody">
-<tr><td colspan="7">Loading drivers...</td></tr>
+<tr><td colspan="9">Loading drivers...</td></tr>
 </tbody>
 </table>
 </div>
@@ -208,29 +208,21 @@ function renderDrivers() {
       const active = String(driver.status).toLowerCase() === "active";
       return `
         <tr>
-          <td>${escapeHTML(driver.id)}</td>
-          <td>${escapeHTML(driver.name)}</td>
-          <td>${escapeHTML(driver.phone)}</td>
-          <td>${escapeHTML(driver.vehicle_type)}</td>
-          <td>${escapeHTML(driver.vehicle_number)}</td>
-          <td class="status ${active ? "active" : "inactive"}">
-            ${escapeHTML(driver.status)}
-          </td>
+          <td>${escapeHTML(driver.id)}</td><td>${escapeHTML(driver.name)}</td><td>${escapeHTML(driver.phone)}</td>
+          <td>${escapeHTML(driver.vehicle_type)}</td><td>${escapeHTML(driver.vehicle_number)}</td>
+          <td class="status ${active ? "active" : "inactive"}">${escapeHTML(driver.status)}</td>
+          <td>${escapeHTML(driver.kyc_status || "pending")}</td>
+          <td>${[["RC Front",driver.rc_front],["RC Back",driver.rc_back],["Number Plate",driver.number_plate_photo],["DL Front",driver.dl_front],["DL Back",driver.dl_back],["Selfie",driver.selfie_photo]].map(([label,url])=>url?'<a target="_blank" rel="noopener" href="'+escapeHTML(url)+'">'+label+'</a>':label+': —').join("<br>")}${driver.kyc_note?'<br><small>'+escapeHTML(driver.kyc_note)+'</small>':""}</td>
           <td>
-            <button class="secondary" data-action="edit"
-              data-id="${escapeHTML(driver.id)}">Edit</button>
-            <button class="secondary" data-action="pin"
-              data-id="${escapeHTML(driver.id)}">Reset PIN</button>
-            <button class="${active ? "danger" : "success"}"
-              data-action="toggle"
-              data-id="${escapeHTML(driver.id)}"
-              data-status="${active ? "active" : "inactive"}">
-              ${active ? "Deactivate" : "Activate"}
-            </button>
+            <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
+            <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
+            <button class="${active ? "danger" : "success"}" data-action="toggle" data-id="${escapeHTML(driver.id)}" data-status="${active ? "active" : "inactive"}">${active ? "Deactivate" : "Activate"}</button>
+            ${driver.kyc_status==="approved"?"<b>✓ Verified</b>":'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'">Approve KYC</button>'}
+            ${driver.kyc_status==="rejected"||driver.kyc_status==="pending"?'<button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Reject KYC</button>':""}
           </td>
         </tr>`;
     }).join("")
-    : '<tr><td colspan="7">No drivers registered yet</td></tr>';
+    : '<tr><td colspan="9">No drivers registered yet</td></tr>';
 }
 
 async function loadWithdrawals(){
@@ -368,6 +360,15 @@ $("driversBody").addEventListener("click", async event => {
   const action = button.dataset.action;
 
   try {
+    if (action === "kyc-approve" || action === "kyc-reject") {
+      const status=action==="kyc-approve"?"approved":"rejected";
+      const note=status==="rejected"?(prompt("Rejection reason (required):")||"").trim():"";
+      if(status==="rejected"&&!note)return alert("कारण दर्ज करना जरूरी है।");
+      if(!confirm(status==="approved"?"सभी दस्तावेज़ जाँच लिए हैं और सही हैं? KYC approve करें?":"KYC reject करें?"))return;
+      await api(`/api/admin/drivers/${encodeURIComponent(id)}/kyc`,{method:"PATCH",body:JSON.stringify({status,note})});
+      alert(status==="approved"?"Captain KYC Approved.":"KYC Rejected. Captain दोबारा फोटो upload कर सकता है।");
+    }
+
     if (action === "edit") {
       const current = allDrivers.find(d => String(d.id) === String(id));
       if (!current) return;
