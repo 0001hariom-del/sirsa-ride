@@ -9,47 +9,72 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <style>
+:root{--blue:#1455d9;--blue2:#0b3d9b;--ink:#17243b;--muted:#66758c;--line:#e5eaf2;--bg:#f4f7fc;--green:#13834b}
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#17233b}
-header{background:linear-gradient(135deg,#063b91,#0878ed);color:white;padding:25px 20px 45px;border-radius:0 0 25px 25px}
-.brand{font-size:28px;font-weight:900}
-.tag{font-size:13px;margin-top:6px}
-.container{max-width:550px;margin:-20px auto 25px;padding:0 14px}
-.card{background:white;padding:20px;border-radius:17px;margin-bottom:16px;box-shadow:0 5px 20px #17365d12}
-h2{font-size:19px;margin:0 0 16px}
-label{display:block;font-size:13px;font-weight:bold;margin:13px 0 7px}
-input{width:100%;padding:14px;border:1px solid #dce4ef;border-radius:10px;font-size:15px}
-.vehicle{background:#edf5ff;border:2px solid #0875ed;padding:15px;border-radius:12px;margin-top:15px}
-.vehicle strong{font-size:17px}
-.fare{display:flex;justify-content:space-between;background:#f2f7ff;padding:14px;border-radius:10px;margin-top:15px}
-.fare strong{font-size:23px;color:#0755c9}
-button{cursor:pointer}
-.primary{width:100%;border:0;border-radius:11px;padding:15px;background:#0755c9;color:white;font-size:16px;font-weight:bold;margin-top:17px}
-.primary:disabled{opacity:.5}
-.secondary{background:#e8eef8;color:#17365d;border:0;border-radius:9px;padding:11px}
-.status{display:inline-block;padding:7px 11px;border-radius:20px;background:#eaf2ff;color:#0755c9;font-weight:bold;font-size:12px}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{position:relative;overflow:hidden;background:linear-gradient(125deg,#082d76 0%,#1455d9 62%,#2788f5 100%);color:#fff;padding:22px 18px 56px;border-radius:0 0 30px 30px}
+header:after{content:"";position:absolute;width:230px;height:230px;border:1px solid #ffffff24;border-radius:50%;right:-65px;top:-95px;box-shadow:0 0 0 28px #ffffff0b,0 0 0 58px #ffffff08}
+.brand{font-size:25px;font-weight:900;letter-spacing:.3px;position:relative;z-index:1}
+.tag{font-size:12px;margin-top:5px;color:#e3edff;position:relative;z-index:1}
+.hero-copy{position:relative;z-index:1;margin-top:28px;max-width:540px}
+.hero-copy .eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#c9dcff}
+.hero-copy h1{font-size:27px;line-height:1.22;margin:8px 0;font-weight:850}
+.hero-copy p{font-size:13px;line-height:1.55;color:#e4edff;margin:0;max-width:330px}
+.container{max-width:570px;margin:-28px auto 25px;padding:0 13px;position:relative;z-index:2}
+.card{background:#fff;padding:19px;border:1px solid #edf0f5;border-radius:20px;margin-bottom:15px;box-shadow:0 8px 26px #17365d0b}
+h2{font-size:18px;margin:0 0 15px;font-weight:800;letter-spacing:-.2px}
+.section-sub{font-size:12px;color:var(--muted);margin:-8px 0 15px;line-height:1.5}
+label{display:block;font-size:12px;font-weight:750;margin:15px 0 7px;color:#34435a}
+input{width:100%;padding:14px 13px;border:1px solid #dce4ef;border-radius:12px;font-size:14px;background:#fbfcff;color:var(--ink);outline:none;transition:.18s}
+input:focus{border-color:#4386ed;box-shadow:0 0 0 3px #1455d91a;background:#fff}
+input::placeholder{color:#9aa7b8}
+.vehicle{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(110deg,#eff5ff,#f8fbff);border:1px solid #cfe0ff;padding:14px;border-radius:15px;margin-top:17px}
+.vehicle strong{font-size:15px}
+.vehicle .muted{margin-top:4px}
+.vehicle-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:#dceaff;font-size:23px;flex-shrink:0}
+.vehicle-copy{flex:1}
+.fare{display:flex;justify-content:space-between;align-items:center;background:#f7f9fd;border:1px solid #edf1f7;padding:14px;border-radius:13px;margin-top:12px}
+.fare span{font-size:13px;color:#53627a;font-weight:650}
+.fare strong{font-size:24px;color:var(--blue);white-space:nowrap}
+button{cursor:pointer;font-family:inherit;transition:transform .12s,filter .12s}
+button:active{transform:scale(.985)}
+.primary{width:100%;border:0;border-radius:13px;padding:16px;background:linear-gradient(110deg,#1455d9,#0877e9);color:white;font-size:15px;font-weight:800;margin-top:17px;box-shadow:0 7px 15px #1455d92b}
+.primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.secondary{background:#f0f5ff;color:#174b9d;border:1px solid #dce8ff;border-radius:11px;padding:11px 12px;font-size:12px;font-weight:750}
+.status{display:inline-block;padding:7px 11px;border-radius:20px;background:#eaf2ff;color:#0755c9;font-weight:800;font-size:11px}
 .steps{display:grid;gap:12px;margin-top:17px}
-.step{display:flex;align-items:center;gap:12px;color:#9aa5b5;font-size:14px}
-.dot{width:27px;height:27px;border:2px solid #cbd5e1;border-radius:50%;display:grid;place-items:center;font-size:12px}
-.step.done{color:#16834a;font-weight:bold}
-.step.done .dot{background:#16834a;color:white;border-color:#16834a}
-.step.current{color:#0755c9;font-weight:bold}
-.step.current .dot{border-color:#0755c9;color:#0755c9}
-.muted{font-size:12px;color:#64748b;line-height:1.6}
-#notice{font-size:14px;margin-top:12px;line-height:1.6}
+.step{display:flex;align-items:center;gap:12px;color:#9aa5b5;font-size:13px}
+.dot{width:27px;height:27px;border:2px solid #cbd5e1;border-radius:50%;display:grid;place-items:center;font-size:11px;flex-shrink:0}
+.step.done{color:var(--green);font-weight:750}
+.step.done .dot{background:var(--green);color:white;border-color:var(--green)}
+.step.current{color:var(--blue);font-weight:800}
+.step.current .dot{border-color:var(--blue);color:var(--blue)}
+.muted{font-size:11px;color:var(--muted);line-height:1.6}
+#notice{font-size:13px;margin-top:13px;line-height:1.6;padding:0 2px}
 .error{color:#b42318}
 .success{color:#16834a}
-.ride-details{line-height:1.9;font-size:14px;margin-top:12px}
+.ride-details{line-height:1.9;font-size:13px;margin-top:12px;overflow-wrap:anywhere}
 .hidden{display:none}
-footer{text-align:center;color:#718096;font-size:12px;padding:20px}
-#rideMap{height:300px;width:100%;border-radius:12px;margin-top:15px;background:#e2e8f0;z-index:1}
-#pickupMap,#dropMap{height:270px;width:100%;border-radius:12px;margin-top:12px;background:#e2e8f0;z-index:1}
-.gps-status{padding:12px;border-radius:9px;background:#eff6ff;color:#0755c9;font-size:13px;margin-top:12px;line-height:1.6}
+footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
+#rideMap{height:290px;width:100%;border-radius:14px;margin-top:13px;background:#e2e8f0;z-index:1}
+#pickupMap,#dropMap{height:235px;width:100%;border-radius:14px;margin-top:11px;background:#e2e8f0;z-index:1;border:1px solid #e8edf5}
+.gps-status{padding:12px;border-radius:11px;background:#eff6ff;color:#0755c9;font-size:12px;margin-top:12px;line-height:1.6}
 .driver-pin{font-size:27px;text-align:center;line-height:32px}
-.map-actions{display:flex;gap:8px;margin-top:10px}
-.map-actions button{flex:1}
-.pickup-info{font-size:12px;color:#64748b;margin-top:9px;line-height:1.5}
-.payment-choice{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.payment-choice button{flex:1;min-width:90px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:bold;color:#17365d}.payment-choice button:disabled{opacity:.45}.payment-note{font-size:12px;color:#64748b;line-height:1.5;margin-top:9px}
+.map-actions{display:flex;gap:8px;margin-top:9px}
+.map-actions button{flex:1;min-width:0}
+.pickup-info{font-size:11px;color:#64748b;margin-top:8px;line-height:1.55;overflow-wrap:anywhere}
+.payment-choice{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.payment-choice button{flex:1;min-width:90px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:750;color:#17365d;font-size:12px}
+.payment-choice button:disabled{opacity:.45}
+.payment-note{font-size:11px;color:#64748b;line-height:1.55;margin-top:9px}
+.map-label{display:flex;align-items:center;gap:7px;margin-top:16px;font-size:13px;font-weight:800;color:#26364e}
+.map-label span{width:23px;height:23px;display:grid;place-items:center;border-radius:8px;background:#edf4ff;color:#1455d9}
+.track-card{border-top:3px solid #d8e6ff}
+.driver-link{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;background:#f7f9fd;border:1px solid #e8edf5;border-radius:13px;padding:14px;color:#174b9d;font-size:13px;font-weight:800}
+.driver-link span:last-child{font-size:20px}
+@media(min-width:600px){header{padding-left:max(22px,calc((100% - 540px)/2));padding-right:max(22px,calc((100% - 540px)/2))}.hero-copy h1{font-size:30px}}
+@media(max-width:380px){.card{padding:15px}.hero-copy h1{font-size:24px}.map-actions{flex-direction:column}.map-actions button{width:100%}}
 </style>
 </head>
 <body>
@@ -57,18 +82,24 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
 <header>
  <div class="brand">🚖 SIRSA RIDE</div>
  <div class="tag">अपनी सवारी • अपना शहर • अपना ऐप</div>
+ <div class="hero-copy">
+  <div class="eyebrow">SIRSA KI APNI BIKE TAXI</div>
+  <h1>जहाँ जाना हो,<br>अब सफर होगा आसान।</h1>
+  <p>अपनी बाइक टैक्सी बुक करें और Sirsa में भरोसेमंद सफर का आनंद लें।</p>
+ </div>
 </header>
 
 <div class="container">
 
  <div class="card">
-  <h2>🏍️ अपनी Bike Taxi Book करें</h2>
+  <h2>🏍️ बाइक टैक्सी बुक करें</h2>
+  <p class="section-sub">अपनी Pickup और मंजिल चुनें — बाकी Sirsa Ride संभालेगा।</p>
 
   <form id="bookingForm">
    <label>आपका नाम</label>
    <input id="customerName" maxlength="100" required placeholder="अपना नाम लिखें">
 
-   <label>Pickup Location 📍</label>
+   <div class="map-label"><span>1</span> Pickup Location</div>
    <input id="pickup" maxlength="250" required placeholder="Map पर अपनी Pickup Location चुनें">
 
    <div class="map-actions">
@@ -81,14 +112,15 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
     Map पर टैप करें या Pin खींचकर अपनी Pickup Location चुनें।
    </div>
 
-   <label>Drop Location 🏁</label>
+   <div class="map-label"><span>2</span> Drop Location</div>
    <input id="dropoff" maxlength="250" required placeholder="नीचे Map पर Drop चुनें" readonly>
    <div id="dropMap"></div>
    <div class="pickup-info" id="dropoffInfo">Drop Map पर टैप करें या Pin खींचकर मंजिल चुनें।</div>
 
    <div class="vehicle">
-    🏍️ <strong>Bike Taxi</strong>
-    <div class="muted">Sirsa Ride Bike Service</div>
+    <div class="vehicle-icon">🏍️</div>
+    <div class="vehicle-copy"><strong>Bike Taxi</strong><div class="muted">Sirsa Ride Bike Service</div></div>
+    <span class="status">Available</span>
    </div>
 
    <div class="fare">
@@ -97,13 +129,14 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
    </div>
    <p class="muted">पहला 1 KM ₹15, उसके बाद हर शुरू हुए KM पर ₹5। किराया सड़क के Route Distance से तय होगा।</p>
 
-   <button class="primary" id="bookBtn" type="submit">🚖 BOOK MY RIDE</button>
+   <button class="primary" id="bookBtn" type="submit">🏍️ बाइक बुक करें</button>
   </form>
   <div id="notice"></div>
  </div>
 
- <div class="card">
-  <h2>📍 अपनी Ride Track करें</h2>
+ <div class="card track-card">
+  <h2>📍 अपनी राइड ट्रैक करें</h2>
+  <p class="section-sub">Booking ID डालें और अपनी राइड का Live Status देखें।</p>
   <label>Booking ID</label>
   <input id="trackId" type="number" min="1" placeholder="जैसे 4">
   <button class="primary" id="trackBtn" type="button">Track My Ride</button>
@@ -118,9 +151,8 @@ footer{text-align:center;color:#718096;font-size:12px;padding:20px}
  </div>
 
  <div class="card">
-  <h2>🚕 Driver Dashboard</h2>
-  <p class="muted">Driver अपनी Assigned Bookings देखने और Ride Status अपडेट करने के लिए Login करें।</p>
-  <a href="/driver.html" style="display:block;text-align:center;background:#e8eef8;color:#0755c9;padding:13px;border-radius:10px;text-decoration:none;font-weight:bold">Driver Login</a>
+  <h2>🤝 Sirsa Ride Captain</h2>
+  <a class="driver-link" href="/driver.html"><span>Captain Login / Driver Dashboard</span><span>›</span></a>
  </div>
 
 </div>
