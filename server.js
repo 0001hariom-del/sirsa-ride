@@ -896,6 +896,8 @@ function validKycImage(value) {
 }
 app.post("/api/driver/kyc", requireDriver, async (req, res) => {
   try {
+    const vehicleNumber=String(req.body?.vehicle_number||"").trim().toUpperCase();
+    if(!/^[A-Z0-9 -]{5,15}$/.test(vehicleNumber)) return res.status(400).json({error:"Bike registration number सही दर्ज करें।"});
     const fields = ["rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"];
     const docs = {};
     for (const field of fields) {
@@ -904,14 +906,14 @@ app.post("/api/driver/kyc", requireDriver, async (req, res) => {
       docs[field] = value;
     }
     if (pool) {
-      const result = await pool.query("UPDATE drivers SET rc_front=$2,rc_back=$3,number_plate_photo=$4,dl_front=$5,dl_back=$6,selfie_photo=$7,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
-        [req.driverId,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
+      const result = await pool.query("UPDATE drivers SET vehicle_number=$2,rc_front=$3,rc_back=$4,number_plate_photo=$5,dl_front=$6,dl_back=$7,selfie_photo=$8,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
+        [req.driverId,vehicleNumber,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
       if (!result.rowCount) return res.status(404).json({error:"Driver account नहीं मिला।"});
       return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
     }
     const driver=await getDriver(req.driverId);
     if(!driver)return res.status(404).json({error:"Driver account नहीं मिला।"});
-    Object.assign(driver,docs,{kyc_status:"pending",kyc_note:null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
+    Object.assign(driver,docs,{vehicle_number:vehicleNumber,kyc_status:"pending",kyc_note:null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
     return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
   } catch(error) {
     console.error("Driver KYC upload error:",error);
@@ -925,12 +927,13 @@ app.patch("/api/admin/drivers/:id/kyc", requireAdmin, async (req,res) => {
     const note=String(req.body?.note||"").trim().slice(0,500);
     if(!/^[0-9]+$/.test(id)||!["approved","rejected"].includes(status)) return res.status(400).json({error:"Invalid KYC decision"});
     if(pool){
-      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
+      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND ($2='rejected' OR (rc_front IS NOT NULL AND rc_back IS NOT NULL AND number_plate_photo IS NOT NULL AND dl_front IS NOT NULL AND dl_back IS NOT NULL AND selfie_photo IS NOT NULL)) RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
       if(!result.rowCount)return res.status(404).json({error:"Driver not found"});
       return res.json({ok:true,driver:result.rows[0]});
     }
     const driver=await getDriver(id);
     if(!driver)return res.status(404).json({error:"Driver not found"});
+    if(status==="approved"&&["rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(key=>!driver[key]))return res.status(409).json({error:"सभी KYC documents upload होने के बाद ही approve कर सकते हैं।"});
     Object.assign(driver,{kyc_status:status,kyc_note:note||null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
     return res.json({ok:true,driver:{id:driver.id,kyc_status:status,kyc_note:driver.kyc_note}});
   }catch(error){console.error(error);res.status(500).json({error:"KYC status update failed"});}
