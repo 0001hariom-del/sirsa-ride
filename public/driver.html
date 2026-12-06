@@ -35,7 +35,9 @@ button:disabled{opacity:.5}
 footer{text-align:center;padding:20px;color:#64748b}
 .gps{background:#ecfdf5;color:#166534;padding:12px;border-radius:8px;margin-top:10px}
 .gps.error{background:#fee2e2;color:#991b1b}
+.ride-map{height:250px;width:100%;border-radius:10px;margin:12px 0;background:#e2e8f0;border:1px solid #cbd5e1}.map-actions{display:flex;gap:8px;flex-wrap:wrap}.map-actions a{display:inline-block;margin:5px 5px 5px 0;padding:10px 13px;border-radius:8px;background:#0759c7;color:#fff;text-decoration:none;font-weight:bold;font-size:13px}
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
 
@@ -122,6 +124,7 @@ footer{text-align:center;padding:20px;color:#64748b}
 
 <footer>© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 
@@ -393,6 +396,7 @@ async function loadRides(){
       }
 
       $("ridesList").appendChild(card);
+      addRideMap(card,ride);
     });
 
     syncGps(startedIds);
@@ -401,6 +405,39 @@ async function loadRides(){
     $("ridesList").textContent="";
     message($("ridesMessage"),error.message,true);
   }
+}
+
+function addRideMap(card,ride){
+  const pickupLat=Number(ride.pickup_latitude),pickupLng=Number(ride.pickup_longitude);
+  const dropLat=Number(ride.dropoff_latitude),dropLng=Number(ride.dropoff_longitude);
+  const valid=(lat,lng)=>Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
+  if(!valid(pickupLat,pickupLng)){
+    const note=document.createElement("p");note.className="message error";
+    note.textContent="इस Booking की Pickup GPS location उपलब्ध नहीं है। Pickup address customer से फोन पर confirm करें।";
+    card.appendChild(note);return;
+  }
+  const mapId="captain-map-"+String(ride.id).replace(/[^a-zA-Z0-9_-]/g,"");
+  const mapBox=document.createElement("div");mapBox.id=mapId;mapBox.className="ride-map";
+  mapBox.setAttribute("aria-label","Customer pickup and drop map");card.appendChild(mapBox);
+  const actions=document.createElement("div");actions.className="map-actions";
+  const directions=document.createElement("a");
+  directions.href=valid(dropLat,dropLng)
+    ?"https://www.google.com/maps/dir/?api=1&origin="+pickupLat+","+pickupLng+"&destination="+dropLat+","+dropLng+"&travelmode=driving"
+    :"https://www.google.com/maps/search/?api=1&query="+pickupLat+","+pickupLng;
+  directions.target="_blank";directions.rel="noopener noreferrer";
+  directions.textContent="🧭 Google Maps में रास्ता खोलें";actions.appendChild(directions);card.appendChild(actions);
+  if(!window.L){const note=document.createElement("p");note.className="message error";note.textContent="Map load नहीं हुआ। Google Maps का button इस्तेमाल करें।";card.appendChild(note);return;}
+  const points=[[pickupLat,pickupLng]];
+  if(valid(dropLat,dropLng))points.push([dropLat,dropLng]);
+  const m=L.map(mapId).setView(points[0],15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+  L.marker(points[0]).addTo(m).bindPopup("📍 Customer Pickup").openPopup();
+  if(points.length>1){
+    L.marker(points[1]).addTo(m).bindPopup("🏁 Customer Drop");
+    L.polyline(points,{color:"#0759c7",weight:4,opacity:.8}).addTo(m);
+    m.fitBounds(L.latLngBounds(points),{padding:[25,25]});
+  }
+  setTimeout(()=>m.invalidateSize(),150);
 }
 
 function updateOfferCountdowns(){
