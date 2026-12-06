@@ -63,7 +63,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .driver-pin{font-size:27px;text-align:center;line-height:32px}
 .map-actions{display:flex;gap:8px;margin-top:9px}
 .map-actions button{flex:1;min-width:0}
-.pickup-info{font-size:11px;color:#64748b;margin-top:8px;line-height:1.55;overflow-wrap:anywhere}\n.address-tools{display:flex;gap:8px;margin-top:8px}\n.address-tools button{flex:1}\n#dropSuggestions{margin-top:5px;border:1px solid #dce4ef;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 6px 18px #17365d12}\n#dropSuggestions:empty{display:none}\n.drop-suggestion{display:block;width:100%;padding:11px 12px;text-align:left;border:0;border-bottom:1px solid #edf1f7;background:#fff;color:#24344d;font-size:12px;line-height:1.45}\n.drop-suggestion:last-child{border-bottom:0}\n.drop-suggestion:active{background:#edf4ff}
+.pickup-info{font-size:11px;color:#64748b;margin-top:8px;line-height:1.55;overflow-wrap:anywhere}.pickup-auto{display:flex;align-items:center;gap:10px;padding:13px;border:1px solid #cfe0ff;background:linear-gradient(110deg,#eff5ff,#f8fbff);border-radius:14px;margin-top:8px}.pickup-auto-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#dceaff;font-size:19px;flex-shrink:0}.pickup-auto-copy{flex:1;min-width:0}.pickup-auto-copy strong{font-size:13px}.pickup-auto-copy .muted{overflow-wrap:anywhere;margin-top:3px}\n.address-tools{display:flex;gap:8px;margin-top:8px}\n.address-tools button{flex:1}\n#dropSuggestions{margin-top:5px;border:1px solid #dce4ef;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 6px 18px #17365d12}\n#dropSuggestions:empty{display:none}\n.drop-suggestion{display:block;width:100%;padding:11px 12px;text-align:left;border:0;border-bottom:1px solid #edf1f7;background:#fff;color:#24344d;font-size:12px;line-height:1.45}\n.drop-suggestion:last-child{border-bottom:0}\n.drop-suggestion:active{background:#edf4ff}
 .payment-choice{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .payment-choice button{flex:1;min-width:90px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:750;color:#17365d;font-size:12px}
 .payment-choice button:disabled{opacity:.45}
@@ -124,12 +124,18 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <p class="muted" aria-live="polite">अभी booking के लिए मोबाइल नंबर जरूरी है। OTP verification बाद में जोड़ी जाएगी।</p>
 
    <div class="map-label"><span>1</span> Pickup Location</div>
-   <input id="pickup" maxlength="250" required placeholder="Map पर अपनी Pickup Location चुनें">
-
-   <div class="address-tools"><button class="secondary" type="button" id="pickupVoiceBtn">🎙️ बोलकर लिखें</button><button class="secondary" type="button" id="currentLocationBtn">📍 Current Location</button><button class="secondary" type="button" id="togglePickupMapBtn">🗺️ Map से चुनें</button></div><div id="pickupSuggestions"></div>
-   <div id="pickupMapPanel" class="hidden">
-    <div id="pickupMap"></div>
-    <div class="pickup-info" id="pickupInfo">Map पर टैप करें या Pin खींचकर Pickup Location चुनें।</div>
+   <input id="pickup" type="hidden" maxlength="250">
+   <div class="pickup-auto">
+    <div class="pickup-auto-icon">📍</div>
+    <div class="pickup-auto-copy"><strong>आपकी Current Location</strong><div id="pickupAutoLabel" class="muted">GPS Location अपने आप पता की जा रही है...</div></div>
+    <button class="secondary" type="button" id="changePickupBtn">बदलें</button>
+   </div>
+   <div id="pickupAdvancedControls" class="hidden">
+    <div class="address-tools"><button class="secondary" type="button" id="pickupVoiceBtn">🎙️ बोलकर लिखें</button><button class="secondary" type="button" id="currentLocationBtn">📍 Current Location</button><button class="secondary" type="button" id="togglePickupMapBtn">🗺️ Map से चुनें</button></div><div id="pickupSuggestions"></div>
+    <div id="pickupMapPanel" class="hidden">
+     <div id="pickupMap"></div>
+     <div class="pickup-info" id="pickupInfo">Map पर Pin खिसकाकर Pickup Location बदलें।</div>
+    </div>
    </div>
 
    <div class="map-label"><span>2</span> Drop Location</div>
@@ -147,8 +153,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    </div>
 
    <div class="fare">
-    <span>अनुमानित किराया</span>
-    <strong id="farePreview">₹15 से</strong>
+    <span>अनुमानित किराया</span>    <strong id="farePreview">₹15 से</strong>
    </div>
    <p class="muted">पहला 1 KM ₹15, उसके बाद हर शुरू हुए KM पर ₹5। किराया सड़क के Route Distance से तय होगा।</p>
 
@@ -297,8 +302,7 @@ async function searchDropoffText(){
  const query=$("dropoff").value.trim(),seq=++dropoffSearchSeq;if(query.length<3){$("dropSuggestions").innerHTML="";return;}$("dropoffInfo").textContent="🔎 Address खोज रहे हैं...";
  try{const results=await geocodeAddress(query,seq,false);if(!results||seq!==dropoffSearchSeq)return;if(!results.length){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="जगह नहीं मिली — पूरा पता लिखें या Map पर Pin लगाएँ।";return;}renderAddressSuggestions(results,false);const p=results[0],lat=Number(p.lat),lng=Number(p.lon);if(Number.isFinite(lat)&&Number.isFinite(lng)){openDropMap();if(!dropoffMarker){dropoffMarker=L.marker([lat,lng],{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}else dropoffMarker.setLatLng([lat,lng]);dropoffMap.setView([lat,lng],15,{animate:true,duration:.35});dropoffCoords={latitude:lat,longitude:lng};$("dropoffInfo").textContent="Map पहले सुझाव पर चला गया। सही सुझाव चुनें या Pin खिसकाएँ।";updateFarePreview();}}catch(e){if(seq===dropoffSearchSeq)$("dropoffInfo").textContent="Address search अभी उपलब्ध नहीं। Map पर Pin लगाएँ या कुछ देर बाद कोशिश करें।";}
 }
-async function searchPickupText(){
- const query=$("pickup").value.trim(),seq=++pickupSearchSeq;if(query.length<3){$("pickupSuggestions").innerHTML="";return;}$("pickupInfo").textContent="🔎 Pickup address खोज रहे हैं...";
+async function searchPickupText(){ const query=$("pickup").value.trim(),seq=++pickupSearchSeq;if(query.length<3){$("pickupSuggestions").innerHTML="";return;}$("pickupInfo").textContent="🔎 Pickup address खोज रहे हैं...";
  try{const results=await geocodeAddress(query,seq,true);if(!results||seq!==pickupSearchSeq)return;if(!results.length){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="जगह नहीं मिली — पूरा पता लिखें या Map पर Pin लगाएँ।";return;}renderAddressSuggestions(results,true);const p=results[0],lat=Number(p.lat),lng=Number(p.lon);if(Number.isFinite(lat)&&Number.isFinite(lng)){openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="Map पहले सुझाव पर चला गया। सही सुझाव चुनें या Pin खिसकाएँ।";}}catch(e){if(seq===pickupSearchSeq)$("pickupInfo").textContent="Address search अभी उपलब्ध नहीं। Map पर Pin लगाकर चुनें।";}
 }
 async function startAddressVoice(fieldId,buttonId,isPickup){
@@ -342,13 +346,16 @@ async function reverseGeocode(lat,lng){
 
   if(data && data.display_name){
    $("pickup").value=data.display_name;
+   $("pickupAutoLabel").textContent=data.display_name;
    $("pickupInfo").textContent="✅ Pickup Location चुनी गई: "+data.display_name;
   }else{
    $("pickup").value=lat.toFixed(6)+", "+lng.toFixed(6);
+   $("pickupAutoLabel").textContent="GPS: "+lat.toFixed(5)+", "+lng.toFixed(5);
    $("pickupInfo").textContent="✅ Pickup GPS Location चुनी गई।";
   }
  }catch(error){
   $("pickup").value=lat.toFixed(6)+", "+lng.toFixed(6);
+  $("pickupAutoLabel").textContent="GPS: "+lat.toFixed(5)+", "+lng.toFixed(5);
   $("pickupInfo").textContent="✅ GPS Location चुनी गई। Address उपलब्ध नहीं हुआ।";
  }
 }
@@ -380,32 +387,45 @@ function selectPickup(lat,lng){
  updateFarePreview();
 }
 
-$("currentLocationBtn").addEventListener("click",()=>{
+function requestPickupGPS(auto=false){
  if(!navigator.geolocation){
   $("pickupInfo").textContent="आपके Browser में GPS उपलब्ध नहीं है।";
+  $("pickupAutoLabel").textContent="GPS उपलब्ध नहीं — Pickup बदलें पर टैप करें।";
+  $("pickupAdvancedControls").classList.remove("hidden");
   return;
  }
-
- $("currentLocationBtn").disabled=true;
- $("currentLocationBtn").textContent="Location खोज रहे हैं...";
+ const gpsButton=$("currentLocationBtn");
+ if(gpsButton){gpsButton.disabled=true;gpsButton.textContent="Location खोज रहे हैं...";}
  $("pickupMapPanel").classList.remove("hidden");
- $("togglePickupMapBtn").textContent="✕ Map बंद करें";
  setupPickupMap();
- setTimeout(()=>pickupMap.invalidateSize(),150);
-
+ setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),150);
  navigator.geolocation.getCurrentPosition(
   position=>{
    selectPickup(position.coords.latitude,position.coords.longitude);
-   $("currentLocationBtn").disabled=false;
-   $("currentLocationBtn").textContent="📍 Current Location";
+   if(auto){
+    $("pickupMapPanel").classList.add("hidden");
+    $("pickupAutoLabel").textContent="आपकी लोकेशन मिल गई — पता लोड हो रहा है...";
+   }
+   if(gpsButton){gpsButton.disabled=false;gpsButton.textContent="📍 Current Location";}
   },
   error=>{
    $("pickupInfo").textContent="GPS Location नहीं मिल पाई। Browser में Location Permission Allow करें।";
-   $("currentLocationBtn").disabled=false;
-   $("currentLocationBtn").textContent="📍 Current Location";
+   $("pickupAutoLabel").textContent="Location नहीं मिली — GPS permission Allow करें या Pickup बदलें।";
+   $("pickupAdvancedControls").classList.remove("hidden");
+   if(gpsButton){gpsButton.disabled=false;gpsButton.textContent="📍 Current Location";}
   },
   {enableHighAccuracy:true,timeout:15000,maximumAge:0}
  );
+}
+$("currentLocationBtn").addEventListener("click",()=>requestPickupGPS(false));
+$("changePickupBtn").addEventListener("click",()=>{
+ $("pickupAdvancedControls").classList.toggle("hidden");
+ if(!$("pickupAdvancedControls").classList.contains("hidden")){
+  $("pickupMapPanel").classList.remove("hidden");
+  $("togglePickupMapBtn").textContent="✕ Map बंद करें";
+  setupPickupMap();
+  setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),150);
+ }
 });
 
 $("togglePickupMapBtn").addEventListener("click",()=>{
@@ -448,7 +468,6 @@ function setupMap(){
  if(map || !window.L)return;
 
  map=L.map("rideMap").setView(SIRSA,13);
-
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
   maxZoom:19,
   attribution:'&copy; OpenStreetMap'
@@ -597,8 +616,7 @@ function renderTracking(ride){
  }else{
   $("mapSection").classList.add("hidden");
   clearDriverLocation();
- }
-}
+ }}
 
 async function savePaymentMethod(method){
  if(!trackedRideId)return;
@@ -747,8 +765,7 @@ $("bookingForm").addEventListener("submit",async event=>{
  }
  if(!dropoffCoords){
   $("notice").className="error";
-  $("notice").textContent="कृपया Drop Map पर Pin लगाकर मंजिल चुनें।";
-  return;
+  $("notice").textContent="कृपया Drop Map पर Pin लगाकर मंजिल चुनें।";  return;
  }
 
  if(pickupCoords.latitude===dropoffCoords.latitude && pickupCoords.longitude===dropoffCoords.longitude){
@@ -799,7 +816,9 @@ $("bookingForm").addEventListener("submit",async event=>{
   localStorage.setItem("sirsaLastBookingId",trackedRideId);
   localStorage.setItem("sirsaRideName",name);
 
-  $("trackId").value=trackedRideId;
+  requestPickupGPS(true);
+
+$("trackId").value=trackedRideId;
   $("notice").className="success";
   $("notice").innerHTML=
    `🎉 Booking सफल! आपकी Booking ID <b>#${escapeHTML(data.id)}</b> है।`;
