@@ -1403,10 +1403,10 @@ app.post("/api/rides", async (req, res) => {
       } catch (authError) {
         return res.status(401).json({ error: "मोबाइल OTP verification expire है। दोबारा Verify करें।" });
       }
-      if (customerPhone !== customerPhone) {
+      if (customerPhone !== firebaseCustomer.phoneNumber) {
         return res.status(403).json({ error: "Verified mobile number और booking number match नहीं करते।" });
       }
-      customerPhone = customerPhone;
+      customerPhone = firebaseCustomer.phoneNumber;
     }
     const bookingIp = String(req.ip || req.socket?.remoteAddress || "unknown");
     const now = Date.now();
