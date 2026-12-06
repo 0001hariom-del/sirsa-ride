@@ -75,9 +75,56 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .driver-link span:last-child{font-size:20px}
 @media(min-width:600px){header{padding-left:max(22px,calc((100% - 540px)/2));padding-right:max(22px,calc((100% - 540px)/2))}.hero-copy h1{font-size:30px}}
 @media(max-width:380px){.card{padding:15px}.hero-copy h1{font-size:24px}.map-actions{flex-direction:column}.map-actions button{width:100%}}
+
+.auth-screen{min-height:100vh;background:linear-gradient(145deg,#082d76,#1455d9 62%,#2788f5);display:flex;align-items:center;justify-content:center;padding:22px}
+.auth-card{width:100%;max-width:410px;background:#fff;border-radius:24px;padding:25px 22px;box-shadow:0 18px 55px #001b4d45}
+.auth-brand{text-align:center;color:#0b3d9b;font-size:25px;font-weight:900;letter-spacing:.3px}
+.auth-tag{text-align:center;color:#64748b;font-size:12px;margin:6px 0 23px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f0f4fb;padding:5px;border-radius:13px;margin-bottom:18px}
+.auth-tabs button{border:0;border-radius:10px;padding:12px;background:transparent;color:#52627a;font-weight:800}
+.auth-tabs button.active{background:#1455d9;color:#fff;box-shadow:0 4px 10px #1455d933}
+.auth-card h1{font-size:21px;margin:0 0 6px;color:#17243b}
+.auth-sub{font-size:12px;line-height:1.55;color:#66758c;margin:0 0 14px}
+.auth-card label{margin-top:13px}
+.auth-card .primary{margin-top:18px}
+.auth-message{font-size:12px;line-height:1.5;margin-top:12px;min-height:18px}
+.auth-message.error{color:#b42318}.auth-message.success{color:#16834a}
+.auth-foot{text-align:center;color:#8a96a8;font-size:10px;margin-top:17px}
+#appShell.hidden{display:none}
+
 </style>
 </head>
 <body>
+
+<section id="authScreen" class="auth-screen">
+ <div class="auth-card">
+  <div class="auth-brand">🏍️ SIRSA RIDE</div>
+  <div class="auth-tag">अपनी सवारी • अपना शहर • अपना ऐप</div>
+  <div class="auth-tabs">
+   <button type="button" id="loginTab" class="active">Login</button>
+   <button type="button" id="signupTab">Sign Up</button>
+  </div>
+  <div id="loginPanel">
+   <h1>वापसी पर स्वागत है!</h1>
+   <p class="auth-sub">अपने रजिस्टर्ड मोबाइल नंबर से आगे बढ़ें।</p>
+   <label for="loginPhone">मोबाइल नंबर</label>
+   <input id="loginPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10 अंकों का मोबाइल नंबर">
+   <button type="button" class="primary" id="loginContinue">Login करें</button>
+  </div>
+  <div id="signupPanel" class="hidden">
+   <h1>नया अकाउंट बनाएँ</h1>
+   <p class="auth-sub">अपना नाम और मोबाइल नंबर डालकर Sirsa Ride से जुड़ें।</p>
+   <label for="signupName">पूरा नाम</label>
+   <input id="signupName" maxlength="100" autocomplete="name" placeholder="अपना नाम लिखें">
+   <label for="signupPhone">मोबाइल नंबर</label>
+   <input id="signupPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10 अंकों का मोबाइल नंबर">
+   <button type="button" class="primary" id="signupContinue">Sign Up करें</button>
+  </div>
+  <div id="authMessage" class="auth-message" aria-live="polite"></div>
+  <div class="auth-foot">अभी मोबाइल OTP सत्यापन उपलब्ध नहीं है।</div>
+ </div>
+</section>
+<div id="appShell" class="hidden">
 
 <header>
  <div class="brand">🚖 SIRSA RIDE</div>
@@ -187,6 +234,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 </div>
 
 <footer>© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
+</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -780,6 +828,59 @@ $("customerPhone").addEventListener("change",saveCustomerProfile);
 $("customerName").addEventListener("blur",saveCustomerProfile);
 $("customerPhone").addEventListener("blur",saveCustomerProfile);
 loadCustomerProfile();
+
+/* CUSTOMER ENTRY — device-local profile until server OTP login is enabled */
+function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,"").slice(-10);}
+function showCustomerApp(profile){
+ if(profile){
+  $("customerName").value=profile.name||"";
+  $("customerPhone").value=profile.phone||"";
+  saveCustomerProfile();
+ }
+ $("authScreen").classList.add("hidden");
+ $("appShell").classList.remove("hidden");
+}
+function setAuthMode(mode){
+ const login=mode==="login";
+ $("loginPanel").classList.toggle("hidden",!login);
+ $("signupPanel").classList.toggle("hidden",login);
+ $("loginTab").classList.toggle("active",login);
+ $("signupTab").classList.toggle("active",!login);
+ $("authMessage").textContent="";
+ $("authMessage").className="auth-message";
+}
+$("loginTab").addEventListener("click",()=>setAuthMode("login"));
+$("signupTab").addEventListener("click",()=>setAuthMode("signup"));
+$("loginContinue").addEventListener("click",()=>{
+ const entered=normalizeCustomerPhone($("loginPhone").value);
+ let profile=null;
+ try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");}catch(e){}
+ if(entered.length!==10){$("authMessage").className="auth-message error";$("authMessage").textContent="कृपया 10 अंकों का मोबाइल नंबर डालें।";return;}
+ if(!profile||normalizeCustomerPhone(profile.phone)!==entered){
+  $("authMessage").className="auth-message error";
+  $("authMessage").textContent="इस डिवाइस पर यह अकाउंट नहीं मिला। नया अकाउंट बनाने के लिए Sign Up चुनें।";
+  return;
+ }
+ $("authMessage").className="auth-message success";
+ $("authMessage").textContent="Login सफल।";
+ showCustomerApp(profile);
+});
+$("signupContinue").addEventListener("click",()=>{
+ const name=$("signupName").value.trim();
+ const phone=normalizeCustomerPhone($("signupPhone").value);
+ if(name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="कृपया अपना सही नाम लिखें।";return;}
+ if(!/^[6-9]\d{9}$/.test(phone)){$("authMessage").className="auth-message error";$("authMessage").textContent="कृपया सही 10 अंकों का भारतीय मोबाइल नंबर डालें।";return;}
+ const profile={customerId:"SR-"+Math.random().toString(36).slice(2,8).toUpperCase(),name,phone};
+ try{localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}
+ catch(e){$("authMessage").className="auth-message error";$("authMessage").textContent="अकाउंट सेव नहीं हो पाया। Browser storage जाँचें।";return;}
+ $("authMessage").className="auth-message success";
+ $("authMessage").textContent="अकाउंट बन गया।";
+ showCustomerApp(profile);
+});
+try{
+ const saved=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");
+ if(saved&&saved.phone)$("loginPhone").value=saved.phone;
+}catch(e){}
 
 /* BOOKING */
 
