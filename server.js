@@ -1388,9 +1388,9 @@ app.get("/api/rides", (_req, res) => {
 app.post("/api/rides", async (req, res) => {
   try {
     // OTP is postponed on Firebase Spark; set CUSTOMER_OTP_REQUIRED=true to enforce it later.
-    let customerPhone = String(req.body?.customer_phone || "").trim().replace(/[\\s()-]/g, "");
-    if (/^\\d{10}$/.test(customerPhone)) customerPhone = "+91" + customerPhone;
-    if (!/^\\+91[6-9]\\d{9}$/.test(customerPhone)) {
+    let customerPhone = String(req.body?.customer_phone || "").trim().replace(/[\s()-]/g, "");
+    if (/^\d{10}$/.test(customerPhone)) customerPhone = "+91" + customerPhone;
+    if (!/^\+91[6-9]\d{9}$/.test(customerPhone)) {
       return res.status(400).json({ error: "कृपया सही 10 अंकों का मोबाइल नंबर डालें।" });
     }
     if (process.env.CUSTOMER_OTP_REQUIRED === "true") {
