@@ -293,6 +293,7 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS delivery_instructions TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS is_fragile BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
 }
 
 // Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
@@ -1490,6 +1491,7 @@ app.post("/api/rides", async (req, res) => {
         `INSERT INTO rides
          (
            customer_name,
+           customer_phone,
            pickup,
            dropoff,
            fare,
@@ -1508,10 +1510,11 @@ app.post("/api/rides", async (req, res) => {
            delivery_instructions,
            is_fragile
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
          RETURNING *`,
         [
           customerName,
+          firebaseCustomer.phoneNumber,
           pickup,
           dropoff,
           calculatedFare,
@@ -1541,6 +1544,7 @@ app.post("/api/rides", async (req, res) => {
       ride = {
         id: Date.now(),
         customer_name: customerName,
+        customer_phone: firebaseCustomer.phoneNumber,
         pickup,
         dropoff,
         driver_id: null,
