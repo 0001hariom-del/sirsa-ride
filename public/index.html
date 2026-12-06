@@ -76,7 +76,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 @media(min-width:600px){header{padding-left:max(22px,calc((100% - 540px)/2));padding-right:max(22px,calc((100% - 540px)/2))}.hero-copy h1{font-size:30px}}
 @media(max-width:380px){.card{padding:15px}.hero-copy h1{font-size:24px}.map-actions{flex-direction:column}.map-actions button{width:100%}}
 
-.auth-screen{min-height:100vh;background:linear-gradient(145deg,#082d76,#1455d9 62%,#2788f5);display:flex;align-items:center;justify-content:center;padding:22px}
+.customer-home{max-width:570px;min-height:100vh;margin:auto;padding:34px 18px;background:#f4f7fc}.home-brand{text-align:center;font-size:26px;font-weight:900;color:#0b3d9b}.home-tag{text-align:center;color:#66758c;font-size:12px;margin:6px 0 34px}.customer-home h1{font-size:23px;margin:0 0 5px}.home-sub{font-size:13px;color:#66758c;margin:0 0 20px}.home-menu{display:grid;gap:12px}.home-option{display:flex;align-items:center;gap:13px;width:100%;padding:17px 15px;border:1px solid #e3eaf4;border-radius:16px;background:#fff;color:#17365d;text-decoration:none;text-align:left;font-size:23px;box-shadow:0 5px 18px #17365d09}.home-option span{display:grid;gap:4px;flex:1}.home-option b{font-size:14px}.home-option small{font-size:11px;color:#718096}.home-option i{font-style:normal;font-size:22px;color:#1455d9}.home-logout{display:block;width:100%;margin-top:20px;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fff;color:#b42318;font-weight:800}.section-nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px max(14px,calc((100% - 540px)/2));background:#fff;border-bottom:1px solid #e5eaf2}.section-nav button{border:0;background:#eff5ff;color:#1455d9;border-radius:10px;padding:10px 13px;font-weight:800}.section-nav span{font-weight:800;font-size:14px}.auth-screen{min-height:100vh;background:linear-gradient(145deg,#082d76,#1455d9 62%,#2788f5);display:flex;align-items:center;justify-content:center;padding:22px}
 .auth-card{width:100%;max-width:410px;background:#fff;border-radius:24px;padding:25px 22px;box-shadow:0 18px 55px #001b4d45}
 .auth-brand{text-align:center;color:#0b3d9b;font-size:25px;font-weight:900;letter-spacing:.3px}
 .auth-tag{text-align:center;color:#64748b;font-size:12px;margin:6px 0 23px}
@@ -126,7 +126,23 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 </section>
 <div id="appShell" class="hidden">
 
-<header>
+<section id="customerHome" class="customer-home">
+ <div class="home-brand">🏍️ SIRSA RIDE</div>
+ <p class="home-tag">अपनी सवारी • अपना शहर • अपना ऐप</p>
+ <h1>नमस्ते, <span id="homeCustomerName">Customer</span>!</h1>
+ <p class="home-sub">आप क्या करना चाहते हैं?</p>
+ <div class="home-menu">
+  <button type="button" class="home-option" data-open="booking">🏍️<span><b>Bike Taxi बुक करें</b><small>अपनी मंजिल तक सफर बुक करें</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="parcel">📦<span><b>Parcel Delivery</b><small>अपना Parcel भेजें</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="tracking">📍<span><b>My Rides / Track Booking</b><small>अपनी Booking का Status देखें</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="profile">👤<span><b>My Profile</b><small>अपनी जानकारी देखें</small></span><i>›</i></button>
+  <a class="home-option" href="/driver.html">🤝<span><b>Captain Login</b><small>Captain Dashboard खोलें</small></span><i>›</i></a>
+ </div>
+ <button type="button" id="customerLogout" class="home-logout">Logout</button>
+</section>
+<nav id="sectionNav" class="section-nav hidden"><button type="button" id="backHome">← Home</button><span id="sectionTitle">Sirsa Ride</span></nav>
+
+<header class="hidden">
  <div class="brand">🚖 SIRSA RIDE</div>
  <div class="tag">अपनी सवारी • अपना शहर • अपना ऐप</div>
  <div class="hero-copy">
@@ -138,7 +154,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 
 <div class="container">
 
- <div class="card">
+ <div class="card hidden" id="bookingCard">
   <h2>🏍️ बाइक टैक्सी बुक करें</h2>
   <p class="section-sub">अपनी Pickup और मंजिल चुनें — बाकी Sirsa Ride संभालेगा।</p>
 
@@ -210,7 +226,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   <div id="notice"></div>
  </div>
 
- <div class="card track-card">
+ <div class="card track-card hidden" id="trackingCard">
   <h2>📍 अपनी राइड ट्रैक करें</h2>
   <p class="section-sub">Booking ID डालें और अपनी राइड का Live Status देखें।</p>
   <label>Booking ID</label>
@@ -226,14 +242,15 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   </div>
  </div>
 
- <div class="card">
+ <div class="card hidden" id="captainCard">
   <h2>🤝 Sirsa Ride Captain</h2>
   <a class="driver-link" href="/driver.html"><span>Captain Login / Driver Dashboard</span><span>›</span></a>
  </div>
 
 </div>
 
-<footer>© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
+<div class="card hidden" id="profileCard"><h2>👤 My Profile</h2><div id="profileDetails" class="ride-details"></div></div>
+<footer class="hidden">© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -831,6 +848,26 @@ loadCustomerProfile();
 
 /* CUSTOMER ENTRY — device-local profile until server OTP login is enabled */
 function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,"").slice(-10);}
+function showCustomerHome(){
+ $("customerHome").classList.remove("hidden");
+ $("sectionNav").classList.add("hidden");
+ $("bookingCard").classList.add("hidden");$("trackingCard").classList.add("hidden");$("profileCard").classList.add("hidden");$("captainCard").classList.add("hidden");
+ $("homeCustomerName").textContent=($("customerName").value.trim().split(/\\s+/)[0]||"Customer");
+}
+function openCustomerSection(section){
+ $("customerHome").classList.add("hidden");$("sectionNav").classList.remove("hidden");
+ $("bookingCard").classList.toggle("hidden",!["booking","parcel"].includes(section));
+ $("trackingCard").classList.toggle("hidden",section!=="tracking");
+ $("profileCard").classList.toggle("hidden",section!=="profile");$("captainCard").classList.toggle("hidden",section!=="captain");
+ $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"My Rides / Tracking",profile:"My Profile",captain:"Captain"}[section]||"Sirsa Ride");
+ if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
+ if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
+ if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}
+ window.scrollTo({top:0,behavior:"instant"});
+}
+document.querySelectorAll("[data-open]").forEach(button=>button.addEventListener("click",()=>openCustomerSection(button.dataset.open)));
+$("backHome").addEventListener("click",showCustomerHome);
+$("customerLogout").addEventListener("click",()=>{ $("appShell").classList.add("hidden");$("authScreen").classList.remove("hidden");stopTrackingPolling();});
 function showCustomerApp(profile){
  if(profile){
   $("customerName").value=profile.name||"";
@@ -839,6 +876,7 @@ function showCustomerApp(profile){
  }
  $("authScreen").classList.add("hidden");
  $("appShell").classList.remove("hidden");
+ showCustomerHome();
 }
 function setAuthMode(mode){
  const login=mode==="login";
@@ -990,9 +1028,7 @@ $("trackBtn").addEventListener("click",()=>{
 
 $("trackId").value=trackedRideId;
 
-if(trackedRideId){
- startTrackingPolling();
-}
+/* Tracking loads only when the customer opens My Rides / Tracking. */
 </script>
 </body>
 </html>
