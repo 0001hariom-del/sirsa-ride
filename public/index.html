@@ -235,9 +235,9 @@ try {
  console.error("Firebase initialization failed", error);
 }
 async function sendCustomerOtp() {
- const raw = $("customerPhone").value.trim().replace(/[\\s()-]/g, "");
+ const raw = $("customerPhone").value.trim().replace(/[\s()-]/g, "");
  const phone = raw.startsWith("+") ? raw : (raw.length === 10 ? "+91" + raw : "");
- if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+ if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
   $("otpStatus").className = "error";
   $("otpStatus").textContent = "सही मोबाइल नंबर country code के साथ लिखें, जैसे +919876543210";
   return;
@@ -262,7 +262,7 @@ async function sendCustomerOtp() {
 }
 async function verifyCustomerOtp() {
  const code = $("customerOtp").value.trim();
- if (!firebaseConfirmation || !/^\\d{6}$/.test(code)) {
+ if (!firebaseConfirmation || !/^\d{6}$/.test(code)) {
   $("otpStatus").className = "error";
   $("otpStatus").textContent = "SMS का 6 अंकों का OTP डालें।";
   return;
@@ -855,9 +855,10 @@ $("bookingForm").addEventListener("submit",async event=>{
  $("notice").textContent="";
 
  try{
+  const customerIdToken = await firebaseUser.getIdToken();
   const response=await fetch("/api/rides",{
    method:"POST",
-   headers:{"Content-Type":"application/json"},
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+customerIdToken},
    body:JSON.stringify({
     customer_name:name,
     customer_phone:firebaseUser.phoneNumber,
