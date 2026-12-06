@@ -202,12 +202,22 @@ async function loadRides(){
       card.appendChild(heading);
 
       const fields=[
+        ["Service",ride.service_type==="parcel"?"📦 PARCEL DELIVERY":"🏍️ BIKE TAXI"],
         ["Customer",ride.customer_name],
         ["Pickup",ride.pickup],
         ["Drop",ride.dropoff],
         ["Fare","₹"+ride.fare],
         ["Driver",ride.driver_name]
       ];
+      if(ride.service_type==="parcel"){
+        fields.push(["Package",ride.package_category||"General"]);
+        if(ride.package_weight_kg)fields.push(["Weight",ride.package_weight_kg+" KG"]);
+        if(ride.receiver_name)fields.push(["Receiver",ride.receiver_name]);
+        if(ride.receiver_phone)fields.push(["Receiver Mobile",ride.receiver_phone]);
+        if(Array.isArray(ride.delivery_stops)&&ride.delivery_stops.length)fields.push(["Extra Stops",ride.delivery_stops.join(" | ")]);
+        if(ride.delivery_instructions)fields.push(["Instructions",ride.delivery_instructions]);
+        if(ride.is_fragile)fields.push(["⚠️ Handling","FRAGILE — Handle With Care"]);
+      }
 
       fields.forEach(([label,value])=>{
         const p=document.createElement("p");
