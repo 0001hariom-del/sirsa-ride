@@ -119,20 +119,9 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    </section>
    <label>आपका नाम</label>
    <input id="customerName" maxlength="100" required placeholder="अपना नाम लिखें">
-   <label>मोबाइल नंबर (OTP Verification जरूरी)</label>
-   <div style="display:flex;gap:8px;align-items:center">
-    <input id="customerPhone" type="tel" inputmode="tel" maxlength="15" placeholder="+91 9876543210" autocomplete="tel" style="flex:1">
-    <button class="secondary" type="button" id="sendOtpBtn">OTP भेजें</button>
-   </div>
-   <div id="recaptcha-container"></div>
-   <div id="otpVerifyPanel" class="hidden">
-    <label>SMS से आया OTP</label>
-    <div style="display:flex;gap:8px">
-     <input id="customerOtp" type="text" inputmode="numeric" maxlength="6" placeholder="6 अंकों का OTP" style="flex:1">
-     <button class="secondary" type="button" id="verifyOtpBtn">Verify</button>
-    </div>
-   </div>
-   <p id="otpStatus" class="muted" aria-live="polite">Booking से पहले मोबाइल OTP verify करें।</p>
+   <label>मोबाइल नंबर (अभी OTP के बिना)</label>
+   <input id="customerPhone" type="tel" inputmode="numeric" maxlength="15" required placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel">
+   <p class="muted" aria-live="polite">अभी booking के लिए मोबाइल नंबर जरूरी है। OTP verification बाद में जोड़ी जाएगी।</p>
 
    <div class="map-label"><span>1</span> Pickup Location</div>
    <input id="pickup" maxlength="250" required placeholder="Map पर अपनी Pickup Location चुनें">
@@ -855,13 +844,13 @@ $("bookingForm").addEventListener("submit",async event=>{
  $("notice").textContent="";
 
  try{
-  const customerIdToken = await firebaseUser.getIdToken();
+  const customerPhone = $("customerPhone").value.trim();
   const response=await fetch("/api/rides",{
    method:"POST",
-   headers:{"Content-Type":"application/json","Authorization":"Bearer "+customerIdToken},
+   headers:{"Content-Type":"application/json"},
    body:JSON.stringify({
     customer_name:name,
-    customer_phone:firebaseUser.phoneNumber,
+    customer_phone:customerPhone,
     pickup,
     dropoff,
     pickup_latitude:pickupCoords.latitude,
