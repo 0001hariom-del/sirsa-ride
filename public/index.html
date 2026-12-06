@@ -181,9 +181,97 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
 <script>
 const $ = id => document.getElementById(id);
+const firebaseConfig = {
+ apiKey: "AIzaSyB7-WrxDlWROMVZkPdtdMLqYgPwmNqfrJc",
+ authDomain: "sirsa-ride.firebaseapp.com",
+ projectId: "sirsa-ride",
+ storageBucket: "sirsa-ride.firebasestorage.app",
+ messagingSenderId: "157988127456",
+ appId: "1:157988127456:web:35e0ceff394e7bb1524685",
+ measurementId: "G-8MBSXM8MKS"
+};
+let firebaseAuth = null;
+let firebaseConfirmation = null;
+let firebaseUser = null;
+let firebaseRecaptcha = null;
+try {
+ if (window.firebase) {
+  firebase.initializeApp(firebaseConfig);
+  firebaseAuth = firebase.auth();
+  firebaseAuth.useDeviceLanguage();
+  firebaseAuth.onAuthStateChanged(user => {
+   firebaseUser = user;
+   if (user && user.phoneNumber) {
+    $("customerPhone").value = user.phoneNumber;
+    $("customerPhone").readOnly = true;
+    $("sendOtpBtn").textContent = "Verified";
+    $("sendOtpBtn").disabled = true;
+    $("otpVerifyPanel").classList.add("hidden");
+    $("otpStatus").className = "success";
+    $("otpStatus").textContent = "✅ मोबाइल नंबर सत्यापित: " + user.phoneNumber;
+   }
+  });
+ }
+} catch (error) {
+ console.error("Firebase initialization failed", error);
+}
+async function sendCustomerOtp() {
+ const raw = $("customerPhone").value.trim().replace(/[\\s()-]/g, "");
+ const phone = raw.startsWith("+") ? raw : (raw.length === 10 ? "+91" + raw : "");
+ if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+  $("otpStatus").className = "error";
+  $("otpStatus").textContent = "सही मोबाइल नंबर country code के साथ लिखें, जैसे +919876543210";
+  return;
+ }
+ if (!firebaseAuth) throw new Error("Firebase अभी load नहीं हुआ। पेज refresh करके फिर कोशिश करें।");
+ $("sendOtpBtn").disabled = true;
+ try {
+  if (!firebaseRecaptcha) firebaseRecaptcha = new firebase.auth.RecaptchaVerifier("recaptcha-container", {size:"normal"});
+  await firebaseRecaptcha.render();
+  firebaseConfirmation = await firebaseAuth.signInWithPhoneNumber(phone, firebaseRecaptcha);
+  $("customerPhone").value = phone;
+  $("customerPhone").readOnly = true;
+  $("otpVerifyPanel").classList.remove("hidden");
+  $("otpStatus").className = "success";
+  $("otpStatus").textContent = "OTP भेज दिया गया है। SMS में आया कोड डालें।";
+ } catch (error) {
+  $("otpStatus").className = "error";
+  $("otpStatus").textContent = error.message || "OTP भेजना असफल रहा।";
+  $("sendOtpBtn").disabled = false;
+  if (firebaseRecaptcha) { try { await firebaseRecaptcha.clear(); } catch {} firebaseRecaptcha = null; }
+ }
+}
+async function verifyCustomerOtp() {
+ const code = $("customerOtp").value.trim();
+ if (!firebaseConfirmation || !/^\\d{6}$/.test(code)) {
+  $("otpStatus").className = "error";
+  $("otpStatus").textContent = "SMS का 6 अंकों का OTP डालें।";
+  return;
+ }
+ $("verifyOtpBtn").disabled = true;
+ try {
+  const credential = await firebaseConfirmation.confirm(code);
+  firebaseUser = credential.user;
+  $("otpVerifyPanel").classList.add("hidden");
+  $("otpStatus").className = "success";
+  $("otpStatus").textContent = "✅ मोबाइल नंबर सत्यापित: " + credential.user.phoneNumber;
+  $("sendOtpBtn").textContent = "Verified";
+  $("sendOtpBtn").disabled = true;
+ } catch (error) {
+  $("otpStatus").className = "error";
+  $("otpStatus").textContent = error.message || "OTP गलत या expire हो गया।";
+ } finally { $("verifyOtpBtn").disabled = false; }
+}
+$("sendOtpBtn").addEventListener("click", () => sendCustomerOtp().catch(error => {
+ $("otpStatus").className="error"; $("otpStatus").textContent=error.message;
+ $("sendOtpBtn").disabled=false;
+}));
+$("verifyOtpBtn").addEventListener("click", () => verifyCustomerOtp());
 
 const SIRSA = [29.5349,75.0288];
 
