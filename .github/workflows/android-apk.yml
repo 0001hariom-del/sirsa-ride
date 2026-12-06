@@ -67,7 +67,7 @@ jobs:
       - name: Install Capacitor tooling
         run: |
           npm install
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-community/speech-recognition@7.0.1
 
       - name: Generate Android project
         run: |
@@ -83,11 +83,12 @@ jobs:
           permissions = '''    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
           '''
           if "android.permission.ACCESS_COARSE_LOCATION" not in content:
               content = content.replace("    <application", permissions + "\n    <application", 1)
           manifest.write_text(content)
-          print("Android GPS permissions added to", manifest)
+          print("Android GPS and voice permissions added to", manifest)
           PY
 
       - name: Build installable debug APK
