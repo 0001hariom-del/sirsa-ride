@@ -219,7 +219,7 @@ function renderDrivers() {
             <button class="${active ? "danger" : "success"}" data-action="toggle" data-id="${escapeHTML(driver.id)}" data-status="${active ? "active" : "inactive"}">${active ? "Deactivate" : "Activate"}</button>
             ${driver.kyc_status==="approved"?"<b>✓ Verified</b>":'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'">Approve KYC</button>'}
             ${driver.kyc_status==="rejected"||driver.kyc_status==="pending"?'<button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Reject KYC</button>':""}
-            ${driver.daily_selfie&&driver.daily_selfie_date===new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date())&&driver.daily_verification_status!=="approved"?'<button class="success" data-action="daily-approve" data-id="'+escapeHTML(driver.id)+'">Approve Today's Selfie</button><button class="danger" data-action="daily-reject" data-id="'+escapeHTML(driver.id)+'">Reject Today's Selfie</button>':""}
+            ${driver.daily_selfie&&driver.daily_selfie_date===new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date())&&driver.daily_verification_status!=="approved"?'<button class="success" data-action="daily-approve" data-id="'+escapeHTML(driver.id)+'">Approve Today Selfie</button><button class="danger" data-action="daily-reject" data-id="'+escapeHTML(driver.id)+'">Reject Today Selfie</button>':""}
           </td>
         </tr>`;
     }).join("")
