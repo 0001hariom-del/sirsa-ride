@@ -337,6 +337,14 @@ async function loadRides(){
         }
       }
 
+      if(ride.created_at){
+        const bookedAt=new Date(ride.created_at);
+        const bookedTime=document.createElement("p");
+        bookedTime.className="ride-booked-time";
+        bookedTime.textContent="🗓️ Booking Date & Time: "+(Number.isNaN(bookedAt.getTime())?"—":bookedAt.toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}))+" (IST)";
+        card.appendChild(bookedTime);
+      }
+
       const badge=document.createElement("span");
       badge.className="status";
       badge.textContent=String(ride.status).toUpperCase();
