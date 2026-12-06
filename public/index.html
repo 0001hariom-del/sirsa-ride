@@ -63,7 +63,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .driver-pin{font-size:27px;text-align:center;line-height:32px}
 .map-actions{display:flex;gap:8px;margin-top:9px}
 .map-actions button{flex:1;min-width:0}
-.pickup-info{font-size:11px;color:#64748b;margin-top:8px;line-height:1.55;overflow-wrap:anywhere}
+.pickup-info{font-size:11px;color:#64748b;margin-top:8px;line-height:1.55;overflow-wrap:anywhere}\n.address-tools{display:flex;gap:8px;margin-top:8px}\n.address-tools button{flex:1}\n#dropSuggestions{margin-top:5px;border:1px solid #dce4ef;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 6px 18px #17365d12}\n#dropSuggestions:empty{display:none}\n.drop-suggestion{display:block;width:100%;padding:11px 12px;text-align:left;border:0;border-bottom:1px solid #edf1f7;background:#fff;color:#24344d;font-size:12px;line-height:1.45}\n.drop-suggestion:last-child{border-bottom:0}\n.drop-suggestion:active{background:#edf4ff}
 .payment-choice{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .payment-choice button{flex:1;min-width:90px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:750;color:#17365d;font-size:12px}
 .payment-choice button:disabled{opacity:.45}
@@ -225,33 +225,69 @@ function setupDropMap(){
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
 }
-let dropoffSearchTimer=null;
-async function geocodeDropoffText(){
+let dropoffSearchTimer=null,dropoffSearchSeq=0,dropoffSearchResults=[];
+function openDropMap(){
+ $("dropMapPanel").classList.remove("hidden");
+ $("toggleDropMapBtn").textContent="✕ Map बंद करें";
+ setupDropMap();
+ setTimeout(()=>dropoffMap&&dropoffMap.invalidateSize(),120);
+}
+function showDropSearchResults(results){
+ dropoffSearchResults=results;
+ $("dropSuggestions").innerHTML=results.map((p,i)=>'<button type="button" class="drop-suggestion" data-drop-index="'+i+'">📍 '+escapeHTML(p.display_name||"Location")+'</button>').join("");
+ $("dropSuggestions").querySelectorAll("[data-drop-index]").forEach(btn=>btn.addEventListener("click",()=>{
+  const p=dropoffSearchResults[Number(btn.dataset.dropIndex)];
+  if(!p)return;
+  $("dropoff").value=p.display_name||"";
+  $("dropSuggestions").innerHTML="";
+  setDropoffPoint(Number(p.lat),Number(p.lon),false);
+ }));
+}
+function setDropoffPoint(lat,lng,reverse=true){
+ if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+ dropoffCoords={latitude:lat,longitude:lng};
+ openDropMap();
+ const p=[lat,lng];
+ if(!dropoffMarker){
+  dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);
+  dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});
+ }else dropoffMarker.setLatLng(p);
+ dropoffMap.setView(p,16,{animate:true,duration:.35});
+ if(reverse)reverseGeocodeDropoff(lat,lng);
+ else{
+  $("dropoffInfo").textContent="✅ Drop चुना गया: "+$("dropoff").value;
+  updateFarePreview();
+ }
+}
+async function searchDropoffText(){
  const query=$("dropoff").value.trim();
- if(!query)return;
- $("dropoffInfo").textContent="⏳ Drop address की Location खोजी जा रही है...";
+ const seq=++dropoffSearchSeq;
+ if(query.length<3){$("dropSuggestions").innerHTML="";return;}
+ $("dropoffInfo").textContent="🔎 आसपास की जगहें खोज रहे हैं...";
  try{
-  const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q="+encodeURIComponent(query);
+  const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q="+encodeURIComponent(query);
   const r=await fetch(url);
   if(!r.ok)throw Error("Search failed");
   const results=await r.json();
-  if(!results.length)throw Error("Location नहीं मिली");
-  const place=results[0],lat=Number(place.lat),lng=Number(place.lon);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng))throw Error("Invalid location");
-  dropoffCoords={latitude:lat,longitude:lng};
-  $("dropoff").value=place.display_name||query;
-  if(dropoffMap){
-   const p=[lat,lng];
-   if(!dropoffMarker){dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}
-   else dropoffMarker.setLatLng(p);
-   dropoffMap.setView(p,16);
+  if(seq!==dropoffSearchSeq)return;
+  if(!results.length){
+   $("dropSuggestions").innerHTML="";
+   $("dropoffInfo").textContent="जगह नहीं मिली — थोड़ा और पूरा पता लिखें या Map पर Pin लगाएँ।";
+   return;
   }
-  $("dropoffInfo").textContent="✅ Drop location मिल गई: "+$("dropoff").value;
-  updateFarePreview();
+  showDropSearchResults(results);
+  const first=results[0],lat=Number(first.lat),lng=Number(first.lon);
+  if(Number.isFinite(lat)&&Number.isFinite(lng)){
+   openDropMap();
+   if(!dropoffMarker){dropoffMarker=L.marker([lat,lng],{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}
+   else dropoffMarker.setLatLng([lat,lng]);
+   dropoffMap.setView([lat,lng],15,{animate:true,duration:.35});
+   dropoffCoords={latitude:lat,longitude:lng};
+   $("dropoffInfo").textContent="पहला सुझाव Map पर दिखाया है। सही जगह चुनने के लिए सुझाव पर टैप करें या Pin खिसकाएँ।";
+   updateFarePreview();
+  }
  }catch(e){
-  dropoffCoords=null;
-  $("dropoffInfo").textContent="⚠️ Location नहीं मिली। पूरा पता लिखें या Map से चुनें।";
-  updateFarePreview();
+  if(seq===dropoffSearchSeq)$("dropoffInfo").textContent="Search अभी उपलब्ध नहीं। Map पर Pin लगाएँ या दोबारा कोशिश करें।";
  }
 }
 async function reverseGeocodeDropoff(lat,lng){
@@ -259,7 +295,7 @@ async function reverseGeocodeDropoff(lat,lng){
  try{const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng));if(!r.ok)throw Error();const d=await r.json();$("dropoff").value=d?.display_name||lat.toFixed(6)+", "+lng.toFixed(6);}catch(e){$("dropoff").value=lat.toFixed(6)+", "+lng.toFixed(6);}
  $("dropoffInfo").textContent="✅ Drop चुना गया: "+$("dropoff").value;updateFarePreview();
 }
-function selectDropoff(lat,lng){dropoffCoords={latitude:Number(lat),longitude:Number(lng)};const p=[lat,lng];if(!dropoffMarker){dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}else dropoffMarker.setLatLng(p);dropoffMap.setView(p,16);reverseGeocodeDropoff(lat,lng);}
+function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
 async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="₹15 से";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const fare=15+Math.max(0,Math.ceil(km)-1)*5;$("farePreview").textContent="₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
 
 async function reverseGeocode(lat,lng){
@@ -361,19 +397,53 @@ $("pickup").addEventListener("input",()=>{
  pickupCoords=null;
  $("pickupInfo").textContent="आपने Pickup Address बदला है। Booking के लिए Map पर दोबारा Location चुनें।";
 });
+$("dropoff").addEventListener("focus",openDropMap);
 $("dropoff").addEventListener("input",()=>{
  dropoffCoords=null;
  clearTimeout(dropoffSearchTimer);
- $("dropoffInfo").textContent="पता लिखें; खोजने के लिए Enter दबाएँ या field से बाहर जाएँ।";
+ $("dropoffInfo").textContent="Address लिखते जाएँ — Map अपने आप उस जगह पर जाएगा।";
  updateFarePreview();
- dropoffSearchTimer=setTimeout(geocodeDropoffText,1400);
-});
-$("dropoff").addEventListener("blur",()=>{
- clearTimeout(dropoffSearchTimer);
- if($("dropoff").value.trim()&&!dropoffCoords)geocodeDropoffText();
+ dropoffSearchTimer=setTimeout(searchDropoffText,650);
 });
 $("dropoff").addEventListener("keydown",e=>{
- if(e.key==="Enter"){e.preventDefault();clearTimeout(dropoffSearchTimer);geocodeDropoffText();}
+ if(e.key==="Enter"){
+  e.preventDefault();clearTimeout(dropoffSearchTimer);
+  const first=dropoffSearchResults[0];
+  if(first){$("dropoff").value=first.display_name||$("dropoff").value;$("dropSuggestions").innerHTML="";setDropoffPoint(Number(first.lat),Number(first.lon),false);}
+  else searchDropoffText();
+ }
+});
+let dropVoiceRecognition=null;
+$("voiceDropBtn").addEventListener("click",()=>{
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  $("dropoffInfo").textContent="इस Browser में Voice Typing उपलब्ध नहीं। Chrome में Microphone permission दें या keyboard का mic इस्तेमाल करें।";
+  return;
+ }
+ if(dropVoiceRecognition){dropVoiceRecognition.stop();return;}
+ dropVoiceRecognition=new SpeechRecognition();
+ dropVoiceRecognition.lang="hi-IN";
+ dropVoiceRecognition.interimResults=true;
+ dropVoiceRecognition.continuous=false;
+ $("voiceDropBtn").textContent="🎙️ सुन रहा हूँ...";
+ $("dropoffInfo").textContent="अपनी मंजिल का नाम बोलें...";
+ dropVoiceRecognition.onresult=e=>{
+  let transcript="";
+  for(let i=e.resultIndex;i<e.results.length;i++)transcript+=e.results[i][0].transcript;
+  $("dropoff").value=transcript;
+  $("dropoff").dispatchEvent(new Event("input",{bubbles:true}));
+  if(e.results[e.results.length-1].isFinal){
+   $("dropoffInfo").textContent="आपने कहा: "+transcript+" — सही सुझाव चुनें।";
+  }
+ };
+ dropVoiceRecognition.onerror=e=>{
+  $("dropoffInfo").textContent=e.error==="not-allowed"?"Microphone permission Allow करें।":"Voice समझ नहीं आई। दोबारा बोलें।";
+ };
+ dropVoiceRecognition.onend=()=>{
+  dropVoiceRecognition=null;
+  $("voiceDropBtn").textContent="🎙️ बोलकर लिखें";
+ };
+ dropVoiceRecognition.start();
 });
 
 /* DRIVER TRACKING MAP */
