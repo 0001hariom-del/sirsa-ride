@@ -1926,6 +1926,7 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
            r.driver_latitude,
            r.driver_longitude,
            r.driver_location_updated_at,
+           r.created_at,
            t.token_hash AS customer_token_hash
          FROM rides r
          LEFT JOIN drivers d ON d.id=r.driver_id
@@ -1945,6 +1946,7 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
       if (found) {
         ride = {
           id: found.id,
+          created_at: found.created_at ?? null,
           pickup: found.pickup,
           dropoff: found.dropoff,
           driver_id: found.driver_id ?? null,
