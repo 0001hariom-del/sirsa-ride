@@ -278,8 +278,24 @@ async function searchPickupText(){
  const query=$("pickup").value.trim(),seq=++pickupSearchSeq;if(query.length<3){$("pickupSuggestions").innerHTML="";return;}$("pickupInfo").textContent="🔎 Pickup address खोज रहे हैं...";
  try{const results=await geocodeAddress(query,seq,true);if(!results||seq!==pickupSearchSeq)return;if(!results.length){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="जगह नहीं मिली — पूरा पता लिखें या Map पर Pin लगाएँ।";return;}renderAddressSuggestions(results,true);const p=results[0],lat=Number(p.lat),lng=Number(p.lon);if(Number.isFinite(lat)&&Number.isFinite(lng)){openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="Map पहले सुझाव पर चला गया। सही सुझाव चुनें या Pin खिसकाएँ।";}}catch(e){if(seq===pickupSearchSeq)$("pickupInfo").textContent="Address search अभी उपलब्ध नहीं। Map पर Pin लगाकर चुनें।";}
 }
-function startAddressVoice(fieldId,buttonId,isPickup){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition,info=$(isPickup?"pickupInfo":"dropoffInfo"),button=$(buttonId);if(!SR){info.textContent="इस Browser में Voice Typing उपलब्ध नहीं। Chrome microphone permission दें या keyboard mic इस्तेमाल करें।";return;}const recognition=new SR();recognition.lang="hi-IN";recognition.interimResults=true;recognition.continuous=false;button.textContent="🎙️ सुन रहा हूँ...";info.textContent="अपनी Location का नाम बोलें...";recognition.onresult=e=>{let t="";for(let i=e.resultIndex;i<e.results.length;i++)t+=e.results[i][0].transcript;$(fieldId).value=t;$(fieldId).dispatchEvent(new Event("input",{bubbles:true}));};recognition.onerror=e=>{info.textContent=e.error==="not-allowed"?"Microphone permission Allow करें।":"Voice समझ नहीं आई। दोबारा बोलें।";};recognition.onend=()=>{button.textContent="🎙️ बोलकर लिखें";};recognition.start();
+async function startAddressVoice(fieldId,buttonId,isPickup){
+ const info=$(isPickup?"pickupInfo":"dropoffInfo"),button=$(buttonId),original="🎙️ बोलकर लिखें";
+ button.textContent="🎙️ सुन रहा हूँ...";info.textContent="अपनी Location का नाम बोलें...";
+ try{
+  const nativeSpeech=window.Capacitor?.Plugins?.SpeechRecognition;
+  if(nativeSpeech){
+   const permission=await nativeSpeech.requestPermissions();
+   if(permission?.speechRecognition!=="granted")throw new Error("Microphone permission Allow करें।");
+   const result=await nativeSpeech.start({language:"hi-IN",maxResults:1,prompt:"अपनी Pickup या Drop Location बोलें",popup:true});
+   const spoken=result?.matches?.[0]?.trim();
+   if(spoken){$(fieldId).value=spoken;$(fieldId).dispatchEvent(new Event("input",{bubbles:true}));info.textContent="आपका बोला हुआ पता खोजा जा रहा है...";}
+   else info.textContent="आवाज़ समझ नहीं आई। दोबारा बोलें।";
+   return;
+  }
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){info.textContent="इस Browser में Voice Typing उपलब्ध नहीं। फोन के keyboard का mic इस्तेमाल करें।";return;}
+  await new Promise((resolve,reject)=>{const recognition=new SR();recognition.lang="hi-IN";recognition.interimResults=false;recognition.continuous=false;recognition.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||"";if(spoken){$(fieldId).value=spoken;$(fieldId).dispatchEvent(new Event("input",{bubbles:true}));}resolve();};recognition.onerror=e=>reject(new Error(e.error==="not-allowed"?"Microphone permission Allow करें।":"Voice समझ नहीं आई।"));recognition.onend=resolve;recognition.start();});
+ }catch(e){info.textContent=e.message||"Voice सुविधा शुरू नहीं हो सकी।";}finally{button.textContent=original;}
 }
 async function reverseGeocodeDropoff(lat,lng){
  $("dropoffInfo").textContent="⏳ Drop का पता खोजा जा रहा है...";
