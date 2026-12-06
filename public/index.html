@@ -96,6 +96,27 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   <p class="section-sub">अपनी Pickup और मंजिल चुनें — बाकी Sirsa Ride संभालेगा।</p>
 
   <form id="bookingForm">
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px">
+    <button type="button" class="primary" id="rideModeBtn" aria-pressed="true">🏍️ Bike Taxi</button>
+    <button type="button" class="secondary" id="parcelModeBtn" aria-pressed="false">📦 Parcel Delivery</button>
+   </div>
+   <input type="hidden" id="serviceType" value="ride">
+   <section id="parcelFields" class="hidden" style="border:1px solid #dce7f7;border-radius:14px;padding:13px;margin:10px 0">
+    <h3 style="margin:0 0 8px;font-size:16px">📦 Parcel की जानकारी</h3>
+    <label>Package Category</label>
+    <select id="packageCategory" style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fbfcff">
+     <option value="documents">Documents</option><option value="food">Food / Perishables</option><option value="electronics">Electronics</option><option value="fragile">Fragile Goods</option><option value="general" selected>General Parcel</option><option value="other">Other</option>
+    </select>
+    <label>Approx. Weight (KG)</label><input id="packageWeight" type="number" min="0.1" max="25" step="0.1" placeholder="जैसे 2.5">
+    <label>Dimensions (Optional)</label><input id="packageDimensions" maxlength="80" placeholder="लंबाई × चौड़ाई × ऊँचाई (cm)">
+    <label>Receiver Name</label><input id="receiverName" maxlength="100" placeholder="जिसे Parcel देना है">
+    <label>Receiver Mobile</label><input id="receiverPhone" type="tel" inputmode="numeric" maxlength="15" placeholder="Receiver का मोबाइल नंबर">
+    <label>Additional Drop Stops (हर नई लाइन पर एक पता)</label>
+    <textarea id="deliveryStops" rows="2" maxlength="1000" placeholder="Optional: दूसरा / तीसरा Drop address" style="width:100%;padding:12px;border:1px solid #dce4ef;border-radius:12px;font:inherit"></textarea>
+    <label>Delivery Instructions</label><input id="deliveryInstructions" maxlength="250" placeholder="Gate, floor, landmark आदि">
+    <label style="display:flex;align-items:center;gap:9px"><input id="fragileFlag" type="checkbox" style="width:auto;margin:0"> ⚠️ Fragile / Handle With Care</label>
+    <p class="muted" style="margin:8px 0 0">अभी Parcel delivery Bike/Scooter से होगी। अन्य वाहन बाद के चरण में जोड़े जाएंगे।</p>
+   </section>
    <label>आपका नाम</label>
    <input id="customerName" maxlength="100" required placeholder="अपना नाम लिखें">
 
@@ -684,6 +705,20 @@ function stopTrackingPolling(){
  }
 }
 
+/* SERVICE MODE */
+$("rideModeBtn").addEventListener("click",()=>{
+ $("serviceType").value="ride";$("parcelFields").classList.add("hidden");
+ $("rideModeBtn").className="primary";$("parcelModeBtn").className="secondary";
+ $("rideModeBtn").setAttribute("aria-pressed","true");$("parcelModeBtn").setAttribute("aria-pressed","false");
+ $("bookBtn").textContent="🏍️ बाइक बुक करें";
+});
+$("parcelModeBtn").addEventListener("click",()=>{
+ $("serviceType").value="parcel";$("parcelFields").classList.remove("hidden");
+ $("rideModeBtn").className="secondary";$("parcelModeBtn").className="primary";
+ $("rideModeBtn").setAttribute("aria-pressed","false");$("parcelModeBtn").setAttribute("aria-pressed","true");
+ $("bookBtn").textContent="📦 Parcel बुक करें";
+});
+
 /* BOOKING */
 
 $("bookingForm").addEventListener("submit",async event=>{
@@ -728,7 +763,16 @@ $("bookingForm").addEventListener("submit",async event=>{
     pickup_latitude:pickupCoords.latitude,
     pickup_longitude:pickupCoords.longitude,
     dropoff_latitude:dropoffCoords.latitude,
-    dropoff_longitude:dropoffCoords.longitude
+    dropoff_longitude:dropoffCoords.longitude,
+    service_type:$("serviceType").value,
+    package_category:$("serviceType").value==="parcel"?$("packageCategory").value:null,
+    package_weight_kg:$("serviceType").value==="parcel"?$("packageWeight").value:null,
+    package_dimensions:$("serviceType").value==="parcel"?$("packageDimensions").value.trim():null,
+    receiver_name:$("serviceType").value==="parcel"?$("receiverName").value.trim():null,
+    receiver_phone:$("serviceType").value==="parcel"?$("receiverPhone").value.trim():null,
+    delivery_stops:$("serviceType").value==="parcel"?$("deliveryStops").value.split("\n").map(x=>x.trim()).filter(Boolean):[],
+    delivery_instructions:$("serviceType").value==="parcel"?$("deliveryInstructions").value.trim():null,
+    is_fragile:$("serviceType").value==="parcel"&&$("fragileFlag").checked
    })
   });
 
@@ -757,7 +801,7 @@ $("bookingForm").addEventListener("submit",async event=>{
   $("notice").textContent="Booking Error: "+error.message;
  }finally{
   btn.disabled=false;
-  btn.textContent="🚖 BOOK MY RIDE";
+  btn.textContent=$("serviceType").value==="parcel"?"📦 Parcel बुक करें":"🏍️ बाइक बुक करें";
  }
 });
 
