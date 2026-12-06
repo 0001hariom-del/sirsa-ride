@@ -1369,6 +1369,21 @@ app.post("/api/rides", async (req, res) => {
     const customerName = String(req.body?.customer_name || "").trim();
     const pickup = String(req.body?.pickup || "").trim();
     const dropoff = String(req.body?.dropoff || "").trim();
+    const serviceType = String(req.body?.service_type || "ride");
+    const packageCategory = req.body?.package_category ? String(req.body.package_category) : null;
+    const packageWeight = req.body?.package_weight_kg == null || req.body.package_weight_kg === "" ? null : Number(req.body.package_weight_kg);
+    const packageDimensions = String(req.body?.package_dimensions || "").trim().slice(0, 80);
+    const receiverName = String(req.body?.receiver_name || "").trim().slice(0, 100);
+    const receiverPhone = String(req.body?.receiver_phone || "").trim().slice(0, 15);
+    const deliveryInstructions = String(req.body?.delivery_instructions || "").trim().slice(0, 250);
+    const isFragile = req.body?.is_fragile === true;
+    const deliveryStops = Array.isArray(req.body?.delivery_stops) ? req.body.delivery_stops.map(x => String(x || "").trim()).filter(Boolean).slice(0, 5) : [];
+    if (!["ride", "parcel"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
+    if (serviceType === "parcel") {
+      if (!["documents", "food", "electronics", "fragile", "general", "other"].includes(packageCategory)) return res.status(400).json({ error: "Parcel category चुनें" });
+      if (packageWeight !== null && (!Number.isFinite(packageWeight) || packageWeight <= 0 || packageWeight > 25)) return res.status(400).json({ error: "Bike parcel का वजन 25 KG तक होना चाहिए" });
+      if (deliveryStops.some(x => x.length > 250)) return res.status(400).json({ error: "Drop address बहुत लंबा है" });
+    }
 
     const pickupLatitude =
       req.body?.pickup_latitude == null || req.body.pickup_latitude === ""
@@ -1487,6 +1502,15 @@ app.post("/api/rides", async (req, res) => {
         dropoff_latitude: dropoffLatitude,
         dropoff_longitude: dropoffLongitude,
         route_distance_km: routeDistanceKm,
+        service_type: serviceType,
+        package_category: serviceType === "parcel" ? packageCategory : null,
+        package_weight_kg: serviceType === "parcel" ? packageWeight : null,
+        package_dimensions: serviceType === "parcel" ? packageDimensions : null,
+        receiver_name: serviceType === "parcel" ? receiverName : null,
+        receiver_phone: serviceType === "parcel" ? receiverPhone : null,
+        delivery_stops: serviceType === "parcel" ? deliveryStops : [],
+        delivery_instructions: serviceType === "parcel" ? deliveryInstructions : null,
+        is_fragile: serviceType === "parcel" && isFragile,
         driver_latitude: null,
         driver_longitude: null,
         driver_location_updated_at: null,
