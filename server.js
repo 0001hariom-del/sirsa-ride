@@ -253,6 +253,9 @@ async function initDb() {
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_front TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_back TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS selfie_photo TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_selfie TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_selfie_date TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_verification_status TEXT");
   await pool.query("CREATE TABLE IF NOT EXISTS captain_withdrawals (id BIGSERIAL PRIMARY KEY, driver_id BIGINT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, amount INTEGER NOT NULL CHECK (amount > 0), upi_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','rejected')), payment_reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), processed_at TIMESTAMPTZ)");
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dispatch_attempted_driver_ids JSONB NOT NULL DEFAULT '[]'::jsonb`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ`);
@@ -343,7 +346,8 @@ async function allDrivers() {
     const result = await pool.query(
       `SELECT id, name, phone, vehicle_type,
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
-       number_plate_photo, dl_front, dl_back, selfie_photo, created_at
+       number_plate_photo, dl_front, dl_back, selfie_photo,
+       daily_selfie, daily_selfie_date, daily_verification_status, created_at
        FROM drivers ORDER BY created_at DESC`
     );
     return result.rows;
@@ -352,6 +356,8 @@ async function allDrivers() {
   return memoryDrivers.map(({ pin_hash, pin_salt, ...driver }) => driver);
 }
 
+function indiaDateKey(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+function dailyVerified(driver){return driver?.daily_selfie_date===indiaDateKey()&&driver?.daily_verification_status==="approved";}
 async function getDriver(id) {
   if (pool) { const result=await pool.query("SELECT * FROM drivers WHERE id=$1",[id]); return result.rows[0]; }
   return memoryDrivers.find(d=>String(d.id)===String(id));
@@ -834,7 +840,10 @@ app.post("/api/driver/login", async (req, res) => {
         vehicle_number: driver.vehicle_number,
         is_online: driver.is_online === true,
         kyc_status: driver.kyc_status || "pending",
-        kyc_note: driver.kyc_note || ""
+        kyc_note: driver.kyc_note || "",
+        daily_selfie_date: driver.daily_selfie_date || null,
+        daily_verification_status: driver.daily_verification_status || null,
+        daily_verified_today: dailyVerified(driver)
       }
     });
   } catch (error) {
@@ -868,7 +877,12 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
         phone: driver.phone,
         vehicle_type: driver.vehicle_type,
         vehicle_number: driver.vehicle_number,
-        is_online: driver.is_online === true
+        is_online: driver.is_online === true,
+        kyc_status: driver.kyc_status || "pending",
+        kyc_note: driver.kyc_note || "",
+        daily_selfie_date: driver.daily_selfie_date || null,
+        daily_verification_status: driver.daily_verification_status || null,
+        daily_verified_today: dailyVerified(driver)
       }
     });
   } catch (error) {
@@ -921,6 +935,37 @@ app.post("/api/driver/kyc", requireDriver, async (req, res) => {
   }
 });
 
+
+app.post("/api/driver/daily-selfie",requireDriver,async(req,res)=>{
+  try{
+    const photo=req.body?.selfie;
+    if(!validKycImage(photo))return res.status(400).json({error:"Camera से साफ selfie upload करें।"});
+    const today=indiaDateKey();
+    if(pool){
+      await pool.query("UPDATE drivers SET daily_selfie=$2,daily_selfie_date=$3,daily_verification_status='pending',is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1",[req.driverId,photo,today]);
+    }else{
+      const driver=await getDriver(req.driverId);if(!driver)return res.status(404).json({error:"Driver not found"});
+      Object.assign(driver,{daily_selfie:photo,daily_selfie_date:today,daily_verification_status:"pending",is_online:false,latitude:null,longitude:null,location_updated_at:null});
+    }
+    res.json({ok:true,message:"आज की Selfie जमा हो गई। Admin approval के बाद Online हो पाएँगे।",daily_verification_status:"pending"});
+  }catch(error){console.error(error);res.status(500).json({error:"Daily selfie save नहीं हो सकी।"});}
+});
+app.patch("/api/admin/drivers/:id/daily-verification",requireAdmin,async(req,res)=>{
+  try{
+    const id=String(req.params.id||""),status=String(req.body?.status||"");
+    if(!/^[0-9]+$/.test(id)||!["approved","rejected"].includes(status))return res.status(400).json({error:"Invalid verification decision"});
+    const today=indiaDateKey();
+    if(pool){
+      const result=await pool.query("UPDATE drivers SET daily_verification_status=$2,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND daily_selfie_date=$3 AND daily_selfie IS NOT NULL RETURNING id,daily_verification_status,daily_selfie_date",[id,status,today]);
+      if(!result.rowCount)return res.status(409).json({error:"आज की selfie जमा नहीं हुई या तारीख बदल गई है।"});
+      return res.json({ok:true,driver:result.rows[0]});
+    }
+    const driver=await getDriver(id);if(!driver)return res.status(404).json({error:"Driver not found"});
+    if(driver.daily_selfie_date!==today||!driver.daily_selfie)return res.status(409).json({error:"आज की selfie जमा नहीं हुई या तारीख बदल गई है।"});
+    Object.assign(driver,{daily_verification_status:status,is_online:false,latitude:null,longitude:null,location_updated_at:null});
+    res.json({ok:true,driver:{id:driver.id,daily_verification_status:status,daily_selfie_date:today}});
+  }catch(error){console.error(error);res.status(500).json({error:"Daily verification update failed"});}
+});
 app.patch("/api/admin/drivers/:id/kyc", requireAdmin, async (req,res) => {
   try {
     const id=String(req.params.id||""), status=String(req.body?.status||"");
@@ -954,6 +999,10 @@ app.post("/api/driver/availability",requireDriver,async(req,res)=>{
     const driverForKyc = await getDriver(req.driverId);
     if(online && (!driverForKyc || driverForKyc.kyc_status !== "approved")){
       return res.status(403).json({error:"KYC verification pending. RC, Number Plate और Driving Licence documents upload करें और Admin approval का इंतज़ार करें।"});
+    }
+
+    if(online && !dailyVerified(driverForKyc)){
+      return res.status(403).json({error:"आज की Live Selfie Admin से verify करवाएँ, तभी Online हो पाएँगे।"});
     }
 
     if(pool){
