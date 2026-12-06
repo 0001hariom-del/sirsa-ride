@@ -207,6 +207,42 @@ function showDashboard(driver){
   $("driverPhone").textContent=driver.phone || "";
   loadDashboard();
 
+  if(driver.is_online===true){
+    $("onlineButton").disabled=true;
+    $("offlineButton").disabled=false;
+    gpsMessage("📍 पिछला Online status मिला। GPS दोबारा connect किया जा रहा है...");
+    if(navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(async position=>{
+        latestPosition=position;
+        try{
+          await sendAvailability(true);
+          isOnline=true;
+          gpsMessage("🟢 आप Online हैं। Nearby Bike bookings मिलेंगी।");
+          syncGps(activeRideIds);
+        }catch(error){
+          isOnline=false;
+          $("onlineButton").disabled=false;
+          $("offlineButton").disabled=true;
+          gpsMessage("⚠️ Online status restore नहीं हुआ: "+error.message,true);
+        }
+      },async error=>{
+        isOnline=false;
+        $("onlineButton").disabled=false;
+        $("offlineButton").disabled=true;
+        try{await sendAvailability(false);}catch(e){}
+        gpsMessage("GPS permission दें और Go Online दबाएँ: "+error.message,true);
+      },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+    }else{
+      isOnline=false;
+      $("onlineButton").disabled=false;
+      $("offlineButton").disabled=true;
+      gpsMessage("इस मोबाइल ब्राउज़र में GPS उपलब्ध नहीं है।",true);
+    }
+  }else{
+    $("onlineButton").disabled=false;
+    $("offlineButton").disabled=true;
+  }
+
   if(dashboardRefreshTimer) clearInterval(dashboardRefreshTimer);
   if(window.offerCountdownTimer)clearInterval(window.offerCountdownTimer);
   window.offerCountdownTimer=setInterval(updateOfferCountdowns,1000);
