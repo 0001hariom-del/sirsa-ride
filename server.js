@@ -1913,6 +1913,7 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
            r.dropoff,
            r.driver_id,
            r.driver_name,
+           d.phone AS driver_phone,
            r.status,
            r.fare,
            r.payment_method,
@@ -1924,6 +1925,7 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
            r.driver_location_updated_at,
            t.token_hash AS customer_token_hash
          FROM rides r
+         LEFT JOIN drivers d ON d.id=r.driver_id
          LEFT JOIN ride_customer_tokens t ON t.ride_id=r.id
          WHERE r.id=$1`,
         [rideId]
@@ -1944,6 +1946,9 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
           dropoff: found.dropoff,
           driver_id: found.driver_id ?? null,
           driver_name: found.driver_name,
+          driver_phone: found.driver_id
+            ? (memoryDrivers.find(d => String(d.id) === String(found.driver_id))?.phone || null)
+            : null,
           status: found.status,
           fare: found.fare,
           payment_method: found.payment_method ?? null,
