@@ -291,6 +291,7 @@ async function loadRides(){
       const fields=[
         ["Service",ride.service_type==="parcel"?"📦 PARCEL DELIVERY":"🏍️ BIKE TAXI"],
         ["Customer",ride.customer_name],
+        ["Customer Mobile",ride.customer_phone||"—"],
         ["Pickup",ride.pickup],
         ["Drop",ride.dropoff],
         ["Fare","₹"+ride.fare],
@@ -314,6 +315,18 @@ async function loadRides(){
         p.appendChild(document.createTextNode(value ?? "—"));
         card.appendChild(p);
       });
+
+      if(ride.customer_phone){
+        const phone=String(ride.customer_phone).replace(/[^+0-9]/g,"");
+        if(/^\+?\d{10,15}$/.test(phone)){
+          const callButton=document.createElement("a");
+          callButton.href="tel:"+phone;
+          callButton.textContent="📞 Call Customer";
+          callButton.setAttribute("aria-label","Call customer "+phone);
+          callButton.style.cssText="display:inline-block;margin:8px 6px 8px 0;padding:11px 16px;border-radius:8px;background:#15803d;color:white;font-weight:bold;text-decoration:none";
+          card.appendChild(callButton);
+        }
+      }
 
       const badge=document.createElement("span");
       badge.className="status";
