@@ -122,6 +122,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <label>मोबाइल नंबर (अभी OTP के बिना)</label>
    <input id="customerPhone" type="tel" inputmode="numeric" maxlength="15" required placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel">
    <p class="muted" aria-live="polite">अभी booking के लिए मोबाइल नंबर जरूरी है। OTP verification बाद में जोड़ी जाएगी।</p>
+   <p class="muted" id="customerProfileStatus" aria-live="polite">पहली बार नाम और मोबाइल सेव करें — अगली बार अपने आप भर जाएंगे।</p>
 
    <div class="map-label"><span>1</span> Pickup Location</div>
    <input id="pickup" type="hidden" maxlength="250">
@@ -746,6 +747,37 @@ $("parcelModeBtn").addEventListener("click",()=>{
  $("bookBtn").textContent="📦 Parcel बुक करें";
 });
 
+/* CUSTOMER PROFILE — saved on this device/browser */
+const CUSTOMER_PROFILE_KEY="sirsaCustomerProfile";
+function loadCustomerProfile(){
+ try{
+  const profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");
+  if(profile&&typeof profile==="object"){
+   if(profile.name)$("customerName").value=profile.name;
+   if(profile.phone)$("customerPhone").value=profile.phone;
+   if(profile.customerId)$("customerProfileStatus").textContent="✅ Customer Profile सेव है ("+profile.customerId+") — अगली Booking में Details अपने आप रहेंगी।";
+  }
+ }catch(error){console.warn("Customer profile could not be loaded",error);}
+}
+function saveCustomerProfile(){
+ const name=$("customerName").value.trim();
+ const phone=$("customerPhone").value.trim();
+ if(!name&&!phone)return;
+ try{
+  const old=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null")||{};
+  const customerId=old.customerId||("SR-"+Math.random().toString(36).slice(2,8).toUpperCase());
+  localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify({customerId,name,phone}));
+  $("customerProfileStatus").textContent="✅ Customer Profile सेव है ("+customerId+") — अगली Booking में Details अपने आप रहेंगी।";
+ }catch(error){
+  $("customerProfileStatus").textContent="Profile इस Browser में सेव नहीं हो पाई।";
+ }
+}
+$("customerName").addEventListener("change",saveCustomerProfile);
+$("customerPhone").addEventListener("change",saveCustomerProfile);
+$("customerName").addEventListener("blur",saveCustomerProfile);
+$("customerPhone").addEventListener("blur",saveCustomerProfile);
+loadCustomerProfile();
+
 /* BOOKING */
 
 $("bookingForm").addEventListener("submit",async event=>{
@@ -815,6 +847,7 @@ $("bookingForm").addEventListener("submit",async event=>{
   }
   localStorage.setItem("sirsaLastBookingId",trackedRideId);
   localStorage.setItem("sirsaRideName",name);
+  saveCustomerProfile();
 
   requestPickupGPS(true);
 
