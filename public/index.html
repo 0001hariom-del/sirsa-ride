@@ -577,8 +577,11 @@ function renderTracking(ride){
   ? '<div style="margin-top:12px;padding:12px;background:#eef6ff;border-radius:12px">📞 Rider Mobile: <b>'+escapeHTML(ride.driver_phone)+'</b><br><a href="tel:'+riderTel+'" style="display:inline-block;margin-top:9px;padding:10px 16px;background:#0755c9;color:#fff;text-decoration:none;border-radius:9px;font-weight:700">📞 Call Rider</a></div>'
   : "";
 
+ const bookedAt=ride.created_at?new Date(ride.created_at):null;
+ const bookedAtText=bookedAt&&!Number.isNaN(bookedAt.getTime())?bookedAt.toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}):"उपलब्ध नहीं";
  box.innerHTML=`
   <hr style="border:0;border-top:1px solid #e5eaf2;margin:18px 0">
+  <p>🗓️ Booking Date & Time: ${escapeHTML(bookedAtText)} (IST)</p>
   <span class="status">${escapeHTML(statusInfo(ride.status))}</span>
   <h2 style="margin-top:15px">Booking #${escapeHTML(ride.id)}</h2>
   <div class="ride-details">
