@@ -112,7 +112,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    </div>
 
    <div class="map-label"><span>2</span> Drop Location</div>
-   <input id="dropoff" maxlength="250" required placeholder="मंजिल चुनने के लिए Map खोलें" readonly>
+   <input id="dropoff" maxlength="250" required autocomplete="street-address" placeholder="Drop location टाइप करें या Map से चुनें">
    <button class="secondary" type="button" id="toggleDropMapBtn" style="width:100%;margin-top:9px">🗺️ Map से Drop चुनें</button>
    <div id="dropMapPanel" class="hidden">
     <div id="dropMap"></div>
@@ -225,6 +225,35 @@ function setupDropMap(){
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
 }
+let dropoffSearchTimer=null;
+async function geocodeDropoffText(){
+ const query=$("dropoff").value.trim();
+ if(!query)return;
+ $("dropoffInfo").textContent="⏳ Drop address की Location खोजी जा रही है...";
+ try{
+  const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q="+encodeURIComponent(query);
+  const r=await fetch(url);
+  if(!r.ok)throw Error("Search failed");
+  const results=await r.json();
+  if(!results.length)throw Error("Location नहीं मिली");
+  const place=results[0],lat=Number(place.lat),lng=Number(place.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))throw Error("Invalid location");
+  dropoffCoords={latitude:lat,longitude:lng};
+  $("dropoff").value=place.display_name||query;
+  if(dropoffMap){
+   const p=[lat,lng];
+   if(!dropoffMarker){dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}
+   else dropoffMarker.setLatLng(p);
+   dropoffMap.setView(p,16);
+  }
+  $("dropoffInfo").textContent="✅ Drop location मिल गई: "+$("dropoff").value;
+  updateFarePreview();
+ }catch(e){
+  dropoffCoords=null;
+  $("dropoffInfo").textContent="⚠️ Location नहीं मिली। पूरा पता लिखें या Map से चुनें।";
+  updateFarePreview();
+ }
+}
 async function reverseGeocodeDropoff(lat,lng){
  $("dropoffInfo").textContent="⏳ Drop का पता खोजा जा रहा है...";
  try{const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng));if(!r.ok)throw Error();const d=await r.json();$("dropoff").value=d?.display_name||lat.toFixed(6)+", "+lng.toFixed(6);}catch(e){$("dropoff").value=lat.toFixed(6)+", "+lng.toFixed(6);}
@@ -331,6 +360,20 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 $("pickup").addEventListener("input",()=>{
  pickupCoords=null;
  $("pickupInfo").textContent="आपने Pickup Address बदला है। Booking के लिए Map पर दोबारा Location चुनें।";
+});
+$("dropoff").addEventListener("input",()=>{
+ dropoffCoords=null;
+ clearTimeout(dropoffSearchTimer);
+ $("dropoffInfo").textContent="पता लिखें; खोजने के लिए Enter दबाएँ या field से बाहर जाएँ।";
+ updateFarePreview();
+ dropoffSearchTimer=setTimeout(geocodeDropoffText,1400);
+});
+$("dropoff").addEventListener("blur",()=>{
+ clearTimeout(dropoffSearchTimer);
+ if($("dropoff").value.trim()&&!dropoffCoords)geocodeDropoffText();
+});
+$("dropoff").addEventListener("keydown",e=>{
+ if(e.key==="Enter"){e.preventDefault();clearTimeout(dropoffSearchTimer);geocodeDropoffText();}
 });
 
 /* DRIVER TRACKING MAP */
