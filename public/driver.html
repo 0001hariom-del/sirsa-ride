@@ -67,6 +67,8 @@ footer{text-align:center;padding:20px;color:#64748b}
 
 <div class="card" id="kycCard">
 <h3>🪪 Captain KYC Verification</h3>
+<button type="button" id="kycLogoutButton" class="red">Logout</button>
+<label>Bike Registration Number *</label><input id="kycVehicleNumber" type="text" placeholder="जैसे HR24AB1234" required maxlength="15">
 <p id="kycStatus" class="message">Verification status: Pending</p>
 <p>Ride लेने से पहले सभी दस्तावेज़ साफ फोटो में अपलोड करना अनिवार्य है। RC के आगे-पीछे, बाइक नंबर प्लेट, Driving Licence के आगे-पीछे और अपनी Selfie दें।</p>
 <form id="kycForm">
@@ -227,6 +229,7 @@ function gpsMessage(text,error=false){
 
 function showDashboard(driver){
   const verified=driver.kyc_status==="approved";
+  $("kycVehicleNumber").value=driver.vehicle_number||"";
   $("kycCard").classList.toggle("hidden",verified);
   $("operationsSection").classList.toggle("hidden",!verified);
   if(!verified){
@@ -734,6 +737,8 @@ $("soundButton").onclick=()=>{
 };
 $("offlineButton").onclick=goOffline;
 
+$("kycLogoutButton").onclick=()=>$("logoutButton").click();
+
 async function imageAsDataUrl(file){
   if(!file)throw new Error("सभी दस्तावेज़ चुनना अनिवार्य है।");
   if(!file.type.startsWith("image/"))throw new Error("सिर्फ image file चुनें।");
@@ -752,7 +757,7 @@ $("kycForm").addEventListener("submit",async event=>{
   event.preventDefault();const button=$("kycSubmit");button.disabled=true;button.textContent="Uploading...";
   try{
     const ids={rc_front:"kycRcFront",rc_back:"kycRcBack",number_plate_photo:"kycPlate",dl_front:"kycDlFront",dl_back:"kycDlBack",selfie_photo:"kycSelfie"};
-    const docs={};for(const [key,id] of Object.entries(ids))docs[key]=await imageAsDataUrl($(id).files[0]);
+    const docs={vehicle_number:$("kycVehicleNumber").value.trim().toUpperCase()};for(const [key,id] of Object.entries(ids))docs[key]=await imageAsDataUrl($(id).files[0]);
     const result=await api("/api/driver/kyc",{method:"POST",body:JSON.stringify(docs)});
     $("kycStatus").textContent="⏳ "+result.message;$("kycStatus").className="message";
     $("kycForm").reset();
