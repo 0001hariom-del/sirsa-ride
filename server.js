@@ -292,6 +292,25 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS delivery_stops JSONB NOT NULL DEFAULT '[]'::jsonb");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS delivery_instructions TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS is_fragile BOOLEAN NOT NULL DEFAULT FALSE");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
+}
+
+// Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
+async function verifyFirebaseCustomerToken(idToken) {
+ const apiKey = "AIzaSyB7-WrxDlWROMVZkPdtdMLqYgPwmNqfrJc";
+ const response = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + apiKey, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ idToken }),
+  signal: AbortSignal.timeout(8000)
+ });
+ if (!response.ok) throw new Error("Firebase token verification failed");
+ const data = await response.json();
+ const user = data.users && data.users[0];
+ if (!user || user.emailVerified === false || !user.phoneNumber || user.disabled) {
+  throw new Error("Verified mobile number required");
+ }
+ return user;
 }
 
 // =====================================
@@ -1366,6 +1385,19 @@ app.get("/api/rides", (_req, res) => {
 
 app.post("/api/rides", async (req, res) => {
   try {
+    const authHeader = String(req.headers.authorization || "");
+    const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (!idToken) return res.status(401).json({ error: "Booking से पहले मोबाइल OTP verify करें।" });
+    let firebaseCustomer;
+    try {
+      firebaseCustomer = await verifyFirebaseCustomerToken(idToken);
+    } catch (authError) {
+      return res.status(401).json({ error: "मोबाइल OTP verification expire है। दोबारा Verify करें।" });
+    }
+    const postedPhone = String(req.body?.customer_phone || "").trim();
+    if (!postedPhone || postedPhone !== firebaseCustomer.phoneNumber) {
+      return res.status(403).json({ error: "Verified mobile number और booking number match नहीं करते।" });
+    }
     const customerName = String(req.body?.customer_name || "").trim();
     const pickup = String(req.body?.pickup || "").trim();
     const dropoff = String(req.body?.dropoff || "").trim();
