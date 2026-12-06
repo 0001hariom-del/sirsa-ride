@@ -1465,9 +1465,18 @@ app.post("/api/rides", async (req, res) => {
            pickup_longitude,
            dropoff_latitude,
            dropoff_longitude,
-           route_distance_km
+           route_distance_km,
+           service_type,
+           package_category,
+           package_weight_kg,
+           package_dimensions,
+           receiver_name,
+           receiver_phone,
+           delivery_stops,
+           delivery_instructions,
+           is_fragile
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
          RETURNING *`,
         [
           customerName,
@@ -1478,7 +1487,16 @@ app.post("/api/rides", async (req, res) => {
           pickupLongitude,
           dropoffLatitude,
           dropoffLongitude,
-          routeDistanceKm
+          routeDistanceKm,
+          serviceType,
+          serviceType === "parcel" ? packageCategory : null,
+          serviceType === "parcel" ? packageWeight : null,
+          serviceType === "parcel" ? packageDimensions : null,
+          serviceType === "parcel" ? receiverName : null,
+          serviceType === "parcel" ? receiverPhone : null,
+          JSON.stringify(serviceType === "parcel" ? deliveryStops : []),
+          serviceType === "parcel" ? deliveryInstructions : null,
+          serviceType === "parcel" && isFragile
         ]
       );
 
