@@ -411,7 +411,9 @@ function addRideMap(card,ride){
   const pickupLat=Number(ride.pickup_latitude),pickupLng=Number(ride.pickup_longitude);
   const dropLat=Number(ride.dropoff_latitude),dropLng=Number(ride.dropoff_longitude);
   const valid=(lat,lng)=>Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
-  if(!valid(pickupLat,pickupLng)){
+  const hasPickup=ride.pickup_latitude!==null&&ride.pickup_latitude!==undefined&&ride.pickup_longitude!==null&&ride.pickup_longitude!==undefined&&ride.pickup_latitude!==""&&ride.pickup_longitude!=="";
+  const hasDrop=ride.dropoff_latitude!==null&&ride.dropoff_latitude!==undefined&&ride.dropoff_longitude!==null&&ride.dropoff_longitude!==undefined&&ride.dropoff_latitude!==""&&ride.dropoff_longitude!=="";
+  if(!hasPickup||!valid(pickupLat,pickupLng)){
     const note=document.createElement("p");note.className="message error";
     note.textContent="इस Booking की Pickup GPS location उपलब्ध नहीं है। Pickup address customer से फोन पर confirm करें।";
     card.appendChild(note);return;
@@ -421,14 +423,14 @@ function addRideMap(card,ride){
   mapBox.setAttribute("aria-label","Customer pickup and drop map");card.appendChild(mapBox);
   const actions=document.createElement("div");actions.className="map-actions";
   const directions=document.createElement("a");
-  directions.href=valid(dropLat,dropLng)
+  directions.href=hasDrop&&valid(dropLat,dropLng)
     ?"https://www.google.com/maps/dir/?api=1&origin="+pickupLat+","+pickupLng+"&destination="+dropLat+","+dropLng+"&travelmode=driving"
     :"https://www.google.com/maps/search/?api=1&query="+pickupLat+","+pickupLng;
   directions.target="_blank";directions.rel="noopener noreferrer";
   directions.textContent="🧭 Google Maps में रास्ता खोलें";actions.appendChild(directions);card.appendChild(actions);
   if(!window.L){const note=document.createElement("p");note.className="message error";note.textContent="Map load नहीं हुआ। Google Maps का button इस्तेमाल करें।";card.appendChild(note);return;}
   const points=[[pickupLat,pickupLng]];
-  if(valid(dropLat,dropLng))points.push([dropLat,dropLng]);
+  if(hasDrop&&valid(dropLat,dropLng))points.push([dropLat,dropLng]);
   const m=L.map(mapId).setView(points[0],15);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
   L.marker(points[0]).addTo(m).bindPopup("📍 Customer Pickup").openPopup();
