@@ -245,6 +245,14 @@ async function initDb() {
   await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS location_updated_at TIMESTAMPTZ`);
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS upi_id TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS kyc_status TEXT NOT NULL DEFAULT 'pending'");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS kyc_note TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS rc_front TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS rc_back TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS number_plate_photo TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_front TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_back TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS selfie_photo TEXT");
   await pool.query("CREATE TABLE IF NOT EXISTS captain_withdrawals (id BIGSERIAL PRIMARY KEY, driver_id BIGINT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, amount INTEGER NOT NULL CHECK (amount > 0), upi_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','rejected')), payment_reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), processed_at TIMESTAMPTZ)");
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dispatch_attempted_driver_ids JSONB NOT NULL DEFAULT '[]'::jsonb`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS offer_expires_at TIMESTAMPTZ`);
@@ -334,7 +342,8 @@ async function allDrivers() {
   if (pool) {
     const result = await pool.query(
       `SELECT id, name, phone, vehicle_type,
-       vehicle_number, status, created_at
+       vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
+       number_plate_photo, dl_front, dl_back, selfie_photo, created_at
        FROM drivers ORDER BY created_at DESC`
     );
     return result.rows;
@@ -358,12 +367,12 @@ async function dispatchRideNow(rideId) {
     ride=(await pool.query("SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL",[rideId])).rows[0];
     if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
     busy=new Set((await pool.query("SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))")).rows.map(x=>String(x.driver_id)));
-    candidates=(await pool.query(`SELECT id,name,latitude,longitude FROM drivers WHERE status='active' AND is_online=TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL AND location_updated_at>NOW()-INTERVAL '90 seconds' AND LOWER(vehicle_type)='bike'`)).rows;
+    candidates=(await pool.query(`SELECT id,name,latitude,longitude FROM drivers WHERE status='active' AND kyc_status='approved' AND is_online=TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL AND location_updated_at>NOW()-INTERVAL '90 seconds' AND LOWER(vehicle_type)='bike'`)).rows;
   }else{
     ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);
     if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
     memoryRides.filter(r=>r.driver_id&&(['accepted','started'].includes(r.status)||(r.status==='requested'&&r.offer_expires_at&&new Date(r.offer_expires_at).getTime()>Date.now()))).forEach(r=>busy.add(String(r.driver_id)));
-    candidates=memoryDrivers.filter(d=>d.status==='active'&&d.is_online&&d.latitude!=null&&d.longitude!=null&&Date.now()-new Date(d.location_updated_at||0).getTime()<90000&&String(d.vehicle_type).toLowerCase()==='bike');
+    candidates=memoryDrivers.filter(d=>d.status==='active'&&d.kyc_status==='approved'&&d.is_online&&d.latitude!=null&&d.longitude!=null&&Date.now()-new Date(d.location_updated_at||0).getTime()<90000&&String(d.vehicle_type).toLowerCase()==='bike');
   }
   const tried=Array.isArray(ride.dispatch_attempted_driver_ids)?ride.dispatch_attempted_driver_ids.map(String):[];
   const eligible=candidates.filter(d=>!busy.has(String(d.id))&&!tried.includes(String(d.id))).map(d=>({...d,distance:distanceKm(+ride.pickup_latitude,+ride.pickup_longitude,+d.latitude,+d.longitude)})).filter(d=>d.distance<=25).sort((x,y)=>x.distance-y.distance);
@@ -823,7 +832,9 @@ app.post("/api/driver/login", async (req, res) => {
         phone: driver.phone,
         vehicle_type: driver.vehicle_type,
         vehicle_number: driver.vehicle_number,
-        is_online: driver.is_online === true
+        is_online: driver.is_online === true,
+        kyc_status: driver.kyc_status || "pending",
+        kyc_note: driver.kyc_note || ""
       }
     });
   } catch (error) {
@@ -877,6 +888,54 @@ app.post("/api/driver/logout", requireDriver, (_req, res) => {
   res.json({ ok: true });
 });
 
+// DRIVER KYC DOCUMENT UPLOAD
+function validKycImage(value) {
+  return typeof value === "string" &&
+    /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value) &&
+    value.length <= 2500000;
+}
+app.post("/api/driver/kyc", requireDriver, async (req, res) => {
+  try {
+    const fields = ["rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"];
+    const docs = {};
+    for (const field of fields) {
+      const value = req.body?.[field];
+      if (!validKycImage(value)) return res.status(400).json({error:"सभी 6 साफ फोटो अपलोड करें। हर फोटो JPG/PNG/WebP हो और 1.8 MB से कम हो।"});
+      docs[field] = value;
+    }
+    if (pool) {
+      const result = await pool.query("UPDATE drivers SET rc_front=$2,rc_back=$3,number_plate_photo=$4,dl_front=$5,dl_back=$6,selfie_photo=$7,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
+        [req.driverId,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
+      if (!result.rowCount) return res.status(404).json({error:"Driver account नहीं मिला।"});
+      return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
+    }
+    const driver=await getDriver(req.driverId);
+    if(!driver)return res.status(404).json({error:"Driver account नहीं मिला।"});
+    Object.assign(driver,docs,{kyc_status:"pending",kyc_note:null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
+    return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
+  } catch(error) {
+    console.error("Driver KYC upload error:",error);
+    res.status(500).json({error:"KYC documents save नहीं हो पाए।"});
+  }
+});
+
+app.patch("/api/admin/drivers/:id/kyc", requireAdmin, async (req,res) => {
+  try {
+    const id=String(req.params.id||""), status=String(req.body?.status||"");
+    const note=String(req.body?.note||"").trim().slice(0,500);
+    if(!/^[0-9]+$/.test(id)||!["approved","rejected"].includes(status)) return res.status(400).json({error:"Invalid KYC decision"});
+    if(pool){
+      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
+      if(!result.rowCount)return res.status(404).json({error:"Driver not found"});
+      return res.json({ok:true,driver:result.rows[0]});
+    }
+    const driver=await getDriver(id);
+    if(!driver)return res.status(404).json({error:"Driver not found"});
+    Object.assign(driver,{kyc_status:status,kyc_note:note||null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
+    return res.json({ok:true,driver:{id:driver.id,kyc_status:status,kyc_note:driver.kyc_note}});
+  }catch(error){console.error(error);res.status(500).json({error:"KYC status update failed"});}
+});
+
 // =====================================
 // DRIVER OPT-IN GPS / ONLINE STATUS
 // =====================================
@@ -888,6 +947,10 @@ app.post("/api/driver/availability",requireDriver,async(req,res)=>{
 
     if(online&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180)){
       return res.status(400).json({error:"Valid GPS coordinates are required"});
+    }
+    const driverForKyc = await getDriver(req.driverId);
+    if(online && (!driverForKyc || driverForKyc.kyc_status !== "approved")){
+      return res.status(403).json({error:"KYC verification pending. RC, Number Plate और Driving Licence documents upload करें और Admin approval का इंतज़ार करें।"});
     }
 
     if(pool){
