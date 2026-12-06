@@ -551,6 +551,12 @@ function renderTracking(ride){
   }
  }
 
+ const riderDigits=String(ride.driver_phone||"").replace(/\D/g,"");
+ const riderTel=riderDigits.length===10?"+91"+riderDigits:(riderDigits.length>=11&&riderDigits.length<=15?"+"+riderDigits:"");
+ const riderContactHtml=ride.driver_id&&riderTel
+  ? '<div style="margin-top:12px;padding:12px;background:#eef6ff;border-radius:12px">📞 Rider Mobile: <b>'+escapeHTML(ride.driver_phone)+'</b><br><a href="tel:'+riderTel+'" style="display:inline-block;margin-top:9px;padding:10px 16px;background:#0755c9;color:#fff;text-decoration:none;border-radius:9px;font-weight:700">📞 Call Rider</a></div>'
+  : "";
+
  box.innerHTML=`
   <hr style="border:0;border-top:1px solid #e5eaf2;margin:18px 0">
   <span class="status">${escapeHTML(statusInfo(ride.status))}</span>
@@ -561,6 +567,7 @@ function renderTracking(ride){
    💰 Fare: <b>₹${Number(ride.fare||99)}</b><br>
    🚕 Driver: <b>${escapeHTML(ride.status==="requested"?(ride.driver_id?"Nearby driver को Booking भेजी गई है":"Nearby driver का इंतजार है"):(ride.driver_name||"—"))}</b>
   </div>
+  ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   ${paymentHtml}
 
