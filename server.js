@@ -29,7 +29,7 @@ const loginAttempts = new Map();
 const bookingRateLimits = new Map();
 
 app.set("trust proxy", 1);
-app.use(express.json({ limit: "20kb" }));
+app.use(express.json({ limit: "18mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 if (process.env.DATABASE_URL) {
