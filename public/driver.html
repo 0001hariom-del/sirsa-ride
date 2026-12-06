@@ -233,6 +233,8 @@ async function loadRides(){
     $("ridesList").innerHTML="";
 
     if(!rides.length){
+      stopBookingAlert();
+      lastRequestedBookingIds=new Set();
       $("ridesList").textContent="अभी कोई Booking नहीं मिली।";
       acceptedRideIds=[];
       syncGps([]);
