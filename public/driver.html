@@ -8,9 +8,12 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
-header{background:#0759c7;color:white;padding:20px}
+header{background:#0759c7;color:white;padding:16px 20px}
+.header-inner{max-width:850px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header h2{margin:0}
 header p{margin:7px 0 0}
+.back-customer{display:inline-block;background:#fff;color:#0759c7;text-decoration:none;font-weight:bold;padding:10px 14px;border-radius:8px;white-space:nowrap}
+.back-customer:hover{background:#eaf2ff}
 main{max-width:850px;margin:20px auto;padding:0 14px}
 .card{background:white;border-radius:13px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #0000000c}
 input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:8px;margin:8px 0 14px;font-size:16px}
@@ -37,8 +40,11 @@ footer{text-align:center;padding:20px;color:#64748b}
 <body>
 
 <header>
-<h2>🚖 SIRSA RIDE</h2>
-<p>अपनी सवारी • अपना शहर • अपना ऐप</p>
+<div class="header-inner">
+<div><h2>🚖 SIRSA RIDE</h2>
+<p>अपनी सवारी • अपना शहर • अपना ऐप</p></div>
+<a class="back-customer" href="/" aria-label="Customer page पर वापस जाएँ">← Customer Page</a>
+</div>
 </header>
 
 <main>
