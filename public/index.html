@@ -104,18 +104,20 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 
    <div class="map-actions">
     <button class="secondary" type="button" id="currentLocationBtn">📍 Current Location</button>
-    <button class="secondary" type="button" id="resetPickupBtn">↺ Sirsa Map</button>
+    <button class="secondary" type="button" id="togglePickupMapBtn">🗺️ Map से चुनें</button>
    </div>
-
-   <div id="pickupMap"></div>
-   <div class="pickup-info" id="pickupInfo">
-    Map पर टैप करें या Pin खींचकर अपनी Pickup Location चुनें।
+   <div id="pickupMapPanel" class="hidden">
+    <div id="pickupMap"></div>
+    <div class="pickup-info" id="pickupInfo">Map पर टैप करें या Pin खींचकर Pickup Location चुनें।</div>
    </div>
 
    <div class="map-label"><span>2</span> Drop Location</div>
-   <input id="dropoff" maxlength="250" required placeholder="नीचे Map पर Drop चुनें" readonly>
-   <div id="dropMap"></div>
-   <div class="pickup-info" id="dropoffInfo">Drop Map पर टैप करें या Pin खींचकर मंजिल चुनें।</div>
+   <input id="dropoff" maxlength="250" required placeholder="मंजिल चुनने के लिए Map खोलें" readonly>
+   <button class="secondary" type="button" id="toggleDropMapBtn" style="width:100%;margin-top:9px">🗺️ Map से Drop चुनें</button>
+   <div id="dropMapPanel" class="hidden">
+    <div id="dropMap"></div>
+    <div class="pickup-info" id="dropoffInfo">Drop Map पर टैप करें या Pin खींचकर मंजिल चुनें।</div>
+   </div>
 
    <div class="vehicle">
     <div class="vehicle-icon">🏍️</div>
@@ -291,6 +293,10 @@ $("currentLocationBtn").addEventListener("click",()=>{
 
  $("currentLocationBtn").disabled=true;
  $("currentLocationBtn").textContent="Location खोज रहे हैं...";
+ $("pickupMapPanel").classList.remove("hidden");
+ $("togglePickupMapBtn").textContent="✕ Map बंद करें";
+ setupPickupMap();
+ setTimeout(()=>pickupMap.invalidateSize(),150);
 
  navigator.geolocation.getCurrentPosition(
   position=>{
@@ -307,15 +313,19 @@ $("currentLocationBtn").addEventListener("click",()=>{
  );
 });
 
-$("resetPickupBtn").addEventListener("click",()=>{
- pickupCoords=null;
- $("pickup").value="";
- $("pickupInfo").textContent="Map पर टैप करें या Pin खींचकर Pickup Location चुनें।";
- if(pickupMarker){
-  pickupMap.removeLayer(pickupMarker);
-  pickupMarker=null;
- }
- pickupMap.setView(SIRSA,13);
+$("togglePickupMapBtn").addEventListener("click",()=>{
+ const panel=$("pickupMapPanel");
+ const opening=panel.classList.contains("hidden");
+ panel.classList.toggle("hidden");
+ $("togglePickupMapBtn").textContent=opening?"✕ Map बंद करें":"🗺️ Map से चुनें";
+ if(opening){setupPickupMap();setTimeout(()=>pickupMap.invalidateSize(),150);}
+});
+$("toggleDropMapBtn").addEventListener("click",()=>{
+ const panel=$("dropMapPanel");
+ const opening=panel.classList.contains("hidden");
+ panel.classList.toggle("hidden");
+ $("toggleDropMapBtn").textContent=opening?"✕ Map बंद करें":"🗺️ Map से Drop चुनें";
+ if(opening){setupDropMap();setTimeout(()=>dropoffMap.invalidateSize(),150);}
 });
 
 $("pickup").addEventListener("input",()=>{
@@ -680,9 +690,6 @@ $("trackBtn").addEventListener("click",()=>{
  localStorage.setItem("sirsaLastBookingId",id);
  startTrackingPolling();
 });
-
-setupPickupMap();
-setupDropMap();
 
 $("trackId").value=trackedRideId;
 
