@@ -58,8 +58,8 @@ th{background:#eff6ff}
       <button type="button" class="secondary" id="closeCaptainHistory">Close Details</button>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Booking ID</th><th>Customer / Mobile</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Booked At</th><th>Payment</th><th>GPS</th></tr></thead>
-      <tbody id="captainHistoryBody"><tr><td colspan="10">Select a Captain to view rides.</td></tr></tbody>
+      <thead><tr><th>Booking ID</th><th>Customer / Mobile</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Date</th><th>Month</th><th>Time</th><th>Payment</th><th>GPS</th></tr></thead>
+      <tbody id="captainHistoryBody"><tr><td colspan="12">Select a Captain to view rides.</td></tr></tbody>
     </table></div>
   </div>
 </section>
@@ -273,8 +273,14 @@ function renderCaptainStats() {
   ).join("") : '<tr><td colspan="8">No Captains registered.</td></tr>';
 }
 
-function formatRideDate(value){
-  return value ? new Date(value).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}) : "—";
+function rideDateParts(value){
+  if(!value)return {date:"—",month:"—",time:"—"};
+  const d=new Date(value);
+  return {
+    date:d.toLocaleDateString("en-IN",{day:"2-digit",year:"numeric"}),
+    month:d.toLocaleDateString("en-IN",{month:"long",year:"numeric"}),
+    time:d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",hour12:true})
+  };
 }
 async function showCaptainRideHistory(captainId){
   const captain=captainStats.find(item=>String(item.id)===String(captainId));
@@ -282,12 +288,14 @@ async function showCaptainRideHistory(captainId){
   const host=$("captainHistoryBody");
   $("captainHistoryTitle").textContent=captain.name+" — Complete Ride History";
   $("captainHistorySummary").textContent=Number(captain.total_rides||0)+" rides · "+Number(captain.completed_rides||0)+" completed · "+Number(captain.total_km||0).toFixed(2)+" km";
-  host.innerHTML='<tr><td colspan="10">Loading ride details...</td></tr>';
+  host.innerHTML='<tr><td colspan="12">Loading ride details...</td></tr>';
   $("captainHistoryPanel").classList.remove("hidden");
   $("captainHistoryPanel").scrollIntoView({behavior:"smooth",block:"start"});
   try{
     const rides=await api("/api/admin/captains/"+encodeURIComponent(captainId)+"/rides");
-    host.innerHTML=rides.length?rides.map(ride=>`
+    host.innerHTML=rides.length?rides.map(ride=>{
+      const rideDate=rideDateParts(ride.created_at);
+      return `
       <tr>
         <td>#${escapeHTML(ride.id)}</td>
         <td>${escapeHTML(ride.customer_name||"—")}<br><a href="tel:${escapeHTML(ride.customer_phone||"")}">${escapeHTML(ride.customer_phone||"Number unavailable")}</a></td>
@@ -296,10 +304,12 @@ async function showCaptainRideHistory(captainId){
         <td>${Number(ride.route_distance_km||0).toFixed(2)} km</td>
         <td>₹${Number(ride.fare||0).toLocaleString("en-IN")}</td>
         <td>${escapeHTML(ride.status||"—")}</td>
-        <td>${formatRideDate(ride.created_at)}</td>
+        <td>${rideDate.date}</td>
+        <td>${rideDate.month}</td>
+        <td>${rideDate.time}</td>
         <td>${escapeHTML(ride.payment_status||"—")}</td>
         <td>${ride.driver_latitude!=null&&ride.driver_longitude!=null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">Last GPS</a>':"—"}</td>
-      </tr>`).join(""):'<tr><td colspan="10">No rides found for this Captain.</td></tr>';
+      </tr>`}).join(""):'<tr><td colspan="12">No rides found for this Captain.</td></tr>';
   }catch(error){host.innerHTML='<tr><td colspan="10">'+escapeHTML(error.message)+'</td></tr>';}
 }
 
