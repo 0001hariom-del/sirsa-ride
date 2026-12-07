@@ -572,49 +572,12 @@ app.post("/api/admin/logout", requireAdmin, (_req, res) => {
   res.json({ ok: true });
 });
 
-// Admin override: complete a ride only after confirming it was actually finished.
-app.patch("/api/admin/rides/:id/complete", requireAdmin, async (req, res) => {
-  const rideId = String(req.params.id || "");
-  const note = String(req.body?.note || "").trim();
-  if (!/^[0-9]+$/.test(rideId)) return res.status(400).json({error:"Invalid ride ID"});
-  if (note.length < 5 || note.length > 500) return res.status(400).json({error:"कृपया completion का कारण (कम से कम 5 अक्षर) दर्ज करें।"});
-  try {
-    let ride;
-    if (pool) {
-      const result = await pool.query(
-        `UPDATE rides
-         SET status='completed',
-             payment_status=CASE WHEN COALESCE(payment_status,'unpaid')='unpaid' AND payment_method IS NULL THEN 'payment_due' ELSE payment_status END,
-             admin_completion_note=$2,
-             admin_completed_at=NOW(),
-             driver_latitude=NULL,
-             driver_longitude=NULL,
-             driver_location_updated_at=NULL,
-             offer_expires_at=NULL
-         WHERE id=$1 AND status='started'
-         RETURNING id,status,payment_status,admin_completion_note,admin_completed_at`,
-        [rideId,note]
-      );
-      ride=result.rows[0];
-    } else {
-      ride=memoryRides.find(r=>String(r.id)===rideId&&r.status==="started");
-      if (ride) {
-        ride.status="completed";
-        if ((!ride.payment_status || ride.payment_status==="unpaid") && !ride.payment_method) ride.payment_status="payment_due";
-        ride.admin_completion_note=note;
-        ride.admin_completed_at=new Date().toISOString();
-        ride.driver_latitude=null;
-        ride.driver_longitude=null;
-        ride.driver_location_updated_at=null;
-        ride.offer_expires_at=null;
-      }
-    }
-    if (!ride) return res.status(409).json({error:"यह Ride Ongoing नहीं है। केवल started Ride को Admin manually complete कर सकता है।"});
-    return res.json({ok:true,message:"Ride को Admin ने Completed mark कर दिया है। Payment status अलग से verify करना होगा।",ride});
-  } catch (error) {
-    console.error("Admin manual ride completion failed:",error);
-    return res.status(500).json({error:"Ride complete mark नहीं हो सकी।"});
-  }
+// Admin ride completion is intentionally disabled.
+// Only the assigned Captain may accept, start, and complete their own ride.
+app.patch("/api/admin/rides/:id/complete", requireAdmin, (_req, res) => {
+  return res.status(403).json({
+    error: "Admin ride completion disabled. Assigned Captain must complete the ride from Captain Portal."
+  });
 });
 
 // =====================================
