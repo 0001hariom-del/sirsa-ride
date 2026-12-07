@@ -671,7 +671,7 @@ app.get("/api/admin/captains/:id/rides", requireAdmin, async (req,res) => {
           pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
           driver_latitude,driver_longitude,driver_location_updated_at,
           route_distance_km,driver_name,driver_id,status,fare,payment_status,
-          created_at,started_at,completed_at,cancelled_at,service_type
+          created_at,service_type
          FROM rides WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 500`,
         [id]
       );
