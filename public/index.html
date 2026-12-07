@@ -270,7 +270,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    </div>
 
    <div class="fare">
-    <span>अनुमानित किराया</span>    <strong id="farePreview">₹15 से</strong>
+    <span>अनुमानित किराया</span>    <strong id="farePreview">₹99 से</strong>
    </div>
    <p class="muted">Base fare और उसके बाद प्रति KM का किराया Admin Settings के अनुसार। अंतिम किराया सड़क की दूरी से तय होगा।</p>
 
@@ -482,7 +482,7 @@ async function reverseGeocodeDropoff(lat,lng){
 }
 function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
 let publicAppSettings={bike_enabled:true,parcel_enabled:true,base_fare:99,per_km_fare:5,service_areas:["Sirsa","Ellenabad"]};
-async function loadPublicAppSettings(){try{const r=await fetch("/api/public/settings");if(r.ok)publicAppSettings={...publicAppSettings,...await r.json()};}catch(e){}updateServiceAvailability();}
+async function loadPublicAppSettings(){try{const r=await fetch("/api/public/settings");if(r.ok)publicAppSettings={...publicAppSettings,...await r.json()};}catch(e){}updateServiceAvailability();updateFarePreview();}
 function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}if($("farePreview"))$("farePreview").textContent="₹"+Number(publicAppSettings.base_fare||0)+" से";}
 async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="₹"+Number(publicAppSettings.base_fare??99)+" से";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const fare=Number(publicAppSettings.base_fare??99)+Math.max(0,Math.ceil(km)-1)*Number(publicAppSettings.per_km_fare??5);$("farePreview").textContent="₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
 
@@ -1281,6 +1281,7 @@ $("trackBtn").addEventListener("click",()=>{
 });
 
 $("trackId").value=trackedRideId;
+loadPublicAppSettings();
 
 /* Tracking loads only when the customer opens My Rides / Tracking. */
 </script>
