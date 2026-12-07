@@ -846,7 +846,7 @@ app.patch("/api/admin/cash-deposits/:id", requireAdmin, async (req,res)=>{
 app.post("/api/rides/:id/sos", async (req,res)=>{
  const id=String(req.params.id||""),token=String(req.headers["x-booking-token"]||"");
  const message=String(req.body?.message||"Customer ने Emergency SOS दबाया।").trim().slice(0,500);
- if(!/^\\d+$/.test(id)||token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
+ if(!/^\d+$/.test(id)||token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
  try{
   const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
   let ride;
@@ -2193,7 +2193,7 @@ app.post("/api/rides", async (req, res) => {
 
 app.post("/api/rides/:id/share", async (req,res)=>{
  const id=String(req.params.id||""), token=String(req.headers["x-booking-token"]||"");
- if(!/^\\d+$/.test(id)||token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
+ if(!/^\d+$/.test(id)||token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
  try{
   const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
   const shareToken=crypto.randomBytes(32).toString("base64url");
@@ -2206,7 +2206,7 @@ app.post("/api/rides/:id/share", async (req,res)=>{
    if(!ride||!safeEqual(memoryRideTokens.get(id)||"",tokenHash)||!["accepted","started"].includes(ride.status))return res.status(409).json({error:"Live sharing केवल Accepted या Started Ride पर उपलब्ध है।"});
    ride.share_token_hash=shareHash;
   }
-  const base=(req.headers.origin||("https://"+req.headers.host)).replace(/\\/$/,"");
+  const base=(req.headers.origin||("https://"+req.headers.host)).replace(/\/$/,"");
   return res.json({ok:true,url:base+"/?booking="+encodeURIComponent(id)+"&share="+encodeURIComponent(shareToken)});
  }catch(error){console.error("Ride share error:",error);return res.status(500).json({error:"Live Ride link नहीं बन पाया।"});}
 });
