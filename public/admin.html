@@ -286,7 +286,7 @@ function renderCaptainStats() {
       <td><button class="secondary" data-action="captain-history" data-id="${escapeHTML(driver.id)}">${escapeHTML(driver.name)} · View Details</button></td>
       <td>${Number(driver.total_rides||0)}</td><td>${Number(driver.today_rides||0)}</td><td>${Number(driver.completed_rides||0)}</td><td>${Number(driver.cancelled_rides||0)}</td><td>${Number(driver.ongoing_rides||0)}</td><td><strong style="color:#b7791f">${Number(driver.average_rating||0)>0?"★ "+Number(driver.average_rating).toFixed(2):"—"}</strong></td><td>${Number(driver.rating_count||0)}</td><td><strong>${Number(driver.total_km||0).toFixed(2)} km</strong></td><td>₹${Number(driver.cash_received||0).toLocaleString("en-IN")}</td><td>₹${Number(driver.online_received||0).toLocaleString("en-IN")}</td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td>
     </tr>`
-  ).join("") : '<tr><td colspan="10">No Captains registered.</td></tr>';
+  ).join("") : '<tr><td colspan="12">No Captains registered.</td></tr>';
 }
 
 function rideDateParts(value){
