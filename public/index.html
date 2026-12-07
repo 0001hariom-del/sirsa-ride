@@ -838,6 +838,7 @@ function renderTracking(ride){
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   ${paymentHtml}
+  ${ride.status==="completed"?`<section id="rideRatingPanel" style="margin-top:16px;padding:14px;border:1px solid #dbe3ef;border-radius:12px;background:#fbfcff"><b>⭐ अपनी Ride को Rate करें</b><p style="margin:6px 0 10px;color:#526174">आपका Feedback Sirsa Ride की Service बेहतर बनाने में मदद करेगा।</p><div id="rideRatingStars" role="group" aria-label="Star rating" style="display:flex;gap:8px;flex-wrap:wrap">${[1,2,3,4,5].map(n=>'<button type="button" data-ride-rating="'+n+'" aria-label="'+n+' Star" style="font-size:25px;padding:7px 10px;background:#fff;border:1px solid #d7dfeb;border-radius:9px">☆</button>').join("")}</div><textarea id="rideRatingFeedback" maxlength="500" placeholder="अपना अनुभव बताएं (वैकल्पिक)" style="width:100%;min-height:75px;margin-top:10px;padding:10px;border:1px solid #ccd5e2;border-radius:9px"></textarea><button type="button" id="submitRideRating" style="margin-top:9px">Submit Rating</button><p id="rideRatingMessage" aria-live="polite" style="margin:8px 0 0"></p></section>`: ""}
   ${["accepted","started"].includes(ride.status)?'<button class="secondary" id="sosEmergencyButton" type="button" style="margin-top:12px;border:1px solid #b42318;color:#b42318;font-weight:800">🆘 SOS Emergency — Call 112</button>':""}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
@@ -852,6 +853,35 @@ function renderTracking(ride){
  $("refreshNowButton").onclick=refreshRide;
  const sosButton=$("sosEmergencyButton");
  if(sosButton)sosButton.onclick=()=>{window.location.href="tel:112";};
+ let selectedRideRating=0;
+ const ratingStars=$("rideRatingStars");
+ if(ratingStars){
+  ratingStars.querySelectorAll("[data-ride-rating]").forEach(star=>star.addEventListener("click",()=>{
+   selectedRideRating=Number(star.dataset.rideRating);
+   ratingStars.querySelectorAll("[data-ride-rating]").forEach(item=>{
+    const active=Number(item.dataset.rideRating)<=selectedRideRating;
+    item.textContent=active?"★":"☆";
+    item.style.color=active?"#d18a00":"#526174";
+    item.setAttribute("aria-pressed",String(Number(item.dataset.rideRating)===selectedRideRating));
+   });
+  }));
+ }
+ const submitRating=$("submitRideRating");
+ if(submitRating)submitRating.onclick=async()=>{
+  const message=$("rideRatingMessage");
+  if(!selectedRideRating){message.textContent="कृपया पहले Star Rating चुनें।";return;}
+  submitRating.disabled=true;submitRating.textContent="Saving...";
+  try{
+   const response=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/rating",{
+    method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+ride.id)||""},
+    body:JSON.stringify({rating:selectedRideRating,feedback:$("rideRatingFeedback")?.value||""})
+   });
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Rating save नहीं हुई।");
+   message.textContent=data.message||"धन्यवाद! आपका Feedback मिल गया।";
+   submitRating.textContent="Rating Submitted ✓";
+  }catch(error){message.textContent=error.message;submitRating.disabled=false;submitRating.textContent="Submit Rating";}
+ };
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
 
