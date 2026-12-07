@@ -473,7 +473,7 @@ async function dispatchRideNow(rideId) {
     (['accepted','started'].includes(r.status) ||
      (r.status === 'requested' && r.offer_expires_at &&
       new Date(r.offer_expires_at).getTime() > Date.now()) ||
-     (r.status === 'completed' && !['paid','cash_collected_customer_confirmed'].includes(String(r.payment_status || 'unpaid'))))
+     (r.status === 'completed' && !['paid','cash_deposit_verified'].includes(String(r.payment_status || 'unpaid'))))
   ).forEach(r => busy.add(String(r.driver_id)));
   const candidates = memoryDrivers.filter(d =>
     d.status === 'active' && d.kyc_status === 'approved' && d.is_online &&
@@ -768,9 +768,9 @@ app.post("/api/driver/cash-deposits", requireDriver, async (req,res)=>{
   if(!pool)return res.status(503).json({error:"Cash deposit के लिए database connection जरूरी है।"});
   const client=await pool.connect();
   try { await client.query("BEGIN");const q=await client.query("SELECT id,fare,payment_method,payment_status,status FROM rides WHERE id=$1 AND driver_id=$2 FOR UPDATE",[rideId,req.driverId]);const r=q.rows[0];
-    if(!r||r.status!=="completed"||r.payment_method!=="cash"||r.payment_status!=="cash_collected_customer_confirmed"){await client.query("ROLLBACK");return res.status(409).json({error:"केवल completed Cash ride, customer confirmation के बाद ही जमा हो सकती है।"});}
-    const saved=await client.query("INSERT INTO captain_cash_deposits(ride_id,driver_id,amount,payment_reference) VALUES($1,$2,$3,$4) ON CONFLICT(ride_id) DO NOTHING RETURNING id,ride_id,amount,status,created_at",[rideId,req.driverId,r.fare,reference]);
-    if(!saved.rowCount){await client.query("ROLLBACK");return res.status(409).json({error:"इस Ride का Cash Deposit पहले दर्ज है।"});}
+    if(!r||r.status!=="completed"||r.payment_method!=="cash"||!["cash_collected_customer_confirmed","cash_deposit_rejected"].includes(r.payment_status)){await client.query("ROLLBACK");return res.status(409).json({error:"केवल completed Cash ride, customer confirmation के बाद ही जमा हो सकती है।"});}
+    const saved=await client.query("INSERT INTO captain_cash_deposits(ride_id,driver_id,amount,payment_reference) VALUES($1,$2,$3,$4) ON CONFLICT(ride_id) DO UPDATE SET payment_reference=EXCLUDED.payment_reference,status='pending',admin_note=NULL,created_at=NOW(),processed_at=NULL WHERE captain_cash_deposits.status='rejected' RETURNING id,ride_id,amount,status,created_at",[rideId,req.driverId,r.fare,reference]);
+    if(!saved.rowCount){await client.query("ROLLBACK");return res.status(409).json({error:"इस Ride का Cash Deposit पहले से pending या verified है।"});}
     await client.query("UPDATE rides SET payment_status='cash_deposit_pending',payment_reference=$2,payment_submitted_at=NOW() WHERE id=$1",[rideId,reference]);await client.query("COMMIT");return res.status(201).json({ok:true,deposit:saved.rows[0],message:"Cash deposit Admin verification के लिए भेज दिया गया है।"});
   } catch(error){await client.query("ROLLBACK").catch(()=>{});console.error(error);res.status(500).json({error:"Cash deposit दर्ज नहीं हो पाया।"});} finally {client.release();}
 });
