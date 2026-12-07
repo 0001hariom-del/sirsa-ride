@@ -339,7 +339,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<!-- Razorpay checkout disabled: Paytm UPI QR + manual UTR verification is active. -->
 
 <script>
 const $ = id => document.getElementById(id);
@@ -847,10 +847,7 @@ function renderTracking(ride){
 
  const cashButton=$("payCashButton");
  if(cashButton)cashButton.onclick=()=>savePaymentMethod("cash");
- const upiButton=$("payUpiButton");
- if(upiButton)upiButton.onclick=()=>startRazorpayPayment("upi");
- const cardButton=$("payCardButton");
- if(cardButton)cardButton.onclick=()=>startRazorpayPayment("card");
+ // Paytm UPI is handled by QR + UTR verification; no Razorpay checkout handler.
  const showUpi=$("showUpiButton");if(showUpi)showUpi.onclick=()=>{$("upiPayPanel").classList.toggle("hidden");};
  const submitUpi=$("submitUpiUtr");if(submitUpi)submitUpi.onclick=submitUpiPayment;
  $("refreshNowButton").onclick=refreshRide;
@@ -906,32 +903,7 @@ async function submitUpiPayment(){
  }catch(error){$("notice").className="error";$("notice").textContent=error.message;button.disabled=false;button.textContent="मैंने भुगतान कर दिया — UTR भेजें";}
 }
 
-async function startRazorpayPayment(method){
- if(!trackedRideId)return;
- if(typeof window.Razorpay!=="function"){$("notice").className="error";$("notice").textContent="Razorpay Checkout लोड नहीं हुआ। Internet जाँचकर Refresh करें।";return;}
- const token=localStorage.getItem("sirsaBookingToken:"+trackedRideId)||"";
- const buttons=[$("payUpiButton"),$("payCardButton"),$("payCashButton")].filter(Boolean);
- buttons.forEach(button=>button.disabled=true);
- $("notice").className="";$("notice").textContent="Razorpay Payment तैयार हो रही है...";
- try{
-  const orderResponse=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/payment/order",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":token},body:JSON.stringify({method})});
-  const order=await orderResponse.json();if(!orderResponse.ok)throw new Error(order.error||"Payment Order नहीं बन पाया।");
-  const options={key:order.key_id,amount:order.amount,currency:order.currency,name:order.name,description:order.description,order_id:order.order_id,
-   config:{display:{blocks:{preferred:{name:method==="upi"?"Pay using UPI":"Pay using Card",instruments:[{method}]}},sequence:["block.preferred"],preferences:{show_default_blocks:false}}},
-   handler:async function(response){
-    $("notice").textContent="Payment verify हो रही है...";
-    try{
-     const vr=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/payment/verify",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":token},body:JSON.stringify(response)});
-     const result=await vr.json();if(!vr.ok)throw new Error(result.error||"Payment verify नहीं हुई।");
-     $("notice").className="success";$("notice").textContent=result.message||"Payment सफल!";await refreshRide();
-    }catch(error){$("notice").className="error";$("notice").textContent=error.message+" Booking refresh करें; दोबारा भुगतान से पहले Status जाँचें।";}
-   },
-   modal:{ondismiss:function(){buttons.forEach(button=>button.disabled=false);}},theme:{color:"#0755c9"}};
-  const checkout=new window.Razorpay(options);
-  checkout.on("payment.failed",function(event){$("notice").className="error";$("notice").textContent=event.error?.description||"Payment असफल हुई।";buttons.forEach(button=>button.disabled=false);});
-  checkout.open();
- }catch(error){$("notice").className="error";$("notice").textContent=error.message;buttons.forEach(button=>button.disabled=false);}
-}
+// Razorpay checkout UI removed; Paytm UPI QR + manual UTR verification is active.
 
 async function cancelCustomerRide(){
  if(!trackedRideId)return;
@@ -1064,9 +1036,11 @@ async function fetchCustomerRide(id){
 }
 function customerRideCard(ride){
  const date=ride.created_at?new Date(ride.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Date unavailable";
- const settled=["paid","cash_collected_customer_confirmed"].includes(String(ride.payment_status||"").toLowerCase());
- const paymentLabel=settled?"Payment: Paid":(ride.payment_status==="pending"?"Payment: Online Pending":(ride.status==="completed"?"Payment: Unpaid":"Payment: Not Due Yet"));
- const payButton=ride.status==="completed"&&!settled?'<button class="primary" type="button" data-pay-ride="'+escapeHTML(ride.id)+'">💳 Pay Now</button>':"";
+ const paymentStatus=String(ride.payment_status||"unpaid").toLowerCase();
+ const settled=["paid","cash_deposit_verified"].includes(paymentStatus);
+ const paymentLabel=settled?"Payment: Paid":(["cash_collected_customer_confirmed","cash_deposit_pending"].includes(paymentStatus)?"Payment: Cash Captain को दिया — Platform Deposit Pending":(paymentStatus==="upi_verification_pending"?"Payment: UPI Verification Pending":(paymentStatus==="pending"?"Payment: Online Pending":(ride.status==="completed"?"Payment: Unpaid":"Payment: Not Due Yet"))));
+ const canPay=ride.status==="completed"&&["unpaid","payment_due","cash_deposit_rejected"].includes(paymentStatus);
+ const payButton=canPay?'<button class="primary" type="button" data-pay-ride="'+escapeHTML(ride.id)+'">💳 Pay Now</button>':"";
  return '<article class="customer-ride-item"><h3>Booking #'+escapeHTML(ride.id)+' <span class="status">'+escapeHTML(statusInfo(ride.status))+'</span></h3><p>🗓️ '+escapeHTML(date)+'<br>📍 '+escapeHTML(ride.pickup)+'<br>🏁 '+escapeHTML(ride.dropoff)+'<br>🤝 Captain: '+escapeHTML(ride.driver_name||"अभी Assign नहीं हुए")+'<br>💰 Fare: ₹'+Number(ride.fare||0)+(paymentLabel?'<br>💳 '+paymentLabel:'')+'</p><div class="customer-ride-actions"><button class="secondary" type="button" data-track-ride="'+escapeHTML(ride.id)+'">Track Details</button>'+payButton+'</div></article>';
 }
 async function loadCustomerRides(filter){
@@ -1081,9 +1055,9 @@ async function loadCustomerWallet(){
  const box=$("customerWalletList");box.innerHTML='<div class="empty-state">Payment records लोड हो रहे हैं...</div>';
  const rides=(await Promise.all(getCustomerRideIds().map(fetchCustomerRide))).filter(Boolean);
  const completed=rides.filter(r=>r.status==="completed");
- const paid=completed.filter(r=>r.payment_status==="paid"||r.payment_status==="cash_collected_customer_confirmed").reduce((sum,r)=>sum+Number(r.fare||0),0);
+ const paid=completed.filter(r=>["paid","cash_deposit_verified"].includes(String(r.payment_status||"").toLowerCase())).reduce((sum,r)=>sum+Number(r.fare||0),0);
  $("walletCompleted").textContent=String(completed.length);$("walletPaid").textContent="₹"+paid.toFixed(0);
- box.innerHTML=completed.length?completed.map(r=>'<article class="wallet-item"><b>Booking #'+escapeHTML(r.id)+'</b><p>'+escapeHTML(r.created_at?new Date(r.created_at).toLocaleDateString("en-IN"):"Date unavailable")+' · ₹'+Number(r.fare||0)+'<br>Method: '+escapeHTML((r.payment_method||"Not selected").toUpperCase())+'<br>Status: '+escapeHTML(r.payment_status==="paid"?"Paid":r.payment_status==="cash_collected_customer_confirmed"?"Cash paid (confirmed)":r.payment_status||"Unpaid")+'</p></article>').join(""):'<div class="empty-state">अभी कोई पूरी हुई Ride या payment record उपलब्ध नहीं है।</div>';
+ box.innerHTML=completed.length?completed.map(r=>'<article class="wallet-item"><b>Booking #'+escapeHTML(r.id)+'</b><p>'+escapeHTML(r.created_at?new Date(r.created_at).toLocaleDateString("en-IN"):"Date unavailable")+' · ₹'+Number(r.fare||0)+'<br>Method: '+escapeHTML((r.payment_method||"Not selected").toUpperCase())+'<br>Status: '+escapeHTML(["paid","cash_deposit_verified"].includes(String(r.payment_status||"").toLowerCase())?"Paid":r.payment_status==="cash_collected_customer_confirmed"?"Cash Captain को दिया — Deposit Pending":r.payment_status==="cash_deposit_pending"?"Cash Deposit Verification Pending":r.payment_status==="upi_verification_pending"?"UPI Verification Pending":r.payment_status||"Unpaid")+'</p></article>').join(""):'<div class="empty-state">अभी कोई पूरी हुई Ride या payment record उपलब्ध नहीं है।</div>';
 }
 document.querySelectorAll("[data-ride-filter]").forEach(btn=>btn.addEventListener("click",()=>loadCustomerRides(btn.dataset.rideFilter)));
 
