@@ -38,7 +38,7 @@ th{background:#eff6ff}
 .assign-box select{min-width:170px;margin:3px 0}
 .assigned{color:#15803d;font-weight:bold}
 .small-text{font-size:12px;color:#64748b}
-.admin-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:14px 0}
+.admin-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:14px 0}
 .admin-nav button{margin:0;padding:12px 6px;background:#eff6ff;color:#0759c7;font-size:13px}
 .admin-nav button.active{background:#0759c7;color:#fff}
 .admin-panel.hidden{display:none}
@@ -72,6 +72,7 @@ th{background:#eff6ff}
  <button type="button" data-admin-view="rides">🏍️ Rides</button>
  <button type="button" data-admin-view="captains">🤝 Captains</button>
  <button type="button" data-admin-view="support">🛟 Support</button>
+ <button type="button" data-admin-view="settings">⚙️ Settings</button>
 </nav>
 
 <div class="cards admin-panel" data-admin-panel="dashboard">
@@ -117,6 +118,22 @@ th{background:#eff6ff}
 </div>
 </div>
 
+<div class="panel admin-panel hidden" data-admin-panel="settings" style="margin-top:20px">
+ <div class="section-title"><h2>⚙️ App & Service Settings</h2><button class="secondary" id="reloadSettingsBtn">Reload</button></div>
+ <p class="small-text">इन settings का असर नई bookings पर होगा। पुरानी bookings का fare नहीं बदलेगा। Commission Captain को नहीं दिखाया जाता।</p>
+ <form id="settingsForm">
+  <label><input id="settingBikeEnabled" type="checkbox" style="width:auto;margin-right:8px">Bike Taxi Service चालू</label>
+  <label><input id="settingParcelEnabled" type="checkbox" style="width:auto;margin-right:8px">Parcel Service चालू</label>
+  <div class="driver-form">
+   <div><label>Base Fare (₹)</label><input id="settingBaseFare" type="number" min="0" max="10000" required></div>
+   <div><label>Per Additional KM (₹)</label><input id="settingPerKm" type="number" min="0" max="10000" required></div>
+   <div><label>Platform Commission</label><input value="15%" disabled></div>
+  </div>
+  <label>Service Areas (comma separated)</label><input id="settingAreas" type="text" placeholder="Sirsa, Ellenabad" required>
+  <button class="success" id="saveSettingsBtn" type="submit">Save Settings</button>
+ </form>
+ <p id="settingsMessage" class="form-message" aria-live="polite"></p>
+</div>
 <div class="panel admin-panel hidden" data-admin-panel="support" style="margin-top:20px">
  <div class="section-title"><h2>🛟 Customer Complaints & Support</h2><button class="secondary" id="refreshSupportBtn">Refresh</button></div>
  <p class="small-text">Customer की शिकायत, Booking ID, status और Admin reply यहाँ manage करें।</p>
@@ -333,6 +350,26 @@ async function loadWithdrawals(){
 }
 
 
+async function loadSettings(){
+ try{
+  const x=await api("/api/admin/settings");
+  $("settingBikeEnabled").checked=!!x.bike_enabled;$("settingParcelEnabled").checked=!!x.parcel_enabled;
+  $("settingBaseFare").value=x.base_fare??99;$("settingPerKm").value=x.per_km_fare??5;
+  $("settingAreas").value=(x.service_areas||["Sirsa","Ellenabad"]).join(", ");
+  $("settingsMessage").textContent="Settings loaded.";
+ }catch(e){$("settingsMessage").textContent=e.message;}
+}
+$("settingsForm").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("saveSettingsBtn");button.disabled=true;
+ $("settingsMessage").textContent="Saving settings...";
+ try{
+  const body={bike_enabled:$("settingBikeEnabled").checked,parcel_enabled:$("settingParcelEnabled").checked,base_fare:Number($("settingBaseFare").value),per_km_fare:Number($("settingPerKm").value),platform_commission_percent:15,service_areas:$("settingAreas").value};
+  const result=await api("/api/admin/settings",{method:"PATCH",body:JSON.stringify(body)});
+  $("settingsMessage").textContent="Settings save हो गईं। नई bookings पर लागू होंगी।";
+  $("settingAreas").value=result.settings.service_areas.join(", ");
+ }catch(e){$("settingsMessage").textContent=e.message;}
+ finally{button.disabled=false;}
+});
 async function loadSupport(){
  try{
   const tickets=await api("/api/admin/support"),host=$("supportBody");host.innerHTML="";
@@ -374,6 +411,7 @@ async function loadDashboard() {
     renderDrivers();
     await loadWithdrawals();
     await loadSupport();
+    await loadSettings();
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
@@ -548,6 +586,7 @@ $("refreshBtn").addEventListener("click", loadDashboard);
 $("refreshDriversBtn").addEventListener("click", loadDrivers);
 $("refreshWithdrawalsBtn").addEventListener("click", loadWithdrawals);
 $("refreshSupportBtn").addEventListener("click", loadSupport);
+$("reloadSettingsBtn").addEventListener("click", loadSettings);
 
 $("logoutBtn").addEventListener("click", async () => {
   try {
