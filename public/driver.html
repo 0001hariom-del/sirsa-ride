@@ -75,8 +75,10 @@ footer{text-align:center;padding:20px;color:#64748b}
 <button type="button" id="kycLogoutButton" class="red">Logout</button>
 <label>Bike Registration Number *</label><input id="kycVehicleNumber" type="text" placeholder="जैसे HR24AB1234" required maxlength="15">
 <p id="kycStatus" class="message">Verification status: Pending</p>
-<p>Ride लेने से पहले सभी दस्तावेज़ साफ फोटो में अपलोड करना अनिवार्य है। RC के आगे-पीछे, बाइक नंबर प्लेट, Driving Licence के आगे-पीछे और अपनी Selfie दें।</p>
+<p>Ride लेने से पहले सभी दस्तावेज़ साफ फोटो में अपलोड करना अनिवार्य है। Aadhaar के आगे-पीछे, RC के आगे-पीछे, बाइक नंबर प्लेट, Driving Licence के आगे-पीछे और अपनी Selfie दें।</p>
 <form id="kycForm">
+<label>Aadhaar Card – Front *</label><input id="kycAadhaarFront" type="file" accept="image/*" required>
+<label>Aadhaar Card – Back *</label><input id="kycAadhaarBack" type="file" accept="image/*" required>
 <label>RC की फोटो – Front *</label><input id="kycRcFront" type="file" accept="image/*" required>
 <label>RC की फोटो – Back *</label><input id="kycRcBack" type="file" accept="image/*" required>
 <label>Bike Number Plate की साफ फोटो *</label><input id="kycPlate" type="file" accept="image/*" capture="environment" required>
@@ -820,7 +822,7 @@ async function imageAsDataUrl(file){
 $("kycForm").addEventListener("submit",async event=>{
   event.preventDefault();const button=$("kycSubmit");button.disabled=true;button.textContent="Uploading...";
   try{
-    const ids={rc_front:"kycRcFront",rc_back:"kycRcBack",number_plate_photo:"kycPlate",dl_front:"kycDlFront",dl_back:"kycDlBack",selfie_photo:"kycSelfie"};
+    const ids={aadhaar_front:"kycAadhaarFront",aadhaar_back:"kycAadhaarBack",rc_front:"kycRcFront",rc_back:"kycRcBack",number_plate_photo:"kycPlate",dl_front:"kycDlFront",dl_back:"kycDlBack",selfie_photo:"kycSelfie"};
     const docs={vehicle_number:$("kycVehicleNumber").value.trim().toUpperCase()};for(const [key,id] of Object.entries(ids))docs[key]=await imageAsDataUrl($(id).files[0]);
     const result=await api("/api/driver/kyc",{method:"POST",body:JSON.stringify(docs)});
     $("kycStatus").textContent="⏳ "+result.message;$("kycStatus").className="message";
