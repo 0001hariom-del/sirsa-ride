@@ -1327,7 +1327,7 @@ app.get("/api/driver/rides", requireDriver, async (req, res) => {
       const result = await pool.query(
         `SELECT id,customer_name,customer_phone,pickup,dropoff,
          pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
-         driver_name,driver_id,status,fare,created_at,offer_expires_at,
+         driver_name,driver_id,status,fare,payment_method,payment_status,created_at,offer_expires_at,
          service_type,package_category,package_weight_kg,package_dimensions,
          receiver_name,receiver_phone,delivery_stops,delivery_instructions,is_fragile
          FROM rides
