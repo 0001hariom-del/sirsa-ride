@@ -75,6 +75,22 @@ th{background:#eff6ff}
 </div>
 
 <div class="panel" style="margin-top:20px">
+<h2>🟠 Ongoing Rides — अलग सेक्शन</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Booking ID</th><th>Captain</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>Fare</th><th>Live GPS</th></tr></thead>
+<tbody id="ongoingRidesBody"><tr><td colspan="7">Loading...</td></tr></tbody>
+</table></div>
+</div>
+
+<div class="panel" style="margin-top:20px">
+<h2>Captain-wise Ride Performance</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Status</th></tr></thead>
+<tbody id="captainStatsBody"><tr><td colspan="7">Loading...</td></tr></tbody>
+</table></div>
+</div>
+
+<div class="panel" style="margin-top:20px">
 <h2>All Ride Bookings</h2>
 <div class="table-wrap">
 <table>
@@ -179,6 +195,29 @@ function showDashboard() {
 function showLogin() {
   $("dashboard").classList.add("hidden");
   $("loginPanel").classList.remove("hidden");
+}
+
+function renderOngoingRides() {
+  const ongoing = allRides.filter(ride => ride.status === "started");
+  $("ongoingRidesBody").innerHTML = ongoing.length ? ongoing.map(ride => `
+    <tr>
+      <td>#${escapeHTML(ride.id)}</td>
+      <td>${escapeHTML(ride.driver_name || "Captain not assigned")}</td>
+      <td>${escapeHTML(ride.customer_name)}</td>
+      <td>${escapeHTML(ride.pickup)}</td>
+      <td>${escapeHTML(ride.dropoff)}</td>
+      <td>₹${escapeHTML(ride.fare)}</td>
+      <td>${ride.driver_latitude && ride.driver_longitude ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">View Location</a>' : "GPS unavailable"}</td>
+    </tr>`).join("") : '<tr><td colspan="7">अभी कोई Ongoing Ride नहीं है।</td></tr>';
+}
+
+function renderCaptainStats() {
+  $("captainStatsBody").innerHTML = allDrivers.length ? allDrivers.map(driver => {
+    const own = allRides.filter(ride => String(ride.driver_id) === String(driver.id));
+    const today = new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"});
+    const todayCount = own.filter(ride => ride.created_at && new Date(ride.created_at).toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"}) === today).length;
+    return `<tr><td>${escapeHTML(driver.name)}</td><td>${own.length}</td><td>${todayCount}</td><td>${own.filter(r=>r.status==="completed").length}</td><td>${own.filter(r=>r.status==="cancelled").length}</td><td>${own.filter(r=>r.status==="started").length}</td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td></tr>`;
+  }).join("") : '<tr><td colspan="7">No Captains registered.</td></tr>';
 }
 
 function renderRides() {
@@ -290,6 +329,8 @@ async function loadDashboard() {
     allRides = rides;
     allDrivers = drivers;
     renderRides();
+    renderOngoingRides();
+    renderCaptainStats();
     renderDrivers();
     await loadWithdrawals();
 
@@ -305,6 +346,8 @@ async function loadDrivers() {
     allDrivers = await api("/api/admin/drivers");
     renderDrivers();
     renderRides();
+    renderOngoingRides();
+    renderCaptainStats();
   } catch (error) {
     $("driversBody").innerHTML =
       `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
