@@ -166,6 +166,7 @@ th{background:#eff6ff}
 const $ = id => document.getElementById(id);
 let allDrivers = [];
 let allRides = [];
+let captainStats = [];
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -212,12 +213,9 @@ function renderOngoingRides() {
 }
 
 function renderCaptainStats() {
-  $("captainStatsBody").innerHTML = allDrivers.length ? allDrivers.map(driver => {
-    const own = allRides.filter(ride => String(ride.driver_id) === String(driver.id));
-    const today = new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"});
-    const todayCount = own.filter(ride => ride.created_at && new Date(ride.created_at).toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"}) === today).length;
-    return `<tr><td>${escapeHTML(driver.name)}</td><td>${own.length}</td><td>${todayCount}</td><td>${own.filter(r=>r.status==="completed").length}</td><td>${own.filter(r=>r.status==="cancelled").length}</td><td>${own.filter(r=>r.status==="started").length}</td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td></tr>`;
-  }).join("") : '<tr><td colspan="7">No Captains registered.</td></tr>';
+  $("captainStatsBody").innerHTML = captainStats.length ? captainStats.map(driver => `
+    <tr><td>${escapeHTML(driver.name)}</td><td>${Number(driver.total_rides||0)}</td><td>${Number(driver.today_rides||0)}</td><td>${Number(driver.completed_rides||0)}</td><td>${Number(driver.cancelled_rides||0)}</td><td>${Number(driver.ongoing_rides||0)}</td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td></tr>`
+  ).join("") : '<tr><td colspan="7">No Captains registered.</td></tr>';
 }
 
 function renderRides() {
@@ -314,10 +312,11 @@ async function loadWithdrawals(){
 
 async function loadDashboard() {
   try {
-    const [summary, rides, drivers] = await Promise.all([
+    const [summary, rides, drivers, stats] = await Promise.all([
       api("/api/admin/summary"),
       api("/api/admin/rides"),
-      api("/api/admin/drivers")
+      api("/api/admin/drivers"),
+      api("/api/admin/captain-stats")
     ]);
 
     ["total","requested","accepted","started","completed","cancelled"]
@@ -328,6 +327,7 @@ async function loadDashboard() {
 
     allRides = rides;
     allDrivers = drivers;
+    captainStats = stats;
     renderRides();
     renderOngoingRides();
     renderCaptainStats();
