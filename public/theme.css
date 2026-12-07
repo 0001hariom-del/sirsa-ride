@@ -117,3 +117,9 @@ th,td{border-bottom:1px solid #2a4058!important}
  .home-shortcut{min-height:88px}
  .card,.panel{border-radius:20px!important}
 }
+
+/* Animated bike hero accent */
+.home-hero:after{content:"🏍️";position:absolute;z-index:0;right:18px;bottom:18px;font-size:43px;line-height:1;filter:drop-shadow(0 7px 8px #0009);animation:sr-bike-drive 7s ease-in-out infinite}
+.home-brand,.home-tag{position:relative;z-index:1}
+@keyframes sr-bike-drive{0%{transform:translateX(-42px) translateY(2px) rotate(-4deg);opacity:.25}12%{opacity:1}50%{transform:translateX(0) translateY(-3px) rotate(2deg)}88%{opacity:1}100%{transform:translateX(42px) translateY(1px) rotate(-4deg);opacity:.25}}
+@media(prefers-reduced-motion:reduce){.home-hero:after{animation:none!important;right:18px}}
