@@ -818,8 +818,19 @@ function renderTracking(ride){
 
  const riderDigits=String(ride.driver_phone||"").replace(/\D/g,"");
  const riderTel=riderDigits.length===10?"+91"+riderDigits:(riderDigits.length>=11&&riderDigits.length<=15?"+"+riderDigits:"");
- const riderContactHtml=ride.driver_id&&riderTel
-  ? '<div style="margin-top:12px;padding:12px;background:#eef6ff;border-radius:12px">📞 Rider Mobile: <b>'+escapeHTML(ride.driver_phone)+'</b><br><a href="tel:'+riderTel+'" style="display:inline-block;margin-top:9px;padding:10px 16px;background:#0755c9;color:#fff;text-decoration:none;border-radius:9px;font-weight:700">📞 Call Rider</a></div>'
+ const riderDistance=ride.driver_latitude!=null&&ride.driver_longitude!=null
+  ? (()=>{
+      const targetLat=ride.status==="started"?Number(ride.dropoff_latitude):Number(ride.pickup_latitude);
+      const targetLng=ride.status==="started"?Number(ride.dropoff_longitude):Number(ride.pickup_longitude);
+      if(!Number.isFinite(targetLat)||!Number.isFinite(targetLng))return null;
+      const rad=v=>v*Math.PI/180, dLat=rad(targetLat-Number(ride.driver_latitude)), dLng=rad(targetLng-Number(ride.driver_longitude));
+      const a=Math.sin(dLat/2)**2+Math.cos(rad(Number(ride.driver_latitude)))*Math.cos(rad(targetLat))*Math.sin(dLng/2)**2;
+      return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+    })() : null;
+ const riderContactHtml=ride.driver_id
+  ? '<div style="margin-top:12px;padding:12px;background:#eef6ff;border-radius:12px"><b>🏍️ Captain Details</b><br>नाम: '+escapeHTML(ride.driver_name||"—")+'<br>वाहन: '+escapeHTML(ride.driver_vehicle_type||"Bike")+'<br>बाइक नंबर: <b>'+escapeHTML(ride.driver_vehicle_number||"Verification pending")+'</b>'+
+    (riderDistance!=null?'<br>📍 '+(ride.status==="started"?"Drop तक":"Pickup तक")+' दूरी: <b>'+riderDistance.toFixed(1)+' KM</b>':"")+
+    (riderTel?'<br>📞 Mobile: '+escapeHTML(ride.driver_phone||"")+'<br><a href="tel:'+riderTel+'" style="display:inline-block;margin-top:9px;padding:10px 16px;background:#0755c9;color:#fff;text-decoration:none;border-radius:9px;font-weight:700">📞 Call Captain</a>':"")+'</div>'
   : "";
 
  const bookedAt=ride.created_at?new Date(ride.created_at):null;
