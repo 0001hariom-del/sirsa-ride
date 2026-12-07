@@ -186,6 +186,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   <button type="button" class="home-option" data-open="wallet">💳<span><b>My Wallet & Payments</b><small>Payment और Refund Status</small></span><i>›</i></button>
   <button type="button" class="home-option" data-open="tracking">📍<span><b>Track Booking</b><small>Booking ID से Live Status देखें</small></span><i>›</i></button>
   <button type="button" class="home-option" data-open="profile">👤<span><b>My Profile</b><small>अपनी जानकारी देखें</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="support">🛟<span><b>Help & Support</b><small>Booking से जुड़ी शिकायत दर्ज करें</small></span><i>›</i></button>
   <a class="home-option" href="/driver.html">🤝<span><b>Captain Login</b><small>Captain Dashboard खोलें</small></span><i>›</i></a>
  </div>
  <button type="button" id="customerLogout" class="home-logout">Logout</button>
@@ -311,6 +312,19 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   </div>
   <h3 style="font-size:14px;margin:16px 0 8px">Transaction History</h3>
   <div id="customerWalletList" class="customer-list"><div class="empty-state">Payment records लोड हो रहे हैं।</div></div>
+ </div>
+ <div class="card hidden" id="supportCard">
+  <h2>🛟 Help & Support</h2><p class="section-sub">अपनी Booking चुनें और समस्या दर्ज करें। शिकायत सीधे Admin Support में जाएगी।</p>
+  <form id="supportForm">
+   <label>Booking ID</label><input id="supportRideId" inputmode="numeric" placeholder="अपनी Booking ID लिखें" required>
+   <label>समस्या की श्रेणी</label><select id="supportCategory" style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fbfcff">
+    <option value="captain">Captain / Ride</option><option value="payment">Payment / Refund</option><option value="safety">Safety Concern</option><option value="parcel">Parcel Delivery</option><option value="other">Other</option>
+   </select>
+   <label>समस्या का विवरण</label><textarea id="supportMessage" rows="4" maxlength="1500" required placeholder="कृपया अपनी समस्या विस्तार से लिखें..." style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;font:inherit"></textarea>
+   <button class="primary" id="supportSubmit" type="submit">शिकायत दर्ज करें</button>
+  </form>
+  <div id="supportNotice" class="muted" aria-live="polite"></div><h3 style="font-size:14px;margin:18px 0 8px">मेरी शिकायतें</h3>
+  <div id="customerSupportList" class="customer-list"><div class="empty-state">Booking ID डालकर शिकायतें देखें।</div></div>
  </div>
  <div class="card hidden" id="captainCard">
   <h2>🤝 Sirsa Ride Captain</h2>
@@ -1044,20 +1058,46 @@ async function loadCustomerWallet(){
 }
 document.querySelectorAll("[data-ride-filter]").forEach(btn=>btn.addEventListener("click",()=>loadCustomerRides(btn.dataset.rideFilter)));
 
+
+async function loadCustomerSupport(){
+ const id=$("supportRideId").value.trim(),box=$("customerSupportList");
+ if(!/^\d+$/.test(id)){box.innerHTML='<div class="empty-state">अपनी Booking ID डालें।</div>';return;}
+ const token=localStorage.getItem("sirsaBookingToken:"+id)||"";
+ if(!token){box.innerHTML='<div class="empty-state">इस डिवाइस पर इस Booking का secure access token नहीं मिला। उसी डिवाइस से Booking खोलें।</div>';return;}
+ try{
+  const response=await fetch("/api/rides/"+encodeURIComponent(id)+"/support",{headers:{"x-booking-token":token},cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Complaints load नहीं हुईं।");
+  box.innerHTML=data.length?data.map(t=>'<article class="wallet-item"><b>Ticket #'+escapeHTML(t.id)+' · '+escapeHTML(t.category)+'</b><p>'+escapeHTML(t.message)+'<br>Status: '+escapeHTML(({open:"Open",in_progress:"In Progress",resolved:"Resolved"})[t.status]||t.status)+'<br>'+escapeHTML(t.admin_note||"Admin reply अभी नहीं है")+'</p></article>').join(""):'<div class="empty-state">इस Booking पर अभी कोई शिकायत नहीं है।</div>';
+ }catch(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';}
+}
+$("supportForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const id=$("supportRideId").value.trim(),token=localStorage.getItem("sirsaBookingToken:"+id)||"",button=$("supportSubmit"),notice=$("supportNotice");
+ if(!/^\d+$/.test(id)||!token){notice.textContent="इस Booking का valid access token इस device पर उपलब्ध नहीं है।";return;}
+ button.disabled=true;notice.textContent="शिकायत दर्ज हो रही है...";
+ try{
+  const response=await fetch("/api/rides/"+encodeURIComponent(id)+"/support",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":token},body:JSON.stringify({category:$("supportCategory").value,message:$("supportMessage").value.trim()})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Complaint submit नहीं हुई।");
+  notice.textContent="शिकायत दर्ज हो गई। Ticket ID: #"+data.ticket.id;$("supportMessage").value="";await loadCustomerSupport();
+ }catch(error){notice.textContent=error.message;}
+ finally{button.disabled=false;}
+});
+$("supportRideId").addEventListener("change",loadCustomerSupport);
+
 /* CUSTOMER ENTRY — device-local profile until server OTP login is enabled */
 function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,"").slice(-10);}
 function showCustomerHome(){
  $("customerHome").classList.remove("hidden");
  $("sectionNav").classList.add("hidden");
- $("bookingCard").classList.add("hidden");$("trackingCard").classList.add("hidden");$("ridesCard").classList.add("hidden");$("walletCard").classList.add("hidden");$("profileCard").classList.add("hidden");$("captainCard").classList.add("hidden");
+ $("bookingCard").classList.add("hidden");$("trackingCard").classList.add("hidden");$("ridesCard").classList.add("hidden");$("walletCard").classList.add("hidden");$("profileCard").classList.add("hidden");$("supportCard").classList.add("hidden");$("captainCard").classList.add("hidden");
  $("homeCustomerName").textContent=($("customerName").value.trim().split(/\s+/)[0]||"Customer");
 }
 function openCustomerSection(section){
  $("customerHome").classList.add("hidden");$("sectionNav").classList.remove("hidden");
  $("bookingCard").classList.toggle("hidden",!["booking","parcel"].includes(section));
  $("trackingCard").classList.toggle("hidden",section!=="tracking");$("ridesCard").classList.toggle("hidden",section!=="rides");$("walletCard").classList.toggle("hidden",section!=="wallet");
- $("profileCard").classList.toggle("hidden",section!=="profile");$("captainCard").classList.toggle("hidden",section!=="captain");
- $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"Track Booking",rides:"My Rides",wallet:"My Wallet & Payments",profile:"My Profile",captain:"Captain"}[section]||"Sirsa Ride");
+ $("profileCard").classList.toggle("hidden",section!=="profile");$("supportCard").classList.toggle("hidden",section!=="support");$("captainCard").classList.toggle("hidden",section!=="captain");
+ $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"Track Booking",rides:"My Rides",wallet:"My Wallet & Payments",profile:"My Profile",support:"Help & Support",captain:"Captain"}[section]||"Sirsa Ride");
  if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
  if(section==="booking"){
   $("pickupAdvancedControls").classList.remove("hidden");
@@ -1068,7 +1108,7 @@ function openCustomerSection(section){
   if(!pickupCoords)requestPickupGPS(false);
  }
  if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
- if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
+ if(section==="support"&&trackedRideId){$("supportRideId").value=trackedRideId;loadCustomerSupport();}if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
  window.scrollTo({top:0,behavior:"instant"});
 }
 document.querySelectorAll("[data-open]").forEach(button=>button.addEventListener("click",()=>openCustomerSection(button.dataset.open)));
