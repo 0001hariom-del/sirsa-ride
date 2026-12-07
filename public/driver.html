@@ -143,6 +143,12 @@ footer{text-align:center;padding:20px;color:#64748b}
 <button class="grey" id="refreshButton">Refresh ↻</button>
 </div>
 <div id="ridesMessage"></div>
+<div class="payment-choice" id="captainRideFilters">
+ <button type="button" data-captain-ride-filter="all">All</button>
+ <button type="button" data-captain-ride-filter="requested">New Requests</button>
+ <button type="button" data-captain-ride-filter="ongoing">Ongoing</button>
+ <button type="button" data-captain-ride-filter="history">History</button>
+</div>
 <div id="ridesList">Loading...</div>
 </div>
 <div class="card captain-panel hidden" data-captain-panel="profile" id="captainProfilePanel">
@@ -178,6 +184,7 @@ let bookingAlertTimer = null;
 let lastRequestedBookingIds = new Set();
 let soundEnabled = false;
 let audioUnlocked = false;
+let captainRideFilter = "all";
 
 function unlockBookingAudio(){
   try{
@@ -251,6 +258,11 @@ function showCaptainView(view){
   document.querySelectorAll("[data-captain-view]").forEach(button=>button.classList.toggle("active",button.dataset.captainView===view));
 }
 document.querySelectorAll("[data-captain-view]").forEach(button=>button.addEventListener("click",()=>showCaptainView(button.dataset.captainView)));
+
+document.querySelectorAll("[data-captain-ride-filter]").forEach(button=>button.addEventListener("click",()=>{
+  captainRideFilter=button.dataset.captainRideFilter;
+  loadRides();
+}));
 
 function showDashboard(driver){
   const verified=driver.kyc_status==="approved";
@@ -352,6 +364,11 @@ async function loadRides(){
     acceptedRideIds=rides.filter(ride=>ride.status==="accepted").map(ride=>String(ride.id));
 
     rides.forEach(ride=>{
+      const matches=captainRideFilter==="all"||
+        (captainRideFilter==="requested"&&ride.status==="requested")||
+        (captainRideFilter==="ongoing"&&["accepted","started"].includes(ride.status))||
+        (captainRideFilter==="history"&&["completed","cancelled"].includes(ride.status));
+      if(!matches)return;
       const card=document.createElement("div");
       card.className="ride";
 
@@ -468,6 +485,7 @@ async function loadRides(){
       addRideMap(card,ride);
     });
 
+    if(!$("ridesList").children.length)$("ridesList").textContent="इस Filter में कोई Ride नहीं है।";
     syncGps(startedIds);
 
   }catch(error){
