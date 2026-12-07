@@ -509,6 +509,41 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
   }
 });
 
+app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
+  try {
+    if (pool) {
+      const result = await pool.query(`
+        SELECT d.id,d.name,d.status,d.is_online,
+          COUNT(r.id)::int AS total_rides,
+          COUNT(r.id) FILTER (WHERE r.status='completed')::int AS completed_rides,
+          COUNT(r.id) FILTER (WHERE r.status='cancelled')::int AS cancelled_rides,
+          COUNT(r.id) FILTER (WHERE r.status='started')::int AS ongoing_rides,
+          COUNT(r.id) FILTER (WHERE r.created_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today_rides
+        FROM drivers d LEFT JOIN rides r ON r.driver_id=d.id
+        GROUP BY d.id,d.name,d.status,d.is_online
+        ORDER BY total_rides DESC,d.name ASC
+      `);
+      return res.json(result.rows);
+    }
+    const stats = memoryDrivers.map(driver => {
+      const own = memoryRides.filter(ride => String(ride.driver_id) === String(driver.id));
+      const today = new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"});
+      return {
+        id:driver.id,name:driver.name,status:driver.status,is_online:Boolean(driver.is_online),
+        total_rides:own.length,
+        completed_rides:own.filter(r=>r.status==="completed").length,
+        cancelled_rides:own.filter(r=>r.status==="cancelled").length,
+        ongoing_rides:own.filter(r=>r.status==="started").length,
+        today_rides:own.filter(r=>r.created_at && new Date(r.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})===today).length
+      };
+    });
+    res.json(stats);
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:"Could not load captain ride statistics"});
+  }
+});
+
 app.get("/api/admin/withdrawals", requireAdmin, async (_req,res) => {
   try {
     if(pool) {
