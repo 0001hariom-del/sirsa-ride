@@ -792,8 +792,8 @@ function renderTracking(ride){
  }
 
  let paymentHtml="";
- if(ride.status==="completed"){
-  const paymentHeader='<b>💳 Payment Method</b>';
+ if(ride.status==="completed"||["payment_due","unpaid","pending"].includes(String(ride.payment_status||"").toLowerCase())){
+  const paymentHeader='<b>💳 Ride Payment</b>';
   const paymentWrapStart='<div style="margin-top:16px;padding:14px;background:#f5f8ff;border-radius:12px">';
   if(ride.payment_status==="paid"){
    paymentHtml=paymentWrapStart+paymentHeader+'<p class="success">✅ Online Payment सफल — '+escapeHTML((ride.payment_method||"").toUpperCase())+'</p></div>';
@@ -1043,7 +1043,10 @@ async function fetchCustomerRide(id){
 }
 function customerRideCard(ride){
  const date=ride.created_at?new Date(ride.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Date unavailable";
- return '<article class="customer-ride-item"><h3>Booking #'+escapeHTML(ride.id)+' <span class="status">'+escapeHTML(statusInfo(ride.status))+'</span></h3><p>🗓️ '+escapeHTML(date)+'<br>📍 '+escapeHTML(ride.pickup)+'<br>🏁 '+escapeHTML(ride.dropoff)+'<br>🤝 Captain: '+escapeHTML(ride.driver_name||"अभी Assign नहीं हुए")+'<br>💰 Fare: ₹'+Number(ride.fare||0)+'</p><div class="customer-ride-actions"><button class="secondary" type="button" data-track-ride="'+escapeHTML(ride.id)+'">Track Details</button></div></article>';
+ const settled=["paid","cash_collected_customer_confirmed"].includes(String(ride.payment_status||"").toLowerCase());
+ const paymentLabel=settled?"Payment: Paid":(ride.status==="completed"?"Payment: Due":"");
+ const payButton=ride.status==="completed"&&!settled?'<button class="primary" type="button" data-pay-ride="'+escapeHTML(ride.id)+'">💳 Pay Now</button>':"";
+ return '<article class="customer-ride-item"><h3>Booking #'+escapeHTML(ride.id)+' <span class="status">'+escapeHTML(statusInfo(ride.status))+'</span></h3><p>🗓️ '+escapeHTML(date)+'<br>📍 '+escapeHTML(ride.pickup)+'<br>🏁 '+escapeHTML(ride.dropoff)+'<br>🤝 Captain: '+escapeHTML(ride.driver_name||"अभी Assign नहीं हुए")+'<br>💰 Fare: ₹'+Number(ride.fare||0)+(paymentLabel?'<br>💳 '+paymentLabel:'')+'</p><div class="customer-ride-actions"><button class="secondary" type="button" data-track-ride="'+escapeHTML(ride.id)+'">Track Details</button>'+payButton+'</div></article>';
 }
 async function loadCustomerRides(filter){
  customerRideFilter=filter||customerRideFilter;
@@ -1051,7 +1054,7 @@ async function loadCustomerRides(filter){
  const rides=(await Promise.all(getCustomerRideIds().map(fetchCustomerRide))).filter(Boolean);
  const selected=rides.filter(r=>customerRideFilter==="all"||(customerRideFilter==="ongoing"?["requested","accepted","started"].includes(r.status):r.status===customerRideFilter));
  box.innerHTML=selected.length?selected.map(customerRideCard).join(""):'<div class="empty-state">इस श्रेणी में कोई Booking नहीं मिली। नई Ride बुक करने के बाद यहाँ दिखाई देगी।</div>';
- box.querySelectorAll("[data-track-ride]").forEach(btn=>btn.addEventListener("click",()=>{trackedRideId=String(btn.dataset.trackRide);$("trackId").value=trackedRideId;openCustomerSection("tracking");}));
+ box.querySelectorAll("[data-track-ride],[data-pay-ride]").forEach(btn=>btn.addEventListener("click",()=>{trackedRideId=String(btn.dataset.trackRide||btn.dataset.payRide);$("trackId").value=trackedRideId;openCustomerSection("tracking");startTrackingPolling();}));
 }
 async function loadCustomerWallet(){
  const box=$("customerWalletList");box.innerHTML='<div class="empty-state">Payment records लोड हो रहे हैं...</div>';
