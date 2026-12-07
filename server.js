@@ -1087,6 +1087,9 @@ app.post("/api/driver/kyc", requireDriver, async (req, res) => {
       docs[field] = value;
     }
     if (pool) {
+      const current=await pool.query("SELECT kyc_status FROM drivers WHERE id=$1",[req.driverId]);
+      if(!current.rowCount)return res.status(404).json({error:"Driver account नहीं मिला।"});
+      if(current.rows[0].kyc_status==="approved")return res.status(409).json({error:"Verified KYC documents Captain खुद edit नहीं कर सकता। Admin से re-verification request करें।"});
       const result = await pool.query("UPDATE drivers SET vehicle_number=$2,aadhaar_front=$3,aadhaar_back=$4,rc_front=$5,rc_back=$6,number_plate_photo=$7,dl_front=$8,dl_back=$9,selfie_photo=$10,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
         [req.driverId,vehicleNumber,docs.aadhaar_front,docs.aadhaar_back,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
       if (!result.rowCount) return res.status(404).json({error:"Driver account नहीं मिला।"});
@@ -1094,6 +1097,7 @@ app.post("/api/driver/kyc", requireDriver, async (req, res) => {
     }
     const driver=await getDriver(req.driverId);
     if(!driver)return res.status(404).json({error:"Driver account नहीं मिला।"});
+    if(driver.kyc_status==="approved")return res.status(409).json({error:"Verified KYC documents Captain खुद edit नहीं कर सकता। Admin से re-verification request करें।"});
     Object.assign(driver,docs,{vehicle_number:vehicleNumber,kyc_status:"pending",kyc_note:null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
     return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
   } catch(error) {
