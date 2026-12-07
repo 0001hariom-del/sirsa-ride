@@ -180,6 +180,27 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .bottom-nav{width:min(100%,570px);grid-template-columns:repeat(4,1fr);padding:9px 7px calc(10px + env(safe-area-inset-bottom))}
 .bottom-nav button{font-size:11px;gap:5px;padding:5px 2px}.bottom-nav button strong{font-size:22px}
 @media(max-height:720px){.home-map-wrap{height:25vh;min-height:170px}.home-sheet{top:22vh}.place-photo{height:72px}.home-recent-item{padding:9px 2px}}
+
+/* Customer profile screen */
+.profile-screen{max-width:570px;min-height:calc(100dvh - 150px);margin:0 auto;padding:26px 20px 100px;background:#fff;color:#111827}
+.profile-heading{font-size:29px;line-height:1.2;font-weight:850;margin:16px 0 48px}
+.profile-identity-card{border:1px solid #e5e7eb;border-radius:21px;padding:12px 14px;margin-bottom:39px;box-shadow:0 7px 20px #10182818;background:#fff}
+.profile-identity,.profile-rating{width:100%;display:flex;align-items:center;gap:17px;padding:17px 8px;border:0;background:#fff;color:#101828;text-align:left}
+.profile-identity{border-bottom:1px solid #e1e5e9;padding-bottom:24px}
+.profile-avatar{width:78px;height:66px;border:4px solid #315777;border-left-color:transparent;border-radius:50%;display:grid;place-items:center;color:#77818e;font-size:31px;flex:none}
+.profile-identity-copy{display:grid;gap:5px;flex:1}.profile-identity-copy b{font-size:20px;font-weight:750;text-transform:uppercase}.profile-identity-copy small{font-size:17px;color:#687386}
+.profile-chevron{font-size:32px;font-weight:300;color:#101828;line-height:1}
+.profile-rating{padding:23px 9px 18px}.profile-rating-star{font-size:32px;color:#f5c928;width:78px;text-align:center}.profile-rating>span:nth-child(2){display:grid;gap:4px;flex:1}.profile-rating b{font-size:17px}.profile-rating small{font-size:12px;color:#667085}
+.profile-menu{display:grid}
+.profile-menu-row{width:100%;min-height:77px;display:flex;align-items:center;gap:26px;padding:13px 26px 13px 35px;border:0;border-bottom:1px solid #e1e5e9;background:#fff;text-align:left;color:#101828}
+.profile-menu-row>span{width:30px;text-align:center;font-size:25px;color:#77818e;flex:none}
+.profile-menu-row>b{font-size:17px;font-weight:650;flex:1;display:grid;gap:3px}
+.profile-menu-row b small{font-size:13px;color:#667085;font-weight:450}
+.profile-menu-row>i{font-style:normal;font-size:29px;font-weight:300}
+.profile-menu-row:active,.profile-identity:active{background:#f8fafc}
+.profile-notice{font-size:13px;color:#667085;padding:14px 4px}
+#bottomNav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:900;background:#fff;box-shadow:0 -5px 18px #10182812;border-top:1px solid #eef0f3}
+@media(max-width:380px){.profile-screen{padding-left:15px;padding-right:15px}.profile-heading{margin-bottom:35px}.profile-menu-row{padding-left:20px;gap:18px}}
 </style>
 </head>
 <body>
@@ -389,7 +410,27 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 
 </div>
 
-<div class="card hidden" id="profileCard"><h2>👤 My Profile</h2><div id="profileDetails" class="ride-details"></div></div>
+<section class="profile-screen hidden" id="profileCard">
+ <h1 class="profile-heading">Profile</h1>
+ <div class="profile-identity-card">
+  <button type="button" class="profile-identity" id="profileEditBtn"><span class="profile-avatar">●</span><span class="profile-identity-copy"><b id="profileDisplayName">Customer</b><small id="profileDisplayPhone">Mobile number</small></span><span class="profile-chevron">›</span></button>
+  <div class="profile-rating"><span class="profile-rating-star">★</span><span><b>My Rating</b><small id="profileRatingText">अभी कोई रेटिंग नहीं</small></span><span class="profile-chevron">›</span></div>
+ </div>
+ <div class="profile-menu">
+  <button class="profile-menu-row" type="button" data-profile-action="help"><span>ⓘ</span><b>Help</b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="payment"><span>▣</span><b>Payment</b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="rides"><span>◴</span><b>My Rides</b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="safety"><span>♢</span><b>Safety</b><i>›</i></button>
+  <button class="profile-menu-row two-line" type="button" data-profile-action="refer"><span>♧</span><b>Refer and Earn<small>जल्द उपलब्ध</small></b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="rewards"><span>♙</span><b>My Rewards</b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="powerpass"><span>✧</span><b>Power Pass</b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="coins"><span>◉</span><b>Sirsa Ride Coins</b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="notifications"><span>♧</span><b>Notifications</b><i>›</i></button>
+  <button class="profile-menu-row" type="button" data-profile-action="logout"><span>⇥</span><b>Logout</b><i>›</i></button>
+ </div>
+ <div class="profile-notice" id="profileNotice" aria-live="polite"></div>
+ <div id="profileDetails" class="hidden"></div>
+</section>
 <footer class="hidden">© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
 </div>
 
@@ -1248,6 +1289,20 @@ function showCustomerHome(){
  $("homeCustomerName").textContent=($("customerName").value.trim().split(/\s+/)[0]||"Customer");
  initHomeMap();
 }
+function renderCustomerProfile(){
+ const p=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}");
+ $("profileDisplayName").textContent=p.name||$("customerName").value||"Customer";
+ $("profileDisplayPhone").textContent=p.phone||$("customerPhone").value||"Mobile number not added";
+ $("profileRatingText").textContent="अभी कोई रेटिंग नहीं";
+}
+$("profileEditBtn").addEventListener("click",()=>{openCustomerSection("booking");$("customerName").focus();});
+document.querySelectorAll("[data-profile-action]").forEach(button=>button.addEventListener("click",()=>{
+ const action=button.dataset.profileAction;
+ const routes={help:"support",payment:"wallet",rides:"rides"};
+ if(routes[action]){openCustomerSection(routes[action]);return;}
+ if(action==="logout"){$("customerLogout").click();return;}
+ $("profileNotice").textContent=({safety:"Safety सुविधाएँ जल्द उपलब्ध होंगी।",refer:"Refer and Earn सुविधा जल्द उपलब्ध होगी।",rewards:"Rewards सुविधा जल्द उपलब्ध होगी।",powerpass:"Power Pass जल्द उपलब्ध होगा।",coins:"Sirsa Ride Coins जल्द उपलब्ध होंगे।",notifications:"अभी कोई नई Notification नहीं है।"})[action]||"यह सुविधा जल्द उपलब्ध होगी।";
+}));
 function openCustomerSection(section){
  $("customerHome").classList.add("hidden");$("sectionNav").classList.remove("hidden");$("bottomNav").classList.remove("hidden");setBottomNavActive(section);
  $("bookingCard").classList.toggle("hidden",!["booking","parcel"].includes(section));
@@ -1261,7 +1316,7 @@ function openCustomerSection(section){
   $("pickupInfo").textContent=pickupCoords?"✅ आपकी GPS Pickup Location तैयार है।":"📍 आपकी वर्तमान GPS Location ली जा रही है...";
   if(!pickupCoords)requestPickupGPS(true);
  }
- if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
+ if(section==="profile")renderCustomerProfile();
  if(section==="support"&&trackedRideId){$("supportRideId").value=trackedRideId;loadCustomerSupport();}if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
  window.scrollTo({top:0,behavior:"instant"});
 }
