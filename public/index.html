@@ -1234,10 +1234,10 @@ function openCustomerSection(section){
  $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"Track Booking",rides:"My Rides",wallet:"My Wallet & Payments",profile:"My Profile",support:"Help & Support",captain:"Captain"}[section]||"Sirsa Ride");
  if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
  if(section==="booking"){
-  $("pickupAdvancedControls").classList.remove("hidden");
-   $("pickupMapPanel").classList.add("hidden");$("dropMapPanel").classList.add("hidden");
-   $("togglePickupMapBtn").textContent="🗺️ Map पर Pin चुनें";
-   $("toggleDropMapBtn").textContent="🗺️ Map पर Drop Pin चुनें";
+  $("pickupAdvancedControls").classList.add("hidden");
+  $("pickupMapPanel").classList.add("hidden");$("dropMapPanel").classList.add("hidden");
+  $("pickupInfo").textContent=pickupCoords?"✅ आपकी GPS Pickup Location तैयार है।":"📍 आपकी वर्तमान GPS Location ली जा रही है...";
+  if(!pickupCoords)requestPickupGPS(true);
  }
  if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
  if(section==="support"&&trackedRideId){$("supportRideId").value=trackedRideId;loadCustomerSupport();}if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
