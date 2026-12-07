@@ -694,6 +694,10 @@ async function readAppSettings(){
   const result=await pool.query("SELECT settings FROM app_settings WHERE id=1");
   return {...memoryAppSettings,...(result.rows[0]?.settings||{})};
 }
+app.get("/api/public/settings",async(_req,res)=>{
+  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:Number(x.base_fare??99),per_km_fare:Number(x.per_km_fare??5),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
+  catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
+});
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
   try{return res.json(await readAppSettings());}
   catch(error){console.error(error);return res.status(500).json({error:"Settings load नहीं हुईं।"});}
