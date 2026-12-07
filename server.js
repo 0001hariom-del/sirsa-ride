@@ -2514,6 +2514,10 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
            r.driver_id,
            r.driver_name,
            d.phone AS driver_phone,
+           d.vehicle_type AS driver_vehicle_type,
+           d.vehicle_number AS driver_vehicle_number,
+           r.dropoff_latitude,
+           r.dropoff_longitude,
            r.status,
            r.fare,
            r.payment_method,
@@ -2551,6 +2555,14 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
           driver_phone: found.driver_id
             ? (memoryDrivers.find(d => String(d.id) === String(found.driver_id))?.phone || null)
             : null,
+          driver_vehicle_type: found.driver_id
+            ? (memoryDrivers.find(d => String(d.id) === String(found.driver_id))?.vehicle_type || null)
+            : null,
+          driver_vehicle_number: found.driver_id
+            ? (memoryDrivers.find(d => String(d.id) === String(found.driver_id))?.vehicle_number || null)
+            : null,
+          dropoff_latitude: found.dropoff_latitude ?? null,
+          dropoff_longitude: found.dropoff_longitude ?? null,
           status: found.status,
           fare: found.fare,
           payment_method: found.payment_method ?? null,
