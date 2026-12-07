@@ -139,6 +139,7 @@ footer{text-align:center;padding:20px;color:#64748b}
 <p class="small-text">Cash ride में ग्राहक से पूरी रकम लेने के बाद Sirsa Ride के UPI/Bank में जमा करें। Deposit का UTR दर्ज करें। Admin सत्यापन के बाद ही आपकी 85% कमाई Wallet में जुड़ेगी।</p>
 <form id="cashDepositForm">
 <label>Completed Cash Booking ID</label><input id="cashDepositRideId" type="number" min="1" step="1" placeholder="Booking ID" required>
+<div id="cashDepositQrPanel" class="hidden" style="text-align:center;padding:12px;border:1px solid #d5deeb;border-radius:12px;margin:10px 0"><p id="cashDepositQrFare"></p><img id="cashDepositQr" alt="Sirsa Ride cash deposit UPI QR" width="210" height="210" style="max-width:100%;background:#fff;padding:8px;border-radius:10px"><p>Sirsa Ride UPI: <b>8708390512@ptyes</b></p><a id="cashDepositUpiLink" href="#" style="display:inline-block;padding:10px 14px;background:#0755c9;color:white;border-radius:9px;text-decoration:none">Open UPI App</a><p class="small-text">पूरी रकम जमा करें। Admin verification के बाद ही Captain का 85% Wallet में आएगा।</p></div>
 <label>Cash जमा करने का UTR / Transaction ID</label><input id="cashDepositUtr" type="text" maxlength="30" placeholder="Bank / UPI UTR" required>
 <button type="submit" id="cashDepositButton" class="green">Cash Deposit Submit करें</button>
 </form>
@@ -200,6 +201,7 @@ let lastRequestedBookingIds = new Set();
 let soundEnabled = false;
 let audioUnlocked = false;
 let captainRideFilter = "all";
+let latestCaptainRides = [];
 
 function unlockBookingAudio(){
   try{
@@ -359,6 +361,8 @@ async function loadRides(){
 
   try{
     const rides=await api("/api/driver/rides");
+    latestCaptainRides=rides;
+    updateCashDepositQr();
     const requestedNow=new Set(rides.filter(ride=>ride.status==="requested").map(ride=>String(ride.id)));
     const newRequest=[...requestedNow].some(id=>!lastRequestedBookingIds.has(id));
     if(isOnline&&newRequest&&soundEnabled)startBookingAlert();
@@ -706,6 +710,19 @@ async function loadEarnings(){
     console.error(error);
   }
 }
+
+function updateCashDepositQr(){
+ const panel=$("cashDepositQrPanel");if(!panel)return;
+ const id=String($("cashDepositRideId")?.value||"").trim();
+ const ride=latestCaptainRides.find(r=>String(r.id)===id);
+ if(!ride||ride.status!=="completed"||ride.payment_method!=="cash"||!["cash_collected_customer_confirmed","cash_deposit_rejected"].includes(String(ride.payment_status||""))){panel.classList.add("hidden");return;}
+ const amount=Number(ride.fare||0);if(!(amount>0)){panel.classList.add("hidden");return;}
+ const upi="upi://pay?pa=8708390512%40ptyes&pn=Sirsa%20Ride&am="+encodeURIComponent(amount.toFixed(2))+"&cu=INR&tn="+encodeURIComponent("Captain cash deposit Booking "+ride.id);
+ $("cashDepositQrFare").textContent="Booking #"+ride.id+" — जमा करें ₹"+amount.toLocaleString("en-IN");
+ $("cashDepositQr").src="https://api.qrserver.com/v1/create-qr-code/?size=210x210&data="+encodeURIComponent(upi);
+ $("cashDepositUpiLink").href=upi;panel.classList.remove("hidden");
+}
+$("cashDepositRideId").addEventListener("input",updateCashDepositQr);
 
 function renderCashDepositHistory(items){
  const host=$("cashDepositHistory");if(!host)return;host.innerHTML="";
