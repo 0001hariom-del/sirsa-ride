@@ -588,6 +588,9 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
           COUNT(*) FILTER (WHERE status='completed')::int AS completed,
           COUNT(*) FILTER (WHERE status='cancelled')::int AS cancelled,
           COALESCE(SUM(fare) FILTER (WHERE status='completed'),0)::int AS earnings,
+          COALESCE(SUM(fare) FILTER (WHERE status='completed' AND (payment_method='cash' OR payment_status='cash_collected_customer_confirmed')),0)::int AS cash_received,
+          COALESCE(SUM(fare) FILTER (WHERE status='completed' AND payment_status='paid' AND payment_method IN ('upi','card')),0)::int AS online_received,
+          COALESCE(SUM(fare) FILTER (WHERE status='completed' AND (payment_method='cash' OR payment_status='cash_collected_customer_confirmed' OR (payment_status='paid' AND payment_method IN ('upi','card')))),0)::int AS total_collected,
           COALESCE(SUM(route_distance_km) FILTER (WHERE status='completed'),0)::numeric(12,2) AS total_km
         FROM rides
       `);
@@ -603,6 +606,9 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
       completed: 0,
       cancelled: 0,
       earnings: 0,
+      cash_received: 0,
+      online_received: 0,
+      total_collected: 0,
       total_km: 0
     };
 
@@ -613,6 +619,11 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
 
       if (ride.status === "completed") {
         summary.earnings += Number(ride.fare || 0);
+        const mode=String(ride.payment_method||"").toLowerCase();
+        const paid=String(ride.payment_status||"").toLowerCase();
+        if(mode==="cash"||paid==="cash_collected_customer_confirmed") summary.cash_received+=Number(ride.fare||0);
+        if(paid==="paid"&&["upi","card"].includes(mode)) summary.online_received+=Number(ride.fare||0);
+        if(mode==="cash"||paid==="cash_collected_customer_confirmed"||(paid==="paid"&&["upi","card"].includes(mode))) summary.total_collected+=Number(ride.fare||0);
         summary.total_km += Number(ride.route_distance_km || 0);
       }
     }
@@ -634,7 +645,9 @@ app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
           COUNT(r.id) FILTER (WHERE r.status='cancelled')::int AS cancelled_rides,
           COUNT(r.id) FILTER (WHERE r.status='started')::int AS ongoing_rides,
           COUNT(r.id) FILTER (WHERE r.created_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today_rides,
-          COALESCE(SUM(r.route_distance_km) FILTER (WHERE r.status='completed'),0)::numeric(12,2) AS total_km
+          COALESCE(SUM(r.route_distance_km) FILTER (WHERE r.status='completed'),0)::numeric(12,2) AS total_km,
+          COALESCE(SUM(r.fare) FILTER (WHERE r.status='completed' AND (r.payment_method='cash' OR r.payment_status='cash_collected_customer_confirmed')),0)::int AS cash_received,
+          COALESCE(SUM(r.fare) FILTER (WHERE r.status='completed' AND r.payment_status='paid' AND r.payment_method IN ('upi','card')),0)::int AS online_received
         FROM drivers d LEFT JOIN rides r ON r.driver_id=d.id
         GROUP BY d.id,d.name,d.status,d.is_online
         ORDER BY total_rides DESC,d.name ASC
@@ -651,7 +664,9 @@ app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
         cancelled_rides:own.filter(r=>r.status==="cancelled").length,
         ongoing_rides:own.filter(r=>r.status==="started").length,
         today_rides:own.filter(r=>r.created_at && new Date(r.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})===today).length,
-        total_km:own.filter(r=>r.status==="completed").reduce((sum,r)=>sum+Number(r.route_distance_km||0),0)
+        total_km:own.filter(r=>r.status==="completed").reduce((sum,r)=>sum+Number(r.route_distance_km||0),0),
+        cash_received:own.filter(r=>r.status==="completed"&&(r.payment_method==="cash"||r.payment_status==="cash_collected_customer_confirmed")).reduce((sum,r)=>sum+Number(r.fare||0),0),
+        online_received:own.filter(r=>r.status==="completed"&&r.payment_status==="paid"&&["upi","card"].includes(String(r.payment_method||"").toLowerCase())).reduce((sum,r)=>sum+Number(r.fare||0),0)
       };
     });
     res.json(stats);
@@ -670,7 +685,7 @@ app.get("/api/admin/captains/:id/rides", requireAdmin, async (req,res) => {
         `SELECT id,customer_name,customer_phone,pickup,dropoff,
           pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
           driver_latitude,driver_longitude,driver_location_updated_at,
-          route_distance_km,driver_name,driver_id,status,fare,payment_status,
+          route_distance_km,driver_name,driver_id,status,fare,payment_method,payment_status,
           created_at,service_type
          FROM rides WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 500`,
         [id]
