@@ -359,6 +359,7 @@ let mapHasCentered = false;
 let trackingTimer = null;
 
 let trackedRideId = localStorage.getItem("sirsaLastBookingId") || "";
+let sharedRideToken = new URLSearchParams(window.location.search).get("share") || "";
 
 function escapeHTML(value) {
  return String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -859,9 +860,10 @@ function renderTracking(ride){
       const a=Math.sin(dLat/2)**2+Math.cos(rad(Number(ride.driver_latitude)))*Math.cos(rad(targetLat))*Math.sin(dLng/2)**2;
       return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
     })() : null;
+ const etaMinutes=riderDistance!=null?Math.max(1,Math.ceil((riderDistance/25)*60)):null;
  const riderContactHtml=ride.driver_id
   ? '<div style="margin-top:12px;padding:12px;background:#eef6ff;border-radius:12px"><b>🏍️ Captain Details</b><br>नाम: '+escapeHTML(ride.driver_name||"—")+'<br>वाहन: '+escapeHTML(ride.driver_vehicle_type||"Bike")+'<br>बाइक नंबर: <b>'+escapeHTML(ride.driver_vehicle_number||"Verification pending")+'</b>'+
-    (riderDistance!=null?'<br>📍 '+(ride.status==="started"?"Drop तक":"Pickup तक")+' दूरी: <b>'+riderDistance.toFixed(1)+' KM</b>':"")+
+    (riderDistance!=null?'<br>📍 '+(ride.status==="started"?"Drop तक":"Pickup तक")+' दूरी: <b>'+riderDistance.toFixed(1)+' KM</b><br>⏱️ अनुमानित समय: <b>'+etaMinutes+' मिनट</b> (25 KM/H औसत के आधार पर; ट्रैफिक से बदल सकता है)':"")+
     (riderTel?'<br>📞 Mobile: '+escapeHTML(ride.driver_phone||"")+'<br><a href="tel:'+riderTel+'" style="display:inline-block;margin-top:9px;padding:10px 16px;background:#0755c9;color:#fff;text-decoration:none;border-radius:9px;font-weight:700">📞 Call Captain</a>':"")+'</div>'
   : "";
 
@@ -880,9 +882,10 @@ function renderTracking(ride){
   </div>
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
+  ${ride.status==="cancelled"&&ride.cancellation_reason?'<p class="muted">Cancellation Reason: '+escapeHTML(ride.cancellation_reason)+'</p>':""}
   ${paymentHtml}
   ${ride.status==="completed"?`<section id="rideRatingPanel" style="margin-top:16px;padding:14px;border:1px solid #dbe3ef;border-radius:12px;background:#fbfcff"><b>⭐ अपनी Ride को Rate करें</b><p style="margin:6px 0 10px;color:#526174">आपका Feedback Sirsa Ride की Service बेहतर बनाने में मदद करेगा।</p><div id="rideRatingStars" role="group" aria-label="Star rating" style="display:flex;gap:8px;flex-wrap:wrap">${[1,2,3,4,5].map(n=>'<button type="button" data-ride-rating="'+n+'" aria-label="'+n+' Star" style="font-size:25px;padding:7px 10px;background:#fff;border:1px solid #d7dfeb;border-radius:9px">☆</button>').join("")}</div><textarea id="rideRatingFeedback" maxlength="500" placeholder="अपना अनुभव बताएं (वैकल्पिक)" style="width:100%;min-height:75px;margin-top:10px;padding:10px;border:1px solid #ccd5e2;border-radius:9px"></textarea><button type="button" id="submitRideRating" style="margin-top:9px">Submit Rating</button><p id="rideRatingMessage" aria-live="polite" style="margin:8px 0 0"></p></section>`: ""}
-  ${["accepted","started"].includes(ride.status)?'<button class="secondary" id="sosEmergencyButton" type="button" style="margin-top:12px;border:1px solid #b42318;color:#b42318;font-weight:800">🆘 SOS Emergency — Call 112</button>':""}
+  ${["accepted","started"].includes(ride.status)?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="secondary" id="sosEmergencyButton" type="button" style="flex:1;border:1px solid #b42318;color:#b42318;font-weight:800">🆘 SOS Alert + 112</button><button class="secondary" id="shareRideButton" type="button" style="flex:1">🔗 Share Live Ride</button></div>':""}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
   ${["requested","accepted"].includes(ride.status)&&localStorage.getItem("sirsaBookingToken:"+ride.id)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
@@ -895,7 +898,30 @@ function renderTracking(ride){
  const submitUpi=$("submitUpiUtr");if(submitUpi)submitUpi.onclick=submitUpiPayment;
  $("refreshNowButton").onclick=refreshRide;
  const sosButton=$("sosEmergencyButton");
- if(sosButton)sosButton.onclick=()=>{window.location.href="tel:112";};
+ if(sosButton)sosButton.onclick=async()=>{
+  if(!confirm("Emergency SOS Alert Admin Support को भेजें? जरूरत होने पर 112 पर भी कॉल करें।"))return;
+  sosButton.disabled=true;sosButton.textContent="SOS भेजा जा रहा है...";
+  try{
+   const response=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/sos",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+ride.id)||""},body:JSON.stringify({message:"Customer ने Booking #"+ride.id+" पर Emergency SOS दबाया।"})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"SOS दर्ज नहीं हुआ");
+   alert(data.message+"\\nअब जरूरत हो तो 112 पर कॉल करें।");
+   if(confirm("क्या अभी Emergency Services 112 पर कॉल करना है?"))window.location.href="tel:112";
+  }catch(error){alert(error.message+"\\nकृपया सीधे 112 पर कॉल करें।");}
+  finally{sosButton.disabled=false;sosButton.textContent="🆘 SOS Alert + 112";}
+ };
+ const shareButton=$("shareRideButton");
+ if(shareButton)shareButton.onclick=async()=>{
+  shareButton.disabled=true;shareButton.textContent="Link बना रहे हैं...";
+  try{
+   const response=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/share",{method:"POST",headers:{"x-booking-token":localStorage.getItem("sirsaBookingToken:"+ride.id)||""}});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Share link नहीं बना");
+   const message="मेरी Sirsa Ride Live Tracking देखें — Booking #"+ride.id+"\\n"+data.url;
+   if(navigator.share)await navigator.share({title:"Sirsa Ride Live Tracking",text:message,url:data.url});
+   else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(message);alert("Live Ride link copy हो गया। इसे अपने परिवार के साथ Share करें।");}
+   else prompt("यह Live Ride link Share करें:",data.url);
+  }catch(error){if(error.name!=="AbortError")alert(error.message);}
+  finally{shareButton.disabled=false;shareButton.textContent="🔗 Share Live Ride";}
+ };
  let selectedRideRating=0;
  const ratingStars=$("rideRatingStars");
  if(ratingStars){
@@ -981,12 +1007,18 @@ async function submitUpiPayment(){
 
 async function cancelCustomerRide(){
  if(!trackedRideId)return;
- if(!confirm("क्या आप यह Booking Cancel करना चाहते हैं?"))return;
+ const reasons=["गलत Pickup / Drop","बहुत देर तक Captain नहीं मिला","अब Ride की जरूरत नहीं","किराया अधिक लग रहा है","दूसरी वजह"];
+ const reason=prompt("Booking Cancel करने का कारण चुनें:\\n1. गलत Pickup / Drop\\n2. बहुत देर तक Captain नहीं मिला\\n3. अब Ride की जरूरत नहीं\\n4. किराया अधिक लग रहा है\\n5. दूसरी वजह\\n\\n1 से 5 तक नंबर लिखें:");
+ if(reason===null)return;
+ const selected=reasons[Number(reason)-1];
+ if(!selected)return alert("कृपया 1 से 5 तक सही विकल्प चुनें।");
+ if(!confirm("क्या आप यह Booking Cancel करना चाहते हैं?\\nकारण: "+selected))return;
  const button=$("cancelRideButton");
  if(button){button.disabled=true;button.textContent="Cancel हो रही है...";}
  try{
   const response=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/cancel",{
-   method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""}
+   method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""},
+   body:JSON.stringify({reason:selected})
   });
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||"Booking Cancel नहीं हुई");
@@ -1008,7 +1040,7 @@ async function refreshRide(){
    "/api/rides/"+encodeURIComponent(trackedRideId)+"/tracking",
    {
     cache:"no-store",
-    headers:{"x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""}
+    headers:{"x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||"","x-ride-share-token":sharedRideToken}
    }
   );
 
@@ -1355,6 +1387,12 @@ $("trackBtn").addEventListener("click",()=>{
 
 $("trackId").value=trackedRideId;
 loadPublicAppSettings();
+const sharedBookingId=new URLSearchParams(window.location.search).get("booking");
+if(sharedBookingId&&/^\\d+$/.test(sharedBookingId)&&sharedRideToken){
+ trackedRideId=sharedBookingId;$("trackId").value=sharedBookingId;
+ $("trackingCard").classList.remove("hidden");$("trackingResult").classList.remove("hidden");
+ startTrackingPolling();
+}
 
 /* Tracking loads only when the customer opens My Rides / Tracking. */
 </script>
