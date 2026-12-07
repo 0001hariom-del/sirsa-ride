@@ -82,16 +82,6 @@ footer{text-align:center;padding:20px;color:#64748b}
 </form>
 <p class="small-text">फोटो सिर्फ Sirsa Ride Admin verification के लिए होंगी। हर फोटो 8 MB से कम चुनें।</p>
 </div>
-<div class="card hidden" id="dailySelfieCard">
-<h3>📸 आज की Captain Verification</h3>
-<p id="dailySelfieStatus" class="message">आज पहली बार Login हुआ है। Camera से अपनी Live Selfie दें।</p>
-<form id="dailySelfieForm">
-<label>आज की Live Selfie *</label>
-<input id="dailySelfieFile" type="file" accept="image/*" capture="user" required>
-<button type="submit" id="dailySelfieSubmit" class="green">आज की Selfie Submit करें</button>
-</form>
-<p class="small-text">Admin आपकी आज की Selfie को पहले जमा किए KYC फोटो से देखकर verify करेगा। Approval के बाद ही आज Online हो सकेंगे।</p>
-</div>
 <div id="operationsSection"><div class="card">
 <div class="top">
 <div>
@@ -239,17 +229,9 @@ function gpsMessage(text,error=false){
 
 function showDashboard(driver){
   const verified=driver.kyc_status==="approved";
-  const dailyOk=driver.daily_verified_today===true;
   $("kycVehicleNumber").value=driver.vehicle_number||"";
   $("kycCard").classList.toggle("hidden",verified);
-  $("dailySelfieCard").classList.toggle("hidden",!verified||dailyOk);
-  $("operationsSection").classList.toggle("hidden",!verified||!dailyOk);
-  if(verified&&!dailyOk){
-    $("dailySelfieStatus").textContent=driver.daily_selfie_date===new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date())&&driver.daily_verification_status==="pending"
-      ?"⏳ आज की Selfie Admin verification में है। Approval का इंतज़ार करें।"
-      :driver.daily_verification_status==="rejected"?"❌ आज की Selfie Reject हुई। नई Live Selfie जमा करें।":"आज की पहली Login verification बाकी है। Live Selfie दें।";
-    $("dailySelfieForm").classList.toggle("hidden",driver.daily_verification_status==="pending");
-  }
+  $("operationsSection").classList.toggle("hidden",!verified);
   if(!verified){
     $("kycStatus").textContent=driver.kyc_status==="rejected"
       ?"❌ KYC Rejected: "+(driver.kyc_note||"कृपया सही दस्तावेज़ दोबारा अपलोड करें।")
@@ -781,17 +763,6 @@ $("kycForm").addEventListener("submit",async event=>{
     $("kycForm").reset();
   }catch(error){$("kycStatus").textContent=error.message;$("kycStatus").className="message error";}
   finally{button.disabled=false;button.textContent="📤 Documents Submit करें";}
-});
-$("dailySelfieForm").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const button=$("dailySelfieSubmit");button.disabled=true;button.textContent="Uploading...";
-  try{
-    const selfie=await imageAsDataUrl($("dailySelfieFile").files[0]);
-    const result=await api("/api/driver/daily-selfie",{method:"POST",body:JSON.stringify({selfie})});
-    $("dailySelfieStatus").textContent="⏳ "+result.message;
-    $("dailySelfieForm").classList.add("hidden");
-  }catch(error){$("dailySelfieStatus").textContent=error.message;$("dailySelfieStatus").className="message error";}
-  finally{button.disabled=false;button.textContent="आज की Selfie Submit करें";}
 });
 async function checkSession(){
   try{
