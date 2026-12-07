@@ -329,7 +329,6 @@ async function loadRides(){
       const fields=[
         ["Service",ride.service_type==="parcel"?"📦 PARCEL DELIVERY":"🏍️ BIKE TAXI"],
         ["Customer",ride.customer_name],
-        ["Customer Mobile",ride.customer_phone||"—"],
         ["Pickup",ride.pickup],
         ["Drop",ride.dropoff],
         ["Fare","₹"+ride.fare],
@@ -354,7 +353,7 @@ async function loadRides(){
         card.appendChild(p);
       });
 
-      if(ride.customer_phone){
+      if(ride.customer_phone && ["requested","accepted","started"].includes(ride.status)){
         const phone=String(ride.customer_phone).replace(/[^+0-9]/g,"");
         if(/^\+?\d{10,15}$/.test(phone)){
           const callButton=document.createElement("a");
