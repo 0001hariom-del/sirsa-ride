@@ -175,6 +175,7 @@ let activeRideIds = [];
 let acceptedRideIds = [];
 let isOnline = false;
 let gpsWatchId = null;
+let gpsRefreshTimer = null;
 let lastGpsSent = 0;
 let latestPosition = null;
 let gpsSending = false;
@@ -547,7 +548,7 @@ function syncGps(ids){
   activeRideIds=ids.map(String);
   if(!isOnline&&activeRideIds.length===0){stopGps();return;}
   if(!navigator.geolocation){gpsMessage("इस मोबाइल ब्राउज़र में GPS उपलब्ध नहीं है۔",true);return;}
-  if(gpsWatchId!==null)return;
+  if(gpsWatchId===null){
   gpsMessage("📍 GPS चालू किया जा रहा है। Location permission दें...");
   gpsWatchId=navigator.geolocation.watchPosition(position=>{
     latestPosition=position;sendGpsLocation();if(isOnline)sendAvailability(true);
@@ -557,7 +558,18 @@ function syncGps(ids){
     if(error.code===2)msg="GPS Location उपलब्ध नहीं है।";
     if(error.code===3)msg="GPS Timeout. दोबारा कोशिश करें।";
     gpsMessage("⚠️ "+msg,true);
-  },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  }
+  if(activeRideIds.length>0 && gpsRefreshTimer===null){
+    gpsRefreshTimer=setInterval(()=>{
+      if(!activeRideIds.length || !navigator.geolocation || document.visibilityState==="hidden")return;
+      navigator.geolocation.getCurrentPosition(position=>{
+        latestPosition=position;
+        sendGpsLocation();
+      },error=>gpsMessage("⚠️ Live GPS refresh नहीं हो पाया: "+error.message,true),
+      {enableHighAccuracy:true,maximumAge:0,timeout:12000});
+    },5000);
+  }
 }
 async function sendAvailability(online){
   if(online&&!latestPosition)return;
@@ -616,7 +628,7 @@ async function sendGpsLocation(){
     for(const id of activeRideIds){
       await api("/api/driver/rides/"+encodeURIComponent(id)+"/location",{
         method:"PATCH",
-        body:JSON.stringify({latitude,longitude})
+        body:JSON.stringify({latitude,longitude,position_timestamp:latestPosition.timestamp})
       });
     }
 
@@ -634,6 +646,7 @@ function stopGps(){
     navigator.geolocation.clearWatch(gpsWatchId);
   }
   gpsWatchId=null;
+  if(gpsRefreshTimer!==null){clearInterval(gpsRefreshTimer);gpsRefreshTimer=null;}
   latestPosition=null;
   lastGpsSent=0;
 }
