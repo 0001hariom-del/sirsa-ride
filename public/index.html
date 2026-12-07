@@ -1388,7 +1388,7 @@ $("trackBtn").addEventListener("click",()=>{
 $("trackId").value=trackedRideId;
 loadPublicAppSettings();
 const sharedBookingId=new URLSearchParams(window.location.search).get("booking");
-if(sharedBookingId&&/^\\d+$/.test(sharedBookingId)&&sharedRideToken){
+if(sharedBookingId&&/^\d+$/.test(sharedBookingId)&&sharedRideToken){
  trackedRideId=sharedBookingId;$("trackId").value=sharedBookingId;
  $("trackingCard").classList.remove("hidden");$("trackingResult").classList.remove("hidden");
  startTrackingPolling();
