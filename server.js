@@ -24,7 +24,7 @@ let memoryRides = [];
 let memoryDrivers = [];
 let memoryWithdrawals = [];
 let memorySupportTickets = [];
-let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:99, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
+let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:0, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
 
 const loginAttempts = new Map();
@@ -216,7 +216,7 @@ async function initDb() {
       dropoff TEXT NOT NULL,
       driver_name TEXT,
       status TEXT NOT NULL DEFAULT 'requested',
-      fare INTEGER NOT NULL DEFAULT 99,
+      fare INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
@@ -339,6 +339,8 @@ async function initDb() {
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id=1), settings JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await pool.query("ALTER TABLE rides ALTER COLUMN fare SET DEFAULT 0");
+  await pool.query("UPDATE app_settings SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{base_fare}','0'::jsonb,true),updated_at=NOW() WHERE id=1 AND COALESCE(settings->>'base_fare','0') <> '0'");
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
 }
 
@@ -871,7 +873,7 @@ async function readAppSettings(){
   return {...memoryAppSettings,...(result.rows[0]?.settings||{})};
 }
 app.get("/api/public/settings",async(_req,res)=>{
-  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:Number(x.base_fare??99),per_km_fare:Number(x.per_km_fare??5),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
+  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.per_km_fare??5),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
@@ -2000,7 +2002,7 @@ app.post("/api/rides", async (req, res) => {
     const distanceMeters = routeData?.routes?.[0]?.distance;
     if (routeData.code !== "Ok" || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return res.status(400).json({ error: "इस Pickup और Drop के बीच सड़क का Route नहीं मिला।" });
     const routeDistanceKm = distanceMeters / 1000;
-    const calculatedFare = Number(activeSettings.base_fare ?? 99) + Math.max(0, Math.ceil(routeDistanceKm) - 1) * Number(activeSettings.per_km_fare ?? 5);
+    const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * Number(activeSettings.per_km_fare ?? 5);
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
     let ride;
