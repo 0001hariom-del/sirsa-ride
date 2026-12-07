@@ -838,6 +838,7 @@ function renderTracking(ride){
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   ${paymentHtml}
+  ${["accepted","started"].includes(ride.status)?'<button class="secondary" id="sosEmergencyButton" type="button" style="margin-top:12px;border:1px solid #b42318;color:#b42318;font-weight:800">🆘 SOS Emergency — Call 112</button>':""}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
   ${["requested","accepted"].includes(ride.status)&&localStorage.getItem("sirsaBookingToken:"+ride.id)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
@@ -849,6 +850,8 @@ function renderTracking(ride){
  const showUpi=$("showUpiButton");if(showUpi)showUpi.onclick=()=>{$("upiPayPanel").classList.toggle("hidden");};
  const submitUpi=$("submitUpiUtr");if(submitUpi)submitUpi.onclick=submitUpiPayment;
  $("refreshNowButton").onclick=refreshRide;
+ const sosButton=$("sosEmergencyButton");
+ if(sosButton)sosButton.onclick=()=>{window.location.href="tel:112";};
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
 
