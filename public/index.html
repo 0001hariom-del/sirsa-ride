@@ -273,7 +273,8 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <div class="fare">
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
-   <p class="muted">किराया चुने गए Pickup और Drop के बीच सड़क की दूरी के अनुसार प्रति KM दर से तय होगा।</p>
+   <p id="fareBreakdown" class="muted">Pickup और Drop चुनने पर दूरी और प्रति KM किराया दिखेगा।</p>
+   <p class="muted">Final fare Booking से पहले दिखेगा; रास्ते की वास्तविक दूरी OSRM road route से निकाली जाती है।</p>
 
    <button class="primary" id="bookBtn" type="submit">🏍️ बाइक बुक करें</button>
   </form>
@@ -488,7 +489,7 @@ function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
 let publicAppSettings={bike_enabled:true,parcel_enabled:true,base_fare:0,per_km_fare:5,service_areas:["Sirsa","Ellenabad"]};
 async function loadPublicAppSettings(){try{const r=await fetch("/api/public/settings");if(r.ok)publicAppSettings={...publicAppSettings,...await r.json()};}catch(e){}updateServiceAvailability();updateFarePreview();}
 function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}if($("farePreview")&&!pickupCoords&&!dropoffCoords)$("farePreview").textContent="Pickup और Drop चुनें";}
-async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="Pickup और Drop चुनें";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const fare=Math.max(1,Math.ceil(km))*Number(publicAppSettings.per_km_fare??5);$("farePreview").textContent="₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
+async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="Pickup और Drop चुनें";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const rate=Number(publicAppSettings.per_km_fare??5);const fare=Math.max(1,Math.ceil(km))*rate;$("farePreview").textContent="₹"+fare;$("fareBreakdown").textContent=km.toFixed(1)+" KM सड़क दूरी × ₹"+rate+"/KM (बिलिंग "+Math.max(1,Math.ceil(km))+" KM) = ₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
 
 let nearbyPickupRequest=0;
 function nearbyCategory(tags){
