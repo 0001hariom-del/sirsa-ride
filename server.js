@@ -354,6 +354,32 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ALTER COLUMN fare SET DEFAULT 0");
   await pool.query("UPDATE app_settings SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{base_fare}','0'::jsonb,true),updated_at=NOW() WHERE id=1 AND COALESCE(settings->>'base_fare','0') <> '0'");
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
+
+  // Referral reporting and non-cash customer wallet audit tables.
+  await pool.query(`CREATE TABLE IF NOT EXISTS referral_claims (
+    id BIGSERIAL PRIMARY KEY,
+    referral_code TEXT NOT NULL,
+    referrer_phone TEXT NOT NULL,
+    referred_phone TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','rewarded','rejected')),
+    qualifying_ride_id BIGINT UNIQUE REFERENCES rides(id) ON DELETE SET NULL,
+    reward_amount INTEGER NOT NULL DEFAULT 50 CHECK (reward_amount=50),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    rewarded_at TIMESTAMPTZ,
+    CHECK (referrer_phone <> referred_phone)
+  )`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS referral_claims_referrer_idx ON referral_claims(referrer_phone,created_at DESC)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS customer_wallet_ledger (
+    id BIGSERIAL PRIMARY KEY,
+    customer_phone TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount <> 0),
+    entry_type TEXT NOT NULL CHECK (entry_type IN ('referral_credit','ride_redemption','admin_adjustment')),
+    referral_claim_id BIGINT UNIQUE REFERENCES referral_claims(id) ON DELETE SET NULL,
+    ride_id BIGINT REFERENCES rides(id) ON DELETE SET NULL,
+    note TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS customer_wallet_phone_idx ON customer_wallet_ledger(customer_phone,created_at DESC)`);
 }
 
 // Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
@@ -837,6 +863,43 @@ app.patch("/api/admin/cash-deposits/:id", requireAdmin, async (req,res)=>{
     await client.query("UPDATE rides SET payment_status=$2,payment_verified_at=CASE WHEN $2='cash_deposit_verified' THEN NOW() ELSE NULL END WHERE id=$1",[dep.ride_id,status==="verified"?"cash_deposit_verified":"cash_deposit_rejected"]);
     await client.query("COMMIT");return res.json({ok:true,status});
   } catch(error){await client.query("ROLLBACK").catch(()=>{});console.error(error);res.status(500).json({error:"Cash deposit update नहीं हुआ।"});} finally {client.release();}
+});
+
+// Admin-only referral and customer wallet audit.
+app.get("/api/admin/referrals", requireAdmin, async (_req,res) => {
+  try {
+    if (!pool) return res.json({summary:{total:0,pending:0,successful:0,rejected:0,rewards_issued:0,wallet_liability:0,rewards_redeemed:0},referrals:[]});
+    const [summary, claims] = await Promise.all([
+      pool.query(`SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE status='pending')::int AS pending,
+        COUNT(*) FILTER (WHERE status='rewarded')::int AS successful,
+        COUNT(*) FILTER (WHERE status='rejected')::int AS rejected,
+        COALESCE(SUM(reward_amount) FILTER (WHERE status='rewarded'),0)::int AS rewards_issued
+       FROM referral_claims`),
+      pool.query(`SELECT c.id,c.referral_code,c.referrer_phone,c.referred_phone,c.status,
+        c.reward_amount,c.qualifying_ride_id,c.created_at,c.rewarded_at,
+        COALESCE(w.balance,0)::int AS wallet_balance
+       FROM referral_claims c
+       LEFT JOIN LATERAL (
+         SELECT SUM(amount) AS balance FROM customer_wallet_ledger
+         WHERE customer_phone=c.referrer_phone
+       ) w ON TRUE
+       ORDER BY c.created_at DESC LIMIT 300`),
+      pool.query(`SELECT
+        COALESCE(SUM(amount) FILTER (WHERE amount>0 AND entry_type='referral_credit'),0)::int AS issued,
+        COALESCE(SUM(-amount) FILTER (WHERE amount<0 AND entry_type='ride_redemption'),0)::int AS redeemed,
+        COALESCE(SUM(amount),0)::int AS liability
+       FROM customer_wallet_ledger`)
+    ]);
+    return res.json({summary:{...summary.rows[0],rewards_issued:Number(summary.rows[0]?.rewards_issued||0),
+      wallet_liability:Number(claims.length ? 0 : 0) + Number((await pool.query("SELECT COALESCE(SUM(amount),0)::int AS balance FROM customer_wallet_ledger")).rows[0]?.balance||0),
+      rewards_redeemed:Number((await pool.query("SELECT COALESCE(SUM(-amount),0)::int AS redeemed FROM customer_wallet_ledger WHERE entry_type='ride_redemption' AND amount<0")).rows[0]?.redeemed||0)},
+      referrals:claims.rows});
+  } catch(error) {
+    console.error("Admin referral report error:",error);
+    return res.status(500).json({error:"Referral report load नहीं हो सकी।"});
+  }
 });
 
 // =====================================
