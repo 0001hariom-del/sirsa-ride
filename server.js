@@ -396,24 +396,108 @@ function distanceKm(aLat,aLng,bLat,bLng) {
   return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
 async function dispatchRideNow(rideId) {
-  let ride,candidates=[],busy=new Set();
-  if(pool){
-    ride=(await pool.query("SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL",[rideId])).rows[0];
-    if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
-    busy=new Set((await pool.query("SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))")).rows.map(x=>String(x.driver_id)));
-    candidates=(await pool.query(`SELECT id,name,latitude,longitude FROM drivers WHERE status='active' AND kyc_status='approved' AND is_online=TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL AND location_updated_at>NOW()-INTERVAL '90 seconds' AND LOWER(vehicle_type)='bike'`)).rows;
-  }else{
-    ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);
-    if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
-    memoryRides.filter(r=>r.driver_id&&(['accepted','started'].includes(r.status)||(r.status==='requested'&&r.offer_expires_at&&new Date(r.offer_expires_at).getTime()>Date.now()))).forEach(r=>busy.add(String(r.driver_id)));
-    candidates=memoryDrivers.filter(d=>d.status==='active'&&d.kyc_status==='approved'&&d.is_online&&d.latitude!=null&&d.longitude!=null&&Date.now()-new Date(d.location_updated_at||0).getTime()<90000&&String(d.vehicle_type).toLowerCase()==='bike');
+  // A database advisory transaction lock serializes dispatch across every app instance,
+  // not just requests handled by this Node.js process.
+  if (pool) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock($1)", [73190421]);
+      const rideResult = await client.query(
+        "SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL FOR UPDATE",
+        [rideId]
+      );
+      const ride = rideResult.rows[0];
+      if (!ride || ride.pickup_latitude == null || ride.pickup_longitude == null) {
+        await client.query("COMMIT");
+        return null;
+      }
+
+      const busyRows = await client.query(
+        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))"
+      );
+      const busy = new Set(busyRows.rows.map(row => String(row.driver_id)));
+      const candidateRows = await client.query(
+        `SELECT id,name,latitude,longitude FROM drivers
+         WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
+           AND latitude IS NOT NULL AND longitude IS NOT NULL
+           AND location_updated_at>NOW()-INTERVAL '90 seconds'
+           AND LOWER(vehicle_type)='bike'`
+      );
+      const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
+        ? ride.dispatch_attempted_driver_ids.map(String) : [];
+      const eligible = candidateRows.rows
+        .filter(driver => !busy.has(String(driver.id)) && !tried.includes(String(driver.id)))
+        .map(driver => ({
+          ...driver,
+          distance: distanceKm(
+            Number(ride.pickup_latitude), Number(ride.pickup_longitude),
+            Number(driver.latitude), Number(driver.longitude)
+          )
+        }))
+        .filter(driver => Number.isFinite(driver.distance) && driver.distance <= 25)
+        .sort((a, b) => a.distance - b.distance);
+      const nearest = eligible[0];
+      if (!nearest) {
+        await client.query("COMMIT");
+        return null;
+      }
+
+      const assigned = await client.query(
+        `UPDATE rides
+         SET driver_id=$2,driver_name=$3,offer_expires_at=NOW()+INTERVAL '30 seconds'
+         WHERE id=$1 AND status='requested' AND driver_id IS NULL
+         RETURNING *`,
+        [rideId, nearest.id, nearest.name]
+      );
+      await client.query("COMMIT");
+      return assigned.rows[0] || null;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
-  const tried=Array.isArray(ride.dispatch_attempted_driver_ids)?ride.dispatch_attempted_driver_ids.map(String):[];
-  const eligible=candidates.filter(d=>!busy.has(String(d.id))&&!tried.includes(String(d.id))).map(d=>({...d,distance:distanceKm(+ride.pickup_latitude,+ride.pickup_longitude,+d.latitude,+d.longitude)})).filter(d=>d.distance<=25).sort((x,y)=>x.distance-y.distance);
-  const driver=eligible[0];if(!driver)return null;
-  if(pool)ride=(await pool.query(`UPDATE rides SET driver_id=$2,driver_name=$3,offer_expires_at=NOW()+INTERVAL '30 seconds' WHERE id=$1 AND status='requested' AND driver_id IS NULL RETURNING *`,[rideId,driver.id,driver.name])).rows[0]||null;
-  else{ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);if(ride){ride.driver_id=driver.id;ride.driver_name=driver.name;ride.offer_expires_at=new Date(Date.now()+30000).toISOString();}}
-  if(ride)
+
+  let ride = memoryRides.find(r =>
+    String(r.id) === String(rideId) && r.status === 'requested' && !r.driver_id
+  );
+  if (!ride || ride.pickup_latitude == null || ride.pickup_longitude == null) return null;
+  const busy = new Set();
+  memoryRides.filter(r => r.driver_id &&
+    (['accepted','started'].includes(r.status) ||
+     (r.status === 'requested' && r.offer_expires_at &&
+      new Date(r.offer_expires_at).getTime() > Date.now()))
+  ).forEach(r => busy.add(String(r.driver_id)));
+  const candidates = memoryDrivers.filter(d =>
+    d.status === 'active' && d.kyc_status === 'approved' && d.is_online &&
+    d.latitude != null && d.longitude != null &&
+    Date.now() - new Date(d.location_updated_at || 0).getTime() < 90000 &&
+    String(d.vehicle_type).toLowerCase() === 'bike'
+  );
+  const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
+    ? ride.dispatch_attempted_driver_ids.map(String) : [];
+  const eligible = candidates
+    .filter(d => !busy.has(String(d.id)) && !tried.includes(String(d.id)))
+    .map(d => ({
+      ...d,
+      distance: distanceKm(
+        Number(ride.pickup_latitude), Number(ride.pickup_longitude),
+        Number(d.latitude), Number(d.longitude)
+      )
+    }))
+    .filter(d => Number.isFinite(d.distance) && d.distance <= 25)
+    .sort((a, b) => a.distance - b.distance);
+  const nearest = eligible[0];
+  if (!nearest) return null;
+  ride = memoryRides.find(r =>
+    String(r.id) === String(rideId) && r.status === 'requested' && !r.driver_id
+  );
+  if (!ride) return null;
+  ride.driver_id = nearest.id;
+  ride.driver_name = nearest.name;
+  ride.offer_expires_at = new Date(Date.now() + 30000).toISOString();
   return ride;
 }
 
