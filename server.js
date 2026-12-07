@@ -23,6 +23,7 @@ let pool = null;
 let memoryRides = [];
 let memoryDrivers = [];
 let memoryWithdrawals = [];
+let memorySupportTickets = [];
 const memoryRideTokens = new Map();
 
 const loginAttempts = new Map();
@@ -319,6 +320,17 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS is_fragile BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
+  await pool.query(`CREATE TABLE IF NOT EXISTS support_tickets (
+    id BIGSERIAL PRIMARY KEY,
+    ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+    customer_name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','resolved')),
+    admin_note TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
 }
 
 // Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
@@ -591,6 +603,82 @@ app.patch("/api/admin/withdrawals/:id", requireAdmin, async (req,res) => {
     console.error(error);
     res.status(500).json({error:"Could not update withdrawal request"});
   }
+});
+
+// =====================================
+// CUSTOMER SUPPORT TICKETS
+// =====================================
+app.post("/api/rides/:id/support", async (req,res) => {
+  const rideId=String(req.params.id||"");
+  const token=String(req.headers["x-booking-token"]||"");
+  const category=String(req.body?.category||"").trim().slice(0,60);
+  const message=String(req.body?.message||"").trim().slice(0,1500);
+  if(!/^[0-9]+$/.test(rideId)) return res.status(400).json({error:"Invalid Booking ID"});
+  if(token.length<40||token.length>100) return res.status(403).json({error:"Booking access token जरूरी है।"});
+  if(!["captain","payment","safety","parcel","other"].includes(category)) return res.status(400).json({error:"कृपया complaint category चुनें।"});
+  if(message.length<10) return res.status(400).json({error:"कृपया कम से कम 10 अक्षरों में समस्या लिखें।"});
+  try {
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+    let ride=null;
+    if(pool){
+      const result=await pool.query(`SELECT r.id,r.customer_name,t.token_hash FROM rides r
+        JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`,[rideId]);
+      ride=result.rows[0];
+      if(!ride||!safeEqual(ride.token_hash||"",tokenHash)) return res.status(404).json({error:"Booking नहीं मिली या access token गलत है।"});
+      const saved=await pool.query(`INSERT INTO support_tickets (ride_id,customer_name,category,message)
+        VALUES ($1,$2,$3,$4) RETURNING id,ride_id,category,message,status,created_at`,
+        [rideId,ride.customer_name,category,message]);
+      return res.status(201).json({ok:true,ticket:saved.rows[0]});
+    }
+    ride=memoryRides.find(x=>String(x.id)===rideId);
+    if(!ride||!safeEqual(memoryRideTokens.get(rideId)||"",tokenHash)) return res.status(404).json({error:"Booking नहीं मिली या access token गलत है।"});
+    const ticket={id:Date.now(),ride_id:Number(rideId),customer_name:ride.customer_name,category,message,status:"open",admin_note:null,created_at:new Date().toISOString()};
+    memorySupportTickets.unshift(ticket);
+    return res.status(201).json({ok:true,ticket});
+  } catch(error){console.error("Support ticket create error:",error);res.status(500).json({error:"Complaint दर्ज नहीं हो पाई।"});}
+});
+
+app.get("/api/rides/:id/support", async (req,res) => {
+  const rideId=String(req.params.id||""),token=String(req.headers["x-booking-token"]||"");
+  if(!/^[0-9]+$/.test(rideId)||token.length<40||token.length>100) return res.status(403).json({error:"Booking access token जरूरी है।"});
+  try{
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+    if(pool){
+      const access=await pool.query("SELECT token_hash FROM ride_customer_tokens WHERE ride_id=$1",[rideId]);
+      if(!access.rows[0]||!safeEqual(access.rows[0].token_hash,tokenHash)) return res.status(404).json({error:"Booking access नहीं मिला।"});
+      const result=await pool.query("SELECT id,ride_id,category,message,status,admin_note,created_at,updated_at FROM support_tickets WHERE ride_id=$1 ORDER BY created_at DESC",[rideId]);
+      return res.json(result.rows);
+    }
+    if(!memoryRides.some(x=>String(x.id)===rideId)||!safeEqual(memoryRideTokens.get(rideId)||"",tokenHash)) return res.status(404).json({error:"Booking access नहीं मिला।"});
+    return res.json(memorySupportTickets.filter(x=>String(x.ride_id)===rideId));
+  }catch(error){console.error(error);res.status(500).json({error:"Complaints लोड नहीं हो सकीं।"});}
+});
+
+app.get("/api/admin/support", requireAdmin, async (_req,res)=>{
+  try{
+    if(pool){
+      const result=await pool.query(`SELECT id,ride_id,customer_name,category,message,status,admin_note,created_at,updated_at
+        FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC LIMIT 300`);
+      return res.json(result.rows);
+    }
+    return res.json(memorySupportTickets);
+  }catch(error){console.error(error);res.status(500).json({error:"Support tickets लोड नहीं हो सके।"});}
+});
+
+app.patch("/api/admin/support/:id", requireAdmin, async (req,res)=>{
+  const id=String(req.params.id||""),status=String(req.body?.status||""),note=String(req.body?.admin_note||"").trim().slice(0,1000);
+  if(!/^[0-9]+$/.test(id)||!["open","in_progress","resolved"].includes(status)) return res.status(400).json({error:"Invalid support update"});
+  try{
+    if(pool){
+      const result=await pool.query("UPDATE support_tickets SET status=$2,admin_note=$3,updated_at=NOW() WHERE id=$1 RETURNING id,status,admin_note,updated_at",[id,status,note||null]);
+      if(!result.rowCount)return res.status(404).json({error:"Ticket नहीं मिला।"});
+      return res.json({ok:true,ticket:result.rows[0]});
+    }
+    const ticket=memorySupportTickets.find(x=>String(x.id)===id);
+    if(!ticket)return res.status(404).json({error:"Ticket नहीं मिला।"});
+    Object.assign(ticket,{status,admin_note:note||null,updated_at:new Date().toISOString()});
+    return res.json({ok:true,ticket});
+  }catch(error){console.error(error);res.status(500).json({error:"Support ticket update नहीं हुआ।"});}
 });
 
 // =====================================
