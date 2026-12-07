@@ -310,7 +310,7 @@ async function showCaptainRideHistory(captainId){
         <td>${escapeHTML(ride.payment_status||"—")}</td>
         <td>${ride.driver_latitude!=null&&ride.driver_longitude!=null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">Last GPS</a>':"—"}</td>
       </tr>`}).join(""):'<tr><td colspan="12">No rides found for this Captain.</td></tr>';
-  }catch(error){host.innerHTML='<tr><td colspan="10">'+escapeHTML(error.message)+'</td></tr>';}
+  }catch(error){host.innerHTML='<tr><td colspan="12">'+escapeHTML(error.message)+'</td></tr>';}
 }
 
 function renderRides() {
