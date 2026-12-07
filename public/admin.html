@@ -38,6 +38,10 @@ th{background:#eff6ff}
 .assign-box select{min-width:170px;margin:3px 0}
 .assigned{color:#15803d;font-weight:bold}
 .small-text{font-size:12px;color:#64748b}
+.admin-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:14px 0}
+.admin-nav button{margin:0;padding:12px 6px;background:#eff6ff;color:#0759c7;font-size:13px}
+.admin-nav button.active{background:#0759c7;color:#fff}
+.admin-panel.hidden{display:none}
 </style>
 </head>
 <body>
@@ -63,8 +67,13 @@ th{background:#eff6ff}
 <button id="logoutBtn" class="danger">Logout</button>
 <p id="updatedAt"></p>
 </div>
+<nav class="admin-nav" aria-label="Admin Navigation">
+ <button type="button" data-admin-view="dashboard" class="active">📊 Dashboard</button>
+ <button type="button" data-admin-view="rides">🏍️ Rides</button>
+ <button type="button" data-admin-view="captains">🤝 Captains</button>
+</nav>
 
-<div class="cards">
+<div class="cards admin-panel" data-admin-panel="dashboard">
 <div class="card"><small>Total Rides</small><h2 id="total">0</h2></div>
 <div class="card"><small>Pending</small><h2 id="requested">0</h2></div>
 <div class="card"><small>Accepted</small><h2 id="accepted">0</h2></div>
@@ -74,7 +83,7 @@ th{background:#eff6ff}
 <div class="card"><small>Total Earnings</small><h2 id="earnings">₹0</h2></div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <h2>🟠 Ongoing Rides — अलग सेक्शन</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Booking ID</th><th>Captain</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>Fare</th><th>Live GPS</th></tr></thead>
@@ -82,7 +91,7 @@ th{background:#eff6ff}
 </table></div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <h2>Captain-wise Ride Performance</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Status</th></tr></thead>
@@ -90,7 +99,7 @@ th{background:#eff6ff}
 </table></div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel hidden" data-admin-panel="rides" style="margin-top:20px">
 <h2>All Ride Bookings</h2>
 <div class="table-wrap">
 <table>
@@ -107,7 +116,7 @@ th{background:#eff6ff}
 </div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
 <div class="section-title">
 <h2>💸 Captain Withdrawal Requests</h2>
 <button class="secondary" id="refreshWithdrawalsBtn">Refresh Withdrawals</button>
@@ -121,7 +130,7 @@ th{background:#eff6ff}
 </div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
 <div class="section-title">
 <h2>Driver Management</h2>
 <button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
@@ -188,9 +197,16 @@ async function api(url, options = {}) {
   return data;
 }
 
+function showAdminView(view){
+  document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
+  document.querySelectorAll("[data-admin-view]").forEach(button=>button.classList.toggle("active",button.dataset.adminView===view));
+}
+document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>showAdminView(button.dataset.adminView)));
+
 function showDashboard() {
   $("loginPanel").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
+  showAdminView("dashboard");
 }
 
 function showLogin() {
