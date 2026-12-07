@@ -389,7 +389,8 @@ async function initDb() {
 
 // Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
 async function verifyFirebaseCustomerToken(idToken) {
- const apiKey = "AIzaSyB7-WrxDlWROMVZkPdtdMLqYgPwmNqfrJc";
+ const firebaseConfig=JSON.parse(process.env.FIREBASE_WEB_CONFIG||"{}");
+ const apiKey = firebaseConfig.apiKey || process.env.FIREBASE_API_KEY || "AIzaSyB7-WrxDlWROMVZkPdtdMLqYgPwmNqfrJc";
  const response = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + apiKey, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -1108,6 +1109,13 @@ async function readAppSettings(){
   const result=await pool.query("SELECT settings FROM app_settings WHERE id=1");
   return {...memoryAppSettings,...(result.rows[0]?.settings||{})};
 }
+app.get("/api/public/firebase-config",(_req,res)=>{
+  try {
+    const config=JSON.parse(process.env.FIREBASE_WEB_CONFIG||"null");
+    if(!config||!config.apiKey||!config.authDomain||!config.projectId||!config.appId)return res.json({enabled:false});
+    return res.json({enabled:true,config});
+  } catch(_error) { return res.json({enabled:false}); }
+});
 app.get("/api/public/settings",async(_req,res)=>{
   try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.per_km_fare??5),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
@@ -2129,7 +2137,7 @@ app.post("/api/rides", async (req, res) => {
     if (!/^\+91[6-9]\d{9}$/.test(customerPhone)) {
       return res.status(400).json({ error: "कृपया सही 10 अंकों का मोबाइल नंबर डालें।" });
     }
-    if (process.env.CUSTOMER_OTP_REQUIRED === "true") {
+    if (process.env.CUSTOMER_OTP_REQUIRED === "true" || Boolean(process.env.FIREBASE_WEB_CONFIG)) {
       const authHeader = String(req.headers.authorization || "");
       const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
       if (!idToken) return res.status(401).json({ error: "Booking से पहले मोबाइल OTP verify करें।" });
