@@ -267,6 +267,8 @@ async function initDb() {
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_front TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_back TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS selfie_photo TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS aadhaar_front TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS aadhaar_back TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_selfie TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_selfie_date TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_verification_status TEXT");
@@ -371,7 +373,7 @@ async function allDrivers() {
     const result = await pool.query(
       `SELECT id, name, phone, vehicle_type,
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
-       number_plate_photo, dl_front, dl_back, selfie_photo,
+       number_plate_photo, dl_front, dl_back, selfie_photo, aadhaar_front, aadhaar_back,
        daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
        FROM drivers ORDER BY created_at DESC`
     );
@@ -1037,16 +1039,16 @@ app.post("/api/driver/kyc", requireDriver, async (req, res) => {
   try {
     const vehicleNumber=String(req.body?.vehicle_number||"").trim().toUpperCase();
     if(!/^[A-Z0-9 -]{5,15}$/.test(vehicleNumber)) return res.status(400).json({error:"Bike registration number सही दर्ज करें।"});
-    const fields = ["rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"];
+    const fields = ["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"];
     const docs = {};
     for (const field of fields) {
       const value = req.body?.[field];
-      if (!validKycImage(value)) return res.status(400).json({error:"सभी 6 साफ फोटो अपलोड करें। हर फोटो JPG/PNG/WebP हो और 1.8 MB से कम हो।"});
+      if (!validKycImage(value)) return res.status(400).json({error:"सभी 8 साफ फोटो अपलोड करें। हर फोटो JPG/PNG/WebP हो और 1.8 MB से कम हो।"});
       docs[field] = value;
     }
     if (pool) {
-      const result = await pool.query("UPDATE drivers SET vehicle_number=$2,rc_front=$3,rc_back=$4,number_plate_photo=$5,dl_front=$6,dl_back=$7,selfie_photo=$8,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
-        [req.driverId,vehicleNumber,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
+      const result = await pool.query("UPDATE drivers SET vehicle_number=$2,aadhaar_front=$3,aadhaar_back=$4,rc_front=$5,rc_back=$6,number_plate_photo=$7,dl_front=$8,dl_back=$9,selfie_photo=$10,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
+        [req.driverId,vehicleNumber,docs.aadhaar_front,docs.aadhaar_back,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
       if (!result.rowCount) return res.status(404).json({error:"Driver account नहीं मिला।"});
       return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
     }
@@ -1067,13 +1069,13 @@ app.patch("/api/admin/drivers/:id/kyc", requireAdmin, async (req,res) => {
     const note=String(req.body?.note||"").trim().slice(0,500);
     if(!/^[0-9]+$/.test(id)||!["approved","rejected"].includes(status)) return res.status(400).json({error:"Invalid KYC decision"});
     if(pool){
-      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND ($2='rejected' OR (rc_front IS NOT NULL AND rc_back IS NOT NULL AND number_plate_photo IS NOT NULL AND dl_front IS NOT NULL AND dl_back IS NOT NULL AND selfie_photo IS NOT NULL)) RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
+      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND ($2='rejected' OR (aadhaar_front IS NOT NULL AND aadhaar_back IS NOT NULL AND rc_front IS NOT NULL AND rc_back IS NOT NULL AND number_plate_photo IS NOT NULL AND dl_front IS NOT NULL AND dl_back IS NOT NULL AND selfie_photo IS NOT NULL)) RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
       if(!result.rowCount)return res.status(404).json({error:"Driver not found"});
       return res.json({ok:true,driver:result.rows[0]});
     }
     const driver=await getDriver(id);
     if(!driver)return res.status(404).json({error:"Driver not found"});
-    if(status==="approved"&&["rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(key=>!driver[key]))return res.status(409).json({error:"सभी KYC documents upload होने के बाद ही approve कर सकते हैं।"});
+    if(status==="approved"&&["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(key=>!driver[key]))return res.status(409).json({error:"सभी KYC documents upload होने के बाद ही approve कर सकते हैं।"});
     Object.assign(driver,{kyc_status:status,kyc_note:note||null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
     return res.json({ok:true,driver:{id:driver.id,kyc_status:status,kyc_note:driver.kyc_note}});
   }catch(error){console.error(error);res.status(500).json({error:"KYC status update failed"});}
