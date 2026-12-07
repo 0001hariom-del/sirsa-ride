@@ -129,6 +129,27 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .permission-primary{background:#1455d9;color:#fff}
 .permission-secondary{background:#eef2f8;color:#26364d}
 
+
+/* MINIMAL SIRSA–ELLENABAD BOOKING UI */
+#bookingCard{padding:13px 12px 18px}
+#bookingCard .booking-screen-head{padding:9px 11px;margin-bottom:9px}
+#bookingCard h2{font-size:17px;margin:4px 0 3px}
+#bookingCard .section-sub{margin:0 0 10px;font-size:11px}
+#bookingCard form>div:first-child,#bookingCard #parcelFields{display:none!important}
+#bookingCard label.booking-field-label{margin:11px 0 5px;font-size:12px}
+#bookingCard #customerName,#bookingCard #customerPhone{padding:11px 12px}
+#bookingCard #customerProfileStatus,#bookingCard form>p.muted[aria-live="polite"]{font-size:10px;margin:4px 0}
+#bookingCard .pickup-auto,#bookingCard .pickup-nearby,#bookingCard .vehicle,#bookingCard .address-tools{display:none!important}
+#bookingCard input#pickup,#bookingCard input#dropoff{padding:12px;border-radius:11px;font-size:13px}
+#bookingCard .map-toggle{width:100%;margin-top:7px;padding:9px 11px;text-align:center}
+#bookingCard #pickupMap,#bookingCard #dropMap{height:155px;margin-top:7px;border-radius:11px}
+#bookingCard .pickup-info{font-size:10px;margin-top:5px}
+#bookingCard .fare{margin-top:10px;padding:10px 12px}
+#bookingCard .fare strong{font-size:20px}
+#bookingCard #fareBreakdown,#bookingCard form>p.muted:not([aria-live="polite"]){font-size:10px;margin:5px 0}
+#bookingCard #bookBtn{margin-top:11px;padding:14px;position:static}
+#bookingCard #pickupSuggestions:empty,#bookingCard #dropSuggestions:empty{display:none}
+#bookingCard .drop-suggestion{padding:9px 10px;font-size:11px}
 </style>
 </head>
 <body>
@@ -206,8 +227,8 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 
  <div class="card hidden" id="bookingCard">
   <div class="booking-screen-head"><div><strong>🏍️ SIRSA RIDE</strong><small>अपनी सवारी • अपना शहर • अपना ऐप</small></div><div class="booking-mark">📍</div></div>
-  <h2>अपनी Ride बुक करें</h2>
-  <p class="section-sub">Pickup GPS से अपने आप आएगी। Drop Location चुनें और बुक करें।</p>
+  <h2>Bike Taxi बुक करें</h2>
+  <p class="section-sub">Pickup और Drop लिखें — Sirsa से Ellenabad तक।</p>
 
   <form id="bookingForm">
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px">
@@ -238,30 +259,18 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <p class="muted" aria-live="polite">अभी booking के लिए मोबाइल नंबर जरूरी है। OTP verification बाद में जोड़ी जाएगी।</p>
    <p class="muted" id="customerProfileStatus" aria-live="polite">पहली बार नाम और मोबाइल सेव करें — अगली बार अपने आप भर जाएंगे।</p>
 
-   <div class="map-label"><span>1</span> Pickup Location</div>
-   <input id="pickup" type="hidden" maxlength="250">
-   <div class="pickup-auto">
-    <div class="pickup-auto-icon">📍</div>
-    <div class="pickup-auto-copy"><strong>आपकी Current Location</strong><div id="pickupAutoLabel" class="muted">GPS Location अपने आप पता की जा रही है...</div></div>
-    <button class="secondary" type="button" id="changePickupBtn">बदलें</button>
+   <label class="booking-field-label" for="pickup">📍 Pickup Location</label>
+   <input id="pickup" maxlength="250" required autocomplete="off" placeholder="Pickup खोजें — जैसे Sirsa, Ellenabad">
+   <div id="pickupSuggestions"></div>
+   <div id="pickupAdvancedControls">
+    <button class="secondary map-toggle" type="button" id="togglePickupMapBtn">🗺️ Map पर Pin चुनें</button>
+    <div id="pickupMapPanel" class="hidden"><div id="pickupMap"></div><div class="pickup-info" id="pickupInfo">Sirsa–Ellenabad क्षेत्र में Pin चुनें।</div><div id="pickupNearbyPlaces" class="pickup-nearby hidden"></div></div>
    </div>
-   <div id="pickupAdvancedControls" class="hidden">
-    <div class="address-tools"><button class="secondary" type="button" id="pickupVoiceBtn">🎙️ बोलकर लिखें</button><button class="secondary" type="button" id="currentLocationBtn">📍 Current Location</button><button class="secondary" type="button" id="togglePickupMapBtn">🗺️ Map से चुनें</button></div><div id="pickupSuggestions"></div>
-    <div id="pickupMapPanel" class="hidden">
-     <div id="pickupMap"></div>
-     <div class="pickup-info" id="pickupInfo">Map पर Pin खिसकाकर Pickup Location बदलें।</div>
-     <div id="pickupNearbyPlaces" class="pickup-nearby" aria-live="polite"></div>
-    </div>
-   </div>
-
-   <div class="map-label"><span>2</span> Drop Location</div>
-   <input id="dropoff" maxlength="250" required autocomplete="street-address" placeholder="Drop address टाइप करें या Map से Pin चुनें">
-   <div class="address-tools"><button class="secondary" type="button" id="dropVoiceBtn">🎙️ बोलकर लिखें</button><button class="secondary" type="button" id="toggleDropMapBtn">🗺️ Map से Drop चुनें</button></div><div id="dropSuggestions"></div>
-   <div id="dropMapPanel" class="hidden">
-    <div id="dropMap"></div>
-    <div class="pickup-info" id="dropoffInfo">Drop Map पर टैप करें या Pin खींचकर मंजिल चुनें।</div>
-   </div>
-
+   <label class="booking-field-label" for="dropoff">🏁 Drop Location</label>
+   <input id="dropoff" maxlength="250" required autocomplete="off" placeholder="Drop खोजें — जैसे Ellenabad, Sirsa">
+   <div id="dropSuggestions"></div>
+   <button class="secondary map-toggle" type="button" id="toggleDropMapBtn">🗺️ Map पर Drop Pin चुनें</button>
+   <div id="dropMapPanel" class="hidden"><div id="dropMap"></div><div class="pickup-info" id="dropoffInfo">Sirsa–Ellenabad क्षेत्र में Drop Pin चुनें।</div></div>
    <div class="vehicle">
     <div class="vehicle-icon">🏍️</div>
     <div class="vehicle-copy"><strong>Bike Taxi</strong><div class="muted">Sirsa Ride Bike Service</div></div>
@@ -343,6 +352,9 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 <script>
 const $ = id => document.getElementById(id);
 const SIRSA = [29.5349,75.0288];
+const SIRSA_CORRIDOR_CENTER = [29.49,74.84];
+const SIRSA_CORRIDOR_BOUNDS = [[29.30,74.55],[29.68,75.15]];
+function isSirsaCorridor(lat,lng){return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=29.30&&lat<=29.68&&lng>=74.55&&lng<=75.15;}
 
 let pickupMap = null;
 let pickupMarker = null;
@@ -382,7 +394,7 @@ function statusInfo(status) {
 function setupPickupMap(){
  if(pickupMap || !window.L)return;
 
- pickupMap=L.map("pickupMap").setView(SIRSA,13);
+ pickupMap=L.map("pickupMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,10);
 
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
   maxZoom:19,
@@ -398,7 +410,7 @@ function setupPickupMap(){
 
 function setupDropMap(){
  if(dropoffMap||!window.L)return;
- dropoffMap=L.map("dropMap").setView(SIRSA,13);
+ dropoffMap=L.map("dropMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,10);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(dropoffMap);
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
@@ -439,11 +451,12 @@ function setDropoffPoint(lat,lng,reverse=true){
  }
 }
 async function geocodeAddress(query,seq,isPickup){
- const photon="https://photon.komoot.io/api/?limit=5&lang=en&lat=29.5349&lon=75.0288&q="+encodeURIComponent(query);
- const nominatim="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q="+encodeURIComponent(query);
+ const photon="https://photon.komoot.io/api/?limit=8&lang=en&lat=29.49&lon=74.84&bbox=74.55,29.30,75.15,29.68&q="+encodeURIComponent(query);
+  const nominatim="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=in&viewbox=74.55,29.68,75.15,29.30&bounded=1&q="+encodeURIComponent(query);
  let found=[];try{const r=await fetch(photon);if(r.ok){const d=await r.json();found=(d.features||[]).map(x=>({lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],display_name:[x.properties.name,x.properties.street,x.properties.city||x.properties.county,x.properties.state,x.properties.country].filter(Boolean).join(", ")}));}}catch(e){}
  if(!found.length){const r=await fetch(nominatim);if(!r.ok)throw Error("Search unavailable");found=await r.json();}
- if(seq!==(isPickup?pickupSearchSeq:dropoffSearchSeq))return null;return found;
+  found=found.filter(p=>isSirsaCorridor(Number(p.lat),Number(p.lon)));
+  if(seq!==(isPickup?pickupSearchSeq:dropoffSearchSeq))return null;return found;
 }
 function openPickupMap(){$("pickupMapPanel").classList.remove("hidden");$("togglePickupMapBtn").textContent="✕ Map बंद करें";setupPickupMap();setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),100);}
 function setPickupPoint(lat,lng){if(!pickupMap)return;const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
@@ -688,7 +701,7 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 });
 
 $("pickup").addEventListener("input",()=>{pickupCoords=null;clearTimeout(pickupSearchTimer);$("pickupInfo").textContent="Address लिखें — Map अपने आप उस जगह पर जाएगा।";pickupSearchTimer=setTimeout(searchPickupText,500);});
-$("dropoff").addEventListener("focus",openDropMap);
+$("dropoff").addEventListener("focus",()=>{});
 $("dropoff").addEventListener("input",()=>{
  dropoffCoords=null;
  clearTimeout(dropoffSearchTimer);
@@ -1213,11 +1226,9 @@ function openCustomerSection(section){
  if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
  if(section==="booking"){
   $("pickupAdvancedControls").classList.remove("hidden");
-  $("pickupMapPanel").classList.remove("hidden");
-  $("togglePickupMapBtn").textContent="✕ Map बंद करें";
-  setupPickupMap();
-  setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),180);
-  if(!pickupCoords)requestPickupGPS(false);
+   $("pickupMapPanel").classList.add("hidden");$("dropMapPanel").classList.add("hidden");
+   $("togglePickupMapBtn").textContent="🗺️ Map पर Pin चुनें";
+   $("toggleDropMapBtn").textContent="🗺️ Map पर Drop Pin चुनें";
  }
  if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
  if(section==="support"&&trackedRideId){$("supportRideId").value=trackedRideId;loadCustomerSupport();}if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
