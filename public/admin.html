@@ -35,7 +35,7 @@ th{background:#eff6ff}
 .driver-form input,.driver-form select{margin:5px 0}
 .section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .small-text{font-size:12px;color:#64748b}
-.admin-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:14px 0}
+.admin-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:14px 0}
 .admin-nav button{margin:0;padding:12px 6px;background:#eff6ff;color:#0759c7;font-size:13px}
 .admin-nav button.active{background:#0759c7;color:#fff}
 .admin-panel.hidden{display:none}
@@ -82,6 +82,7 @@ th{background:#eff6ff}
  <button type="button" data-admin-view="rides">🏍️ Rides</button>
  <button type="button" data-admin-view="captains">🤝 Captains</button>
  <button type="button" data-admin-view="support">🛟 Support</button>
+ <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
 </nav>
 
@@ -132,6 +133,21 @@ th{background:#eff6ff}
 </div>
 </div>
 
+<div class="panel admin-panel hidden" data-admin-panel="referrals" style="margin-top:20px">
+ <div class="section-title"><h2>🎁 Refer & Earn — Admin Report</h2><button class="secondary" id="refreshReferralsBtn">Refresh Referrals</button></div>
+ <p class="small-text">हर सफल referral पर ₹50 Sirsa Ride booking-only credit है। Withdrawal नहीं। Reward तभी मान्य होगा जब पहली ride पूरी और payment verified हो।</p>
+ <div class="cards" style="margin:14px 0">
+  <div class="card"><small>Total Referrals</small><h2 id="refTotal">0</h2></div>
+  <div class="card"><small>Pending</small><h2 id="refPending">0</h2></div>
+  <div class="card"><small>Successful</small><h2 id="refSuccessful">0</h2></div>
+  <div class="card"><small>Rejected</small><h2 id="refRejected">0</h2></div>
+  <div class="card"><small>Rewards Issued</small><h2 id="refIssued">₹0</h2></div>
+  <div class="card"><small>Wallet Liability</small><h2 id="refLiability">₹0</h2></div>
+  <div class="card"><small>Rewards Redeemed</small><h2 id="refRedeemed">₹0</h2></div>
+ </div>
+ <div class="table-wrap"><table style="min-width:950px"><thead><tr><th>Referral ID</th><th>Code</th><th>Referrer Mobile</th><th>Referred Mobile</th><th>Status</th><th>Reward</th><th>First Ride</th><th>Referrer Wallet</th><th>Created</th><th>Rewarded</th></tr></thead><tbody id="referralsBody"><tr><td colspan="10">Loading referrals...</td></tr></tbody></table></div>
+ <p class="small-text">यह रिपोर्ट referral claims और wallet ledger से डेटा पढ़ती है। Referral earning / redemption customer flow अलग से enable होने पर यहाँ वास्तविक entries आएँगी।</p>
+</div>
 <div class="panel admin-panel hidden" data-admin-panel="settings" style="margin-top:20px">
  <div class="section-title"><h2>⚙️ App & Service Settings</h2><button class="secondary" id="reloadSettingsBtn">Reload</button></div>
  <p class="small-text">इन settings का असर नई bookings पर होगा। पुरानी bookings का fare नहीं बदलेगा। Commission Captain को नहीं दिखाया जाता।</p>
@@ -482,6 +498,24 @@ async function loadSupport(){
   });
  }catch(error){$("supportBody").innerHTML='<tr><td colspan="7">'+escapeHTML(error.message)+'</td></tr>';}
 }
+async function loadReferralReport(){
+ try{
+  const data=await api("/api/admin/referrals");
+  const s=data.summary||{};
+  const money=n=>"₹"+Number(n||0).toLocaleString("en-IN");
+  $("refTotal").textContent=Number(s.total||0);
+  $("refPending").textContent=Number(s.pending||0);
+  $("refSuccessful").textContent=Number(s.successful||0);
+  $("refRejected").textContent=Number(s.rejected||0);
+  $("refIssued").textContent=money(s.rewards_issued);
+  $("refLiability").textContent=money(s.wallet_liability);
+  $("refRedeemed").textContent=money(s.rewards_redeemed);
+  const host=$("referralsBody");
+  host.innerHTML=data.referrals?.length?data.referrals.map(x=>'<tr><td>#'+escapeHTML(x.id)+'</td><td>'+escapeHTML(x.referral_code)+'</td><td>'+escapeHTML(x.referrer_phone)+'</td><td>'+escapeHTML(x.referred_phone)+'</td><td>'+escapeHTML(x.status)+'</td><td>'+money(x.reward_amount)+'</td><td>'+(x.qualifying_ride_id?'#'+escapeHTML(x.qualifying_ride_id):'—')+'</td><td>'+money(x.wallet_balance)+'</td><td>'+escapeHTML(x.created_at?new Date(x.created_at).toLocaleString("en-IN"):"—")+'</td><td>'+escapeHTML(x.rewarded_at?new Date(x.rewarded_at).toLocaleString("en-IN"):"—")+'</td></tr>').join(""):'<tr><td colspan="10">अभी कोई referral record नहीं है।</td></tr>';
+ }catch(e){$("referralsBody").innerHTML='<tr><td colspan="10">'+escapeHTML(e.message)+'</td></tr>';}
+}
+$("refreshReferralsBtn").addEventListener("click",loadReferralReport);
+
 async function loadDashboard() {
   try {
     const [summary, rides, drivers, stats] = await Promise.all([
@@ -512,6 +546,7 @@ async function loadDashboard() {
     await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings()]);
     await loadSupport();
     await loadSettings();
+    await loadReferralReport();
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
