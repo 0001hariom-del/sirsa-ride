@@ -423,18 +423,8 @@ async function loadRides(){
         p.appendChild(document.createTextNode(value ?? "—"));
         card.appendChild(p);
       });
-
-      if(ride.customer_phone && ["requested","accepted","started"].includes(ride.status)){
-        const phone=String(ride.customer_phone).replace(/[^+0-9]/g,"");
-        if(/^\+?\d{10,15}$/.test(phone)){
-          const callButton=document.createElement("a");
-          callButton.href="tel:"+phone;
-          callButton.textContent="📞 Call Customer";
-          callButton.setAttribute("aria-label","Call customer "+phone);
-          callButton.style.cssText="display:inline-block;margin:8px 6px 8px 0;padding:11px 16px;border-radius:8px;background:#15803d;color:white;font-weight:bold;text-decoration:none";
-          card.appendChild(callButton);
-        }
-      }
+      // Customer phone numbers are intentionally hidden in the Captain Portal,
+      // including active rides and ride history.
 
       if(ride.created_at){
         const bookedAt=new Date(ride.created_at);
