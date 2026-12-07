@@ -1443,7 +1443,23 @@ async function sendCustomerOtp(){
  const name=signup?$("signupName").value.trim():(JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").name||"Customer");
  if(!/^[6-9]\d{9}$/.test(phone)){ $("authMessage").className="auth-message error";$("authMessage").textContent="सही 10 अंकों का मोबाइल नंबर डालें।";return; }
  if(signup&&name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="अपना पूरा नाम लिखें।";return;}
- if(!firebaseConfig){const ok=await loadFirebaseAuthConfig();if(!ok){$("authMessage").className="auth-message error";$("authMessage").textContent="SMS OTP अभी चालू नहीं है। Firebase Billing और Web Config setup बाकी है।";return;}}
+ if(!firebaseConfig){
+  const ok=await loadFirebaseAuthConfig();
+  if(!ok){
+   $("authFoot").textContent="अभी अस्थायी device login है; OTP चालू होने तक Referral Wallet locked रहेगा।";
+   if(signup){
+    if(name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="अपना पूरा नाम लिखें।";return;}
+    const profile={customerId:"SR-"+Math.random().toString(36).slice(2,8).toUpperCase(),name,phone};
+    try{localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}catch(e){$("authMessage").textContent="Profile सेव नहीं हो पाया।";return;}
+    $("authMessage").className="auth-message success";$("authMessage").textContent="अस्थायी device profile बना। मोबाइल OTP अभी verified नहीं है।";showCustomerApp(profile);
+   }else{
+    let profile=null;try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");}catch(e){}
+    if(phone.length!==10||!profile||normalizeCustomerPhone(profile.phone)!==phone){$("authMessage").className="auth-message error";$("authMessage").textContent="इस device पर अकाउंट नहीं मिला। Sign Up करें।";return;}
+    $("authMessage").className="auth-message success";$("authMessage").textContent="अस्थायी device login। OTP verified नहीं है।";showCustomerApp(profile);
+   }
+   return;
+  }
+ }
  try{
   pendingCustomerName=name;
   if(firebaseRecaptcha){try{firebaseRecaptcha.clear();}catch(e){}firebaseRecaptcha=null;}
