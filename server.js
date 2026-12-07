@@ -587,7 +587,8 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
           COUNT(*) FILTER (WHERE status='started')::int AS started,
           COUNT(*) FILTER (WHERE status='completed')::int AS completed,
           COUNT(*) FILTER (WHERE status='cancelled')::int AS cancelled,
-          COALESCE(SUM(fare) FILTER (WHERE status='completed'),0)::int AS earnings
+          COALESCE(SUM(fare) FILTER (WHERE status='completed'),0)::int AS earnings,
+          COALESCE(SUM(route_distance_km) FILTER (WHERE status='completed'),0)::numeric(12,2) AS total_km
         FROM rides
       `);
 
@@ -601,7 +602,8 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
       started: 0,
       completed: 0,
       cancelled: 0,
-      earnings: 0
+      earnings: 0,
+      total_km: 0
     };
 
     for (const ride of memoryRides) {
@@ -611,6 +613,7 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
 
       if (ride.status === "completed") {
         summary.earnings += Number(ride.fare || 0);
+        summary.total_km += Number(ride.route_distance_km || 0);
       }
     }
 
@@ -630,7 +633,8 @@ app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
           COUNT(r.id) FILTER (WHERE r.status='completed')::int AS completed_rides,
           COUNT(r.id) FILTER (WHERE r.status='cancelled')::int AS cancelled_rides,
           COUNT(r.id) FILTER (WHERE r.status='started')::int AS ongoing_rides,
-          COUNT(r.id) FILTER (WHERE r.created_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today_rides
+          COUNT(r.id) FILTER (WHERE r.created_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today_rides,
+          COALESCE(SUM(r.route_distance_km) FILTER (WHERE r.status='completed'),0)::numeric(12,2) AS total_km
         FROM drivers d LEFT JOIN rides r ON r.driver_id=d.id
         GROUP BY d.id,d.name,d.status,d.is_online
         ORDER BY total_rides DESC,d.name ASC
@@ -646,7 +650,8 @@ app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
         completed_rides:own.filter(r=>r.status==="completed").length,
         cancelled_rides:own.filter(r=>r.status==="cancelled").length,
         ongoing_rides:own.filter(r=>r.status==="started").length,
-        today_rides:own.filter(r=>r.created_at && new Date(r.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})===today).length
+        today_rides:own.filter(r=>r.created_at && new Date(r.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})===today).length,
+        total_km:own.filter(r=>r.status==="completed").reduce((sum,r)=>sum+Number(r.route_distance_km||0),0)
       };
     });
     res.json(stats);
