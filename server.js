@@ -468,7 +468,8 @@ async function dispatchRideNow(rideId) {
   memoryRides.filter(r => r.driver_id &&
     (['accepted','started'].includes(r.status) ||
      (r.status === 'requested' && r.offer_expires_at &&
-      new Date(r.offer_expires_at).getTime() > Date.now()))
+      new Date(r.offer_expires_at).getTime() > Date.now()) ||
+     (r.status === 'completed' && !['paid','cash_collected_customer_confirmed'].includes(String(r.payment_status || 'unpaid'))))
   ).forEach(r => busy.add(String(r.driver_id)));
   const candidates = memoryDrivers.filter(d =>
     d.status === 'active' && d.kyc_status === 'approved' && d.is_online &&
