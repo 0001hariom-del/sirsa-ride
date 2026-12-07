@@ -24,6 +24,7 @@ let memoryRides = [];
 let memoryDrivers = [];
 let memoryWithdrawals = [];
 let memorySupportTickets = [];
+let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:99, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
 
 const loginAttempts = new Map();
@@ -333,6 +334,8 @@ async function initDb() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id=1), settings JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
 }
 
 // Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
@@ -681,6 +684,39 @@ app.patch("/api/admin/support/:id", requireAdmin, async (req,res)=>{
     Object.assign(ticket,{status,admin_note:note||null,updated_at:new Date().toISOString()});
     return res.json({ok:true,ticket});
   }catch(error){console.error(error);res.status(500).json({error:"Support ticket update नहीं हुआ।"});}
+});
+
+// =====================================
+// ADMIN APP SETTINGS
+// =====================================
+async function readAppSettings(){
+  if(!pool)return {...memoryAppSettings};
+  const result=await pool.query("SELECT settings FROM app_settings WHERE id=1");
+  return {...memoryAppSettings,...(result.rows[0]?.settings||{})};
+}
+app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
+  try{return res.json(await readAppSettings());}
+  catch(error){console.error(error);return res.status(500).json({error:"Settings load नहीं हुईं।"});}
+});
+app.patch("/api/admin/settings",requireAdmin,async(req,res)=>{
+  const body=req.body||{};
+  const next={...await readAppSettings()};
+  if(body.bike_enabled!==undefined){if(typeof body.bike_enabled!=="boolean")return res.status(400).json({error:"Bike service setting invalid"});next.bike_enabled=body.bike_enabled;}
+  if(body.parcel_enabled!==undefined){if(typeof body.parcel_enabled!=="boolean")return res.status(400).json({error:"Parcel service setting invalid"});next.parcel_enabled=body.parcel_enabled;}
+  for(const key of ["base_fare","per_km_fare"]){
+    if(body[key]!==undefined){const n=Number(body[key]);if(!Number.isFinite(n)||n<0||n>10000)return res.status(400).json({error:"Fare 0 से 10000 के बीच रखें।"});next[key]=Math.round(n);}
+  }
+  if(body.platform_commission_percent!==undefined&&Number(body.platform_commission_percent)!==15)return res.status(400).json({error:"Platform commission अभी 15% पर निर्धारित है।"});
+  if(body.service_areas!==undefined){
+    const areas=Array.isArray(body.service_areas)?body.service_areas.map(x=>String(x).trim()).filter(Boolean).slice(0,20):String(body.service_areas).split(",").map(x=>x.trim()).filter(Boolean).slice(0,20);
+    if(!areas.length||areas.some(x=>x.length>60))return res.status(400).json({error:"कम से कम एक valid service area दर्ज करें।"});
+    next.service_areas=areas;
+  }
+  try{
+    memoryAppSettings=next;
+    if(pool)await pool.query("INSERT INTO app_settings (id,settings,updated_at) VALUES (1,$1::jsonb,NOW()) ON CONFLICT (id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=NOW()",[JSON.stringify(next)]);
+    return res.json({ok:true,settings:next});
+  }catch(error){console.error(error);return res.status(500).json({error:"Settings save नहीं हुईं।"});}
 });
 
 // =====================================
@@ -1697,6 +1733,9 @@ app.post("/api/rides", async (req, res) => {
     const isFragile = req.body?.is_fragile === true;
     const deliveryStops = Array.isArray(req.body?.delivery_stops) ? req.body.delivery_stops.map(x => String(x || "").trim()).filter(Boolean).slice(0, 5) : [];
     if (!["ride", "parcel"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
+    const activeSettings=await readAppSettings();
+    if(serviceType==="ride"&&!activeSettings.bike_enabled)return res.status(403).json({error:"Bike Taxi service फिलहाल बंद है।"});
+    if(serviceType==="parcel"&&!activeSettings.parcel_enabled)return res.status(403).json({error:"Parcel service फिलहाल बंद है।"});
     if (serviceType === "parcel") {
       if (!["documents", "food", "electronics", "fragile", "general", "other"].includes(packageCategory)) return res.status(400).json({ error: "Parcel category चुनें" });
       if (packageWeight !== null && (!Number.isFinite(packageWeight) || packageWeight <= 0 || packageWeight > 25)) return res.status(400).json({ error: "Bike parcel का वजन 25 KG तक होना चाहिए" });
@@ -1766,7 +1805,7 @@ app.post("/api/rides", async (req, res) => {
     const distanceMeters = routeData?.routes?.[0]?.distance;
     if (routeData.code !== "Ok" || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return res.status(400).json({ error: "इस Pickup और Drop के बीच सड़क का Route नहीं मिला।" });
     const routeDistanceKm = distanceMeters / 1000;
-    const calculatedFare = 15 + Math.max(0, Math.ceil(routeDistanceKm) - 1) * 5;
+    const calculatedFare = Number(activeSettings.base_fare ?? 99) + Math.max(0, Math.ceil(routeDistanceKm) - 1) * Number(activeSettings.per_km_fare ?? 5);
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
     let ride;
