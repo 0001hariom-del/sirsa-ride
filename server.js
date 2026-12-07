@@ -699,7 +699,7 @@ app.get("/api/admin/captains/:id/rides", requireAdmin, async (req,res) => {
   try {
     if(pool) {
       const result=await pool.query(
-        `SELECT id,customer_name,customer_phone,pickup,dropoff,
+        `SELECT id,customer_name,pickup,dropoff,
           pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
           driver_latitude,driver_longitude,driver_location_updated_at,
           route_distance_km,driver_name,driver_id,status,fare,payment_method,payment_status,
@@ -1385,7 +1385,7 @@ app.get("/api/driver/rides", requireDriver, async (req, res) => {
   try {
     if (pool) {
       const result = await pool.query(
-        `SELECT id,customer_name,customer_phone,pickup,dropoff,
+        `SELECT id,customer_name,pickup,dropoff,
          pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
          driver_name,driver_id,status,fare,payment_method,payment_status,created_at,offer_expires_at,
          service_type,package_category,package_weight_kg,package_dimensions,
