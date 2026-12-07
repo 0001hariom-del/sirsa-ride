@@ -83,6 +83,7 @@ th{background:#eff6ff}
 <div class="card"><small>Completed</small><h2 id="completed">0</h2></div>
 <div class="card"><small>Cancelled</small><h2 id="cancelled">0</h2></div>
 <div class="card"><small>Total Earnings</small><h2 id="earnings">₹0</h2></div>
+<div class="card"><small>Total Bike KM (Completed)</small><h2 id="totalKm">0 km</h2></div>
 </div>
 
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
@@ -96,8 +97,8 @@ th{background:#eff6ff}
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <h2>Captain-wise Ride Performance</h2>
 <div class="table-wrap"><table>
-<thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Status</th></tr></thead>
-<tbody id="captainStatsBody"><tr><td colspan="7">Loading...</td></tr></tbody>
+<thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Total Bike KM</th><th>Status</th></tr></thead>
+<tbody id="captainStatsBody"><tr><td colspan="8">Loading...</td></tr></tbody>
 </table></div>
 </div>
 
@@ -253,8 +254,8 @@ function renderOngoingRides() {
 
 function renderCaptainStats() {
   $("captainStatsBody").innerHTML = captainStats.length ? captainStats.map(driver => `
-    <tr><td>${escapeHTML(driver.name)}</td><td>${Number(driver.total_rides||0)}</td><td>${Number(driver.today_rides||0)}</td><td>${Number(driver.completed_rides||0)}</td><td>${Number(driver.cancelled_rides||0)}</td><td>${Number(driver.ongoing_rides||0)}</td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td></tr>`
-  ).join("") : '<tr><td colspan="7">No Captains registered.</td></tr>';
+    <tr><td>${escapeHTML(driver.name)}</td><td>${Number(driver.total_rides||0)}</td><td>${Number(driver.today_rides||0)}</td><td>${Number(driver.completed_rides||0)}</td><td>${Number(driver.cancelled_rides||0)}</td><td>${Number(driver.ongoing_rides||0)}</td><td><strong>${Number(driver.total_km||0).toFixed(2)} km</strong></td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td></tr>`
+  ).join("") : '<tr><td colspan="8">No Captains registered.</td></tr>';
 }
 
 function renderRides() {
@@ -401,6 +402,7 @@ async function loadDashboard() {
 
     $("earnings").textContent =
       "₹" + Number(summary.earnings || 0).toLocaleString("en-IN");
+    $("totalKm").textContent = Number(summary.total_km || 0).toFixed(2) + " km";
 
     allRides = rides;
     allDrivers = drivers;
