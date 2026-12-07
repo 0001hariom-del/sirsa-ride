@@ -672,7 +672,9 @@ app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
           COUNT(r.id) FILTER (WHERE r.created_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today_rides,
           COALESCE(SUM(r.route_distance_km) FILTER (WHERE r.status='completed'),0)::numeric(12,2) AS total_km,
           COALESCE(SUM(r.fare) FILTER (WHERE r.status='completed' AND (r.payment_method='cash' OR r.payment_status='cash_collected_customer_confirmed')),0)::int AS cash_received,
-          COALESCE(SUM(r.fare) FILTER (WHERE r.status='completed' AND r.payment_status='paid' AND r.payment_method IN ('upi','card')),0)::int AS online_received
+          COALESCE(SUM(r.fare) FILTER (WHERE r.status='completed' AND r.payment_status='paid' AND r.payment_method IN ('upi','card')),0)::int AS online_received,
+          COALESCE((SELECT ROUND(AVG(rr.rating)::numeric,2) FROM ride_ratings rr JOIN rides rated ON rated.id=rr.ride_id WHERE rated.driver_id=d.id),0)::numeric(4,2) AS average_rating,
+          (SELECT COUNT(*)::int FROM ride_ratings rr JOIN rides rated ON rated.id=rr.ride_id WHERE rated.driver_id=d.id) AS rating_count
         FROM drivers d LEFT JOIN rides r ON r.driver_id=d.id
         GROUP BY d.id,d.name,d.status,d.is_online
         ORDER BY total_rides DESC,d.name ASC
@@ -691,13 +693,42 @@ app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
         today_rides:own.filter(r=>r.created_at && new Date(r.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})===today).length,
         total_km:own.filter(r=>r.status==="completed").reduce((sum,r)=>sum+Number(r.route_distance_km||0),0),
         cash_received:own.filter(r=>r.status==="completed"&&(r.payment_method==="cash"||r.payment_status==="cash_collected_customer_confirmed")).reduce((sum,r)=>sum+Number(r.fare||0),0),
-        online_received:own.filter(r=>r.status==="completed"&&r.payment_status==="paid"&&["upi","card"].includes(String(r.payment_method||"").toLowerCase())).reduce((sum,r)=>sum+Number(r.fare||0),0)
+        online_received:own.filter(r=>r.status==="completed"&&r.payment_status==="paid"&&["upi","card"].includes(String(r.payment_method||"").toLowerCase())).reduce((sum,r)=>sum+Number(r.fare||0),0),
+        average_rating:(()=>{const ratings=own.map(r=>memoryRideRatings.get(String(r.id))).filter(Boolean);return ratings.length?Number((ratings.reduce((sum,x)=>sum+Number(x.rating),0)/ratings.length).toFixed(2)):0;})(),
+        rating_count:own.filter(r=>memoryRideRatings.has(String(r.id))).length
       };
     });
     res.json(stats);
   } catch(error) {
     console.error(error);
     res.status(500).json({error:"Could not load captain ride statistics"});
+  }
+});
+
+app.get("/api/admin/ratings", requireAdmin, async (_req,res) => {
+  try {
+    if (pool) {
+      const result = await pool.query(
+        `SELECT rr.ride_id,rr.rating,rr.feedback,rr.created_at,rr.updated_at,
+                r.driver_id,d.name AS captain_name
+         FROM ride_ratings rr
+         JOIN rides r ON r.id=rr.ride_id
+         LEFT JOIN drivers d ON d.id=r.driver_id
+         ORDER BY rr.updated_at DESC LIMIT 200`
+      );
+      return res.json(result.rows);
+    }
+    const items=[];
+    for (const [rideId,feedback] of memoryRideRatings.entries()) {
+      const ride=memoryRides.find(r=>String(r.id)===String(rideId));
+      if(!ride)continue;
+      const driver=memoryDrivers.find(d=>String(d.id)===String(ride.driver_id));
+      items.push({ride_id:ride.id,rating:feedback.rating,feedback:feedback.feedback||"",created_at:feedback.updated_at,updated_at:feedback.updated_at,driver_id:ride.driver_id,captain_name:driver?.name||ride.driver_name||"Captain"});
+    }
+    return res.json(items.sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at)).slice(0,200));
+  } catch(error) {
+    console.error("Admin ratings error:",error);
+    return res.status(500).json({error:"Could not load customer ratings"});
   }
 });
 
