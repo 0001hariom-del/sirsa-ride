@@ -380,6 +380,11 @@ async function initDb() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query(`CREATE INDEX IF NOT EXISTS customer_wallet_phone_idx ON customer_wallet_ledger(customer_phone,created_at DESC)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS customer_referral_profiles (
+    customer_phone TEXT PRIMARY KEY,
+    referral_code TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
 }
 
 // Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
@@ -398,6 +403,48 @@ async function verifyFirebaseCustomerToken(idToken) {
   throw new Error("Verified mobile number required");
  }
  return user;
+}
+
+// Referral reward is granted once, only after the referred customer's first completed and payment-verified ride.
+async function awardReferralForRide(rideId) {
+  if (!pool) return { awarded:false, reason:"database_unavailable" };
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const rideResult=await client.query("SELECT id,customer_phone,status,payment_status,created_at FROM rides WHERE id=$1 FOR UPDATE",[rideId]);
+    const ride=rideResult.rows[0];
+    if(!ride || ride.status!=="completed" || !["paid","cash_deposit_verified"].includes(String(ride.payment_status||""))) {
+      await client.query("ROLLBACK"); return {awarded:false,reason:"ride_not_settled"};
+    }
+    const claimResult=await client.query("SELECT * FROM referral_claims WHERE referred_phone=$1 AND status='pending' FOR UPDATE",[ride.customer_phone]);
+    const claim=claimResult.rows[0];
+    if(!claim){await client.query("COMMIT");return {awarded:false,reason:"no_pending_referral"};}
+    const prior=await client.query(`SELECT 1 FROM rides
+      WHERE customer_phone=$1 AND status='completed'
+        AND payment_status IN ('paid','cash_deposit_verified')
+        AND (created_at<$2 OR (created_at=$2 AND id<$3))
+      LIMIT 1`,[ride.customer_phone,ride.created_at,ride.id]);
+    if(prior.rowCount){await client.query("UPDATE referral_claims SET status='rejected' WHERE id=$1 AND status='pending'",[claim.id]);await client.query("COMMIT");return {awarded:false,reason:"not_first_paid_ride"};}
+    const credit=await client.query(`INSERT INTO customer_wallet_ledger
+      (customer_phone,amount,entry_type,referral_claim_id,ride_id,note)
+      VALUES($1,50,'referral_credit',$2,$3,'First completed and payment-verified referral ride')
+      ON CONFLICT (referral_claim_id) DO NOTHING RETURNING id`,[claim.referrer_phone,claim.id,ride.id]);
+    if(credit.rowCount){
+      await client.query("UPDATE referral_claims SET status='rewarded',qualifying_ride_id=$2,rewarded_at=NOW() WHERE id=$1",[claim.id,ride.id]);
+    }
+    await client.query("COMMIT");
+    return {awarded:Boolean(credit.rowCount),reason:credit.rowCount?"rewarded":"already_credited"};
+  } catch(error) {
+    await client.query("ROLLBACK").catch(()=>{}); throw error;
+  } finally {client.release();}
+}
+
+async function getVerifiedCustomer(req) {
+  const header=String(req.headers.authorization||"");
+  const token=header.startsWith("Bearer ")?header.slice(7).trim():"";
+  if(!token) throw Object.assign(new Error("मोबाइल OTP verify करना जरूरी है।"),{status:401});
+  const user=await verifyFirebaseCustomerToken(token);
+  return { phone:user.phoneNumber, uid:user.localId };
 }
 
 // =====================================
@@ -829,7 +876,7 @@ app.get("/api/admin/upi-payments", requireAdmin, async (_req,res) => {
 app.patch("/api/admin/rides/:id/payment-verification", requireAdmin, async (req,res) => {
   const id=String(req.params.id||""),status=String(req.body?.status||"");
   if(!/^\d+$/.test(id)||!["paid","rejected"].includes(status))return res.status(400).json({error:"Invalid payment verification"});
-  try { if(pool){const q=await pool.query("UPDATE rides SET payment_status=CASE WHEN $2='paid' THEN 'paid' ELSE 'payment_due' END,payment_method=CASE WHEN $2='paid' THEN payment_method ELSE NULL END,payment_reference=CASE WHEN $2='paid' THEN payment_reference ELSE NULL END,payment_verified_at=CASE WHEN $2='paid' THEN NOW() ELSE NULL END WHERE id=$1 AND payment_method='upi' AND payment_status='upi_verification_pending' RETURNING id,payment_status",[id,status]);if(!q.rowCount)return res.status(409).json({error:"Payment पहले process हो चुका है या Booking नहीं मिली।"});return res.json({ok:true,payment:q.rows[0]});}
+  try { if(pool){const q=await pool.query("UPDATE rides SET payment_status=CASE WHEN $2='paid' THEN 'paid' ELSE 'payment_due' END,payment_method=CASE WHEN $2='paid' THEN payment_method ELSE NULL END,payment_reference=CASE WHEN $2='paid' THEN payment_reference ELSE NULL END,payment_verified_at=CASE WHEN $2='paid' THEN NOW() ELSE NULL END WHERE id=$1 AND payment_method='upi' AND payment_status='upi_verification_pending' RETURNING id,payment_status",[id,status]);if(!q.rowCount)return res.status(409).json({error:"Payment पहले process हो चुका है या Booking नहीं मिली।"});if(status==="paid")await awardReferralForRide(id);return res.json({ok:true,payment:q.rows[0]});}
     const ride=memoryRides.find(r=>String(r.id)===id&&r.payment_method==="upi"&&r.payment_status==="upi_verification_pending");if(!ride)return res.status(409).json({error:"Payment पहले process हो चुका है।"});ride.payment_status=status==="paid"?"paid":"payment_due";if(status!=="paid"){ride.payment_method=null;ride.payment_reference=null;}ride.payment_verified_at=status==="paid"?new Date().toISOString():null;return res.json({ok:true,payment:{id:ride.id,payment_status:ride.payment_status}}); }
   catch(error){console.error(error);res.status(500).json({error:"UPI payment update नहीं हो पाया।"});}
 });
@@ -861,7 +908,7 @@ app.patch("/api/admin/cash-deposits/:id", requireAdmin, async (req,res)=>{
   try { await client.query("BEGIN");const q=await client.query("SELECT * FROM captain_cash_deposits WHERE id=$1 FOR UPDATE",[id]);const dep=q.rows[0];if(!dep||dep.status!=="pending"){await client.query("ROLLBACK");return res.status(409).json({error:"Deposit पहले process हो चुका है।"});}
     await client.query("UPDATE captain_cash_deposits SET status=$2,admin_note=$3,processed_at=NOW() WHERE id=$1",[id,status,note||null]);
     await client.query("UPDATE rides SET payment_status=$2,payment_verified_at=CASE WHEN $2='cash_deposit_verified' THEN NOW() ELSE NULL END WHERE id=$1",[dep.ride_id,status==="verified"?"cash_deposit_verified":"cash_deposit_rejected"]);
-    await client.query("COMMIT");return res.json({ok:true,status});
+    await client.query("COMMIT");if(status==="verified")await awardReferralForRide((await pool.query("SELECT ride_id FROM captain_cash_deposits WHERE id=$1",[id])).rows[0]?.ride_id).catch(error=>console.error("Referral reward check failed:",error));return res.json({ok:true,status});
   } catch(error){await client.query("ROLLBACK").catch(()=>{});console.error(error);res.status(500).json({error:"Cash deposit update नहीं हुआ।"});} finally {client.release();}
 });
 
@@ -901,6 +948,53 @@ app.get("/api/admin/referrals", requireAdmin, async (_req,res) => {
     console.error("Admin referral report error:",error);
     return res.status(500).json({error:"Referral report load नहीं हो सकी।"});
   }
+});
+
+// Customer Refer & Earn — all customer endpoints require a verified Firebase phone identity.
+app.get("/api/customer/referrals",async(req,res)=>{
+  let customer;
+  try{customer=await getVerifiedCustomer(req);}catch(e){return res.status(e.status||401).json({error:e.message||"OTP verification जरूरी है।"});}
+  if(!pool)return res.status(503).json({error:"Referral wallet के लिए database उपलब्ध नहीं है।"});
+  try{
+    let profile=(await pool.query("SELECT referral_code FROM customer_referral_profiles WHERE customer_phone=$1",[customer.phone])).rows[0];
+    if(!profile){
+      for(let attempt=0;attempt<5&&!profile;attempt++){
+        const code="SR"+crypto.randomBytes(4).toString("hex").toUpperCase();
+        const created=await pool.query("INSERT INTO customer_referral_profiles(customer_phone,referral_code) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING referral_code",[customer.phone,code]);
+        profile=created.rows[0]|| (await pool.query("SELECT referral_code FROM customer_referral_profiles WHERE customer_phone=$1",[customer.phone])).rows[0];
+      }
+    }
+    if(!profile)return res.status(503).json({error:"Referral code अभी नहीं बन पाया। दोबारा कोशिश करें।"});
+    const [balance,earned,claims]=await Promise.all([
+      pool.query("SELECT COALESCE(SUM(amount),0)::int AS balance FROM customer_wallet_ledger WHERE customer_phone=$1",[customer.phone]),
+      pool.query("SELECT COALESCE(SUM(amount),0)::int AS earned,COALESCE(SUM(-amount) FILTER(WHERE entry_type='ride_redemption'),0)::int AS redeemed FROM customer_wallet_ledger WHERE customer_phone=$1",[customer.phone]),
+      pool.query(`SELECT id,referral_code,referred_phone,status,reward_amount,qualifying_ride_id,created_at,rewarded_at
+        FROM referral_claims WHERE referrer_phone=$1 ORDER BY created_at DESC LIMIT 100`,[customer.phone])
+    ]);
+    return res.json({phone:customer.phone,referral_code:profile.referral_code,balance:Number(balance.rows[0].balance||0),earned:Number(earned.rows[0].earned||0),redeemed:Number(earned.rows[0].redeemed||0),reward_per_referral:50,withdrawals_allowed:false,referrals:claims.rows});
+  }catch(error){console.error("Customer referral report error:",error);return res.status(500).json({error:"Refer & Earn विवरण लोड नहीं हुआ।"});}
+});
+
+app.post("/api/customer/referrals/claim",async(req,res)=>{
+  let customer;
+  try{customer=await getVerifiedCustomer(req);}catch(e){return res.status(e.status||401).json({error:e.message||"OTP verification जरूरी है।"});}
+  if(!pool)return res.status(503).json({error:"Referral claim के लिए database उपलब्ध नहीं है।"});
+  const code=String(req.body?.referral_code||"").trim().toUpperCase();
+  if(!/^[A-Z0-9]{6,14}$/.test(code))return res.status(400).json({error:"Valid referral code दर्ज करें।"});
+  try{
+    const referrer=(await pool.query("SELECT customer_phone FROM customer_referral_profiles WHERE referral_code=$1",[code])).rows[0];
+    if(!referrer)return res.status(404).json({error:"यह referral code नहीं मिला।"});
+    if(referrer.customer_phone===customer.phone)return res.status(400).json({error:"अपना referral code खुद इस्तेमाल नहीं कर सकते।"});
+    const prior=await pool.query("SELECT 1 FROM rides WHERE customer_phone=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified') LIMIT 1",[customer.phone]);
+    if(prior.rowCount)return res.status(409).json({error:"Referral code केवल पहली सफल paid ride से पहले लगाया जा सकता है।"});
+    const result=await pool.query(`INSERT INTO referral_claims(referral_code,referrer_phone,referred_phone)
+      VALUES($1,$2,$3) ON CONFLICT(referred_phone) DO NOTHING RETURNING id,status,reward_amount`,[code,referrer.customer_phone,customer.phone]);
+    if(!result.rowCount){
+      const existing=(await pool.query("SELECT status FROM referral_claims WHERE referred_phone=$1",[customer.phone])).rows[0];
+      return res.status(409).json({error:"इस मोबाइल नंबर पर referral पहले ही इस्तेमाल हो चुका है।",status:existing?.status||"claimed"});
+    }
+    return res.status(201).json({ok:true,claim:result.rows[0],message:"Referral code जुड़ गया। ₹50 reward referred customer की पहली completed और payment-verified ride के बाद inviter को मिलेगा।"});
+  }catch(error){console.error("Referral claim error:",error);return res.status(500).json({error:"Referral code apply नहीं हो पाया।"});}
 });
 
 // =====================================
@@ -1766,6 +1860,8 @@ app.patch(
       }
 
      
+
+      if(newStatus==="completed") await awardReferralForRide(rideId).catch(error=>console.error("Referral reward check failed:",error));
 
       res.json({
         ok: true,
