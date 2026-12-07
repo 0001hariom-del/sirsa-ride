@@ -897,7 +897,7 @@ async function submitUpiPayment(){
  const utr=String($("upiUtrInput")?.value||"").trim();
  const button=$("submitUpiUtr");
  if(!/^[A-Za-z0-9-]{8,30}$/.test(utr)){ $("notice").className="error";$("notice").textContent="सही UTR / Transaction ID दर्ज करें।";return; }
- if(!confirm("क्या आपने ₹"+Number(window.currentTrackedRideFare||0)+" Paytm UPI पर वास्तव में भेज दिए हैं?"))return;
+ if(!confirm("क्या आपने इस Booking की पूरी दिखाई गई रकम Paytm UPI पर वास्तव में भेज दी है?"))return;
  button.disabled=true;button.textContent="Submitting...";
  try{
   const response=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/payment",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""},body:JSON.stringify({method:"upi",utr})});
