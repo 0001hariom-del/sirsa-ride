@@ -45,6 +45,17 @@ if (process.env.DATABASE_URL) {
 // SECURITY HELPERS
 // =====================================
 
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const toRad = value => value * Math.PI / 180;
+  const earthRadius = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) ** 2;
+  return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || ""));
   const y = Buffer.from(String(b || ""));
@@ -1193,6 +1204,53 @@ app.patch(
       }
 
       let ride;
+
+      // Completing a ride requires a fresh GPS fix within 200 metres of the saved drop pin.
+      if (newStatus === "completed") {
+        let current;
+        if (pool) {
+          const check = await pool.query(
+            `SELECT dropoff_latitude,dropoff_longitude,driver_latitude,driver_longitude,
+                    driver_location_updated_at
+             FROM rides WHERE id=$1 AND driver_id=$2 AND status='started'`,
+            [rideId, req.driverId]
+          );
+          current = check.rows[0];
+        } else {
+          current = memoryRides.find(r =>
+            String(r.id) === rideId &&
+            String(r.driver_id) === req.driverId &&
+            r.status === "started"
+          );
+        }
+
+        if (!current ||
+            current.dropoff_latitude == null || current.dropoff_longitude == null ||
+            current.driver_latitude == null || current.driver_longitude == null ||
+            !current.driver_location_updated_at) {
+          return res.status(409).json({
+            error: "Ride Complete करने से पहले Drop Location पर GPS update जरूरी है।"
+          });
+        }
+
+        const gpsAgeMs = Date.now() - new Date(current.driver_location_updated_at).getTime();
+        if (!Number.isFinite(gpsAgeMs) || gpsAgeMs < 0 || gpsAgeMs > 30000) {
+          return res.status(409).json({
+            error: "आपकी Live GPS Location पुरानी है। GPS चालू करके दोबारा कोशिश करें।"
+          });
+        }
+
+        const distanceToDrop = distanceMeters(
+          Number(current.driver_latitude), Number(current.driver_longitude),
+          Number(current.dropoff_latitude), Number(current.dropoff_longitude)
+        );
+        if (!Number.isFinite(distanceToDrop) || distanceToDrop > 200) {
+          return res.status(409).json({
+            error: "Ride अभी Complete नहीं हो सकती। Drop Location से लगभग " +
+              Math.ceil(distanceToDrop) + " मीटर दूर हैं। Drop पर पहुँचकर Complete करें।"
+          });
+        }
+      }
 
       if (pool) {
         const previousStatus = Object.keys(transitions).find(
