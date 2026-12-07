@@ -798,7 +798,7 @@ function renderTracking(ride){
   if(ride.payment_status==="paid"){
    paymentHtml=paymentWrapStart+paymentHeader+'<p class="success">✅ Online Payment सफल — '+escapeHTML((ride.payment_method||"").toUpperCase())+'</p></div>';
   }else if(ride.payment_status==="cash_collected_customer_confirmed"||ride.payment_status==="cash_deposit_pending"){
-   paymentHtml=paymentWrapStart+paymentHeader+'<p class="success">✅ Captain ने Cash प्राप्त होने की पुष्टि की है। Sirsa Ride में जमा और Admin verification बाकी है।</p></div>';
+   paymentHtml=paymentWrapStart+paymentHeader+'<p>⏳ Captain को Cash दिया गया है। Sirsa Ride में जमा और Admin verification अभी बाकी है; इसे अभी Platform Paid नहीं माना जाएगा।</p></div>';
   }else if(ride.payment_status==="upi_verification_pending"){
    paymentHtml=paymentWrapStart+paymentHeader+'<p>⏳ UPI UTR Admin verification में है: <b>'+escapeHTML(ride.payment_reference||"")+'</b></p><p class="payment-note">भुगतान दोबारा न करें। Admin पुष्टि के बाद Status Paid होगा।</p></div>';
   }else if(ride.payment_status==="cash_deposit_rejected"||ride.payment_status==="rejected"){
@@ -806,9 +806,7 @@ function renderTracking(ride){
   }else if(ride.payment_status==="pending"){
    paymentHtml=paymentWrapStart+paymentHeader+
     '<div class="payment-choice">'+
-    (ride.payment_method==="upi"?'<button type="button" id="payUpiButton">📱 UPI से दोबारा कोशिश</button>':"")+
-    (ride.payment_method==="card"?'<button type="button" id="payCardButton">💳 Card से दोबारा कोशिश</button>':"")+
-    '</div><div class="payment-note">इस Booking पर '+escapeHTML((ride.payment_method||"online").toUpperCase())+' payment शुरू हो चुकी है। सुरक्षा के लिए Cash और दूसरा payment तरीका बंद है। उसी तरीके से दोबारा कोशिश करें; भुगतान पहले ही हो गया हो तो Support से संपर्क करें।</div></div>';
+    '</div><div class="payment-note">इस Booking पर पुरानी online payment प्रक्रिया Pending है। दोबारा भुगतान न करें; Admin से भुगतान की स्थिति की पुष्टि कराएँ।</div></div>';
   }else{
    const upi="upi://pay?pa=8708390512%40ptyes&pn=Hari%20Om&am="+encodeURIComponent(Number(ride.fare||0).toFixed(2))+"&cu=INR&tn="+encodeURIComponent("Sirsa Ride Booking "+ride.id);
    paymentHtml=paymentWrapStart+paymentHeader+
