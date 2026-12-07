@@ -123,3 +123,46 @@ th,td{border-bottom:1px solid #2a4058!important}
 .home-brand,.home-tag{position:relative;z-index:1}
 @keyframes sr-bike-drive{0%{transform:translateX(-42px) translateY(2px) rotate(-4deg);opacity:.25}12%{opacity:1}50%{transform:translateX(0) translateY(-3px) rotate(2deg)}88%{opacity:1}100%{transform:translateX(42px) translateY(1px) rotate(-4deg);opacity:.25}}
 @media(prefers-reduced-motion:reduce){.home-hero:after{animation:none!important;right:18px}}
+
+
+/* SIRSA RIDE — REFINED BLUE & BLACK PREMIUM PALETTE */
+:root{
+ --sr-ink:#f4f7fc;--sr-muted:#a4b1c2;--sr-line:#25364b;--sr-bg:#080d16;
+ --sr-card:#111a28;--sr-accent:#4b9cff;--sr-soft:#14243a;
+}
+html,body{background:#080d16!important;color:#f4f7fc!important}
+body{background:radial-gradient(ellipse at 50% -12%,#142b49 0%,#080d16 62%)!important}
+header{background:linear-gradient(120deg,#080d16 0%,#101d30 58%,#142b49 100%)!important;border-bottom:1px solid #263c59!important}
+.card,.panel,.stat,.ride,.vehicle,.message,.gps,.wallet-stat,.customer-ride-item,.wallet-item{
+ background:linear-gradient(145deg,#141f30,#0e1623)!important;border-color:#26374d!important;color:#f4f7fc!important
+}
+input,select,textarea{background:#0b1421!important;color:#f4f7fc!important;border-color:#2a3d56!important}
+input:focus,select:focus,textarea:focus{border-color:#4b9cff!important;box-shadow:0 0 0 3px #4b9cff20!important}
+button:not(:disabled):not(.secondary):not(.danger):not(.success):not(.green):not(.red):not(.grey){
+ background:linear-gradient(120deg,#2878e8,#1456bd)!important;color:#fff!important;
+ box-shadow:0 7px 20px #1769d52b!important
+}
+button.secondary,.secondary,.back-customer{background:#17263a!important;color:#dceaff!important;border-color:#304866!important}
+.admin-nav button.active,.captain-nav button.active{background:linear-gradient(120deg,#2878e8,#1456bd)!important;color:#fff!important}
+th{background:#1a2b43!important;color:#b9d7ff!important}
+.status{background:#172d49!important;color:#b9d7ff!important;border-color:#2e5482!important}
+.home-hero:before{background:linear-gradient(90deg,#050b15ef 0%,#071321a8 62%,#07132142 100%)!important}
+.home-book{background:linear-gradient(115deg,#1768d1,#2788f2)!important;color:#fff!important;border:1px solid #4b9cff55!important;box-shadow:0 12px 28px #1769d533!important}
+.home-book b,.home-book small,.home-book .bike,.home-book i{color:#fff!important}
+.home-shortcut strong{color:#82b8ff!important}
+.home-more button{background:#142238!important;color:#dceaff!important;border-color:#2b4260!important}
+.bottom-nav,#bottomNav{background:rgba(7,14,24,.97)!important;border-top-color:#26374d!important}
+.bottom-nav button.active,#bottomNav button.active{color:#69aaff!important}
+.section-nav button{background:#172b46!important;color:#a9ceff!important}
+.auth-screen{background:radial-gradient(circle at 50% 10%,#1a3b67 0%,#0a1728 48%,#050a12 100%)!important}
+.auth-card{background:linear-gradient(145deg,#17263a,#0d1624)!important;border-color:#304766!important}
+.auth-brand{color:#82b8ff!important}
+.auth-tabs button.active{background:linear-gradient(120deg,#2878e8,#1456bd)!important;color:#fff!important}
+.booking-screen-head{background:linear-gradient(115deg,#10233b,#173d68)!important;border-color:#2b4e78!important}
+.booking-map-card{background:#0e1a29!important;border-color:#2b405b!important}
+.map-label,.map-label span{color:#a9ceff!important}
+.pickup-auto{background:#12243a!important;border-color:#345273!important;color:#f4f7fc!important}
+.fare{background:#122238!important;border-color:#2b4563!important}
+.fare strong{color:#82b8ff!important}
+.profile-menu-row,.profile-identity{border-color:#26374d!important;color:#edf4fc!important}
+@media(prefers-reduced-motion:reduce){.home-book .bike,.booking-screen-head .booking-mark,.home-hero:after{animation:none!important}}
