@@ -29,3 +29,91 @@ th,td{border-bottom:1px solid var(--sr-line)!important}
  .admin-nav button,.captain-nav button{font-size:11px!important;padding:10px 4px!important}
  table{min-width:760px}
 }
+
+
+/* SIRSA RIDE — PREMIUM NIGHT / ELECTRIC LIME DESIGN SYSTEM */
+:root{
+ --sr-ink:#f3f7ff;--sr-muted:#9aabc2;--sr-line:#263850;--sr-bg:#071321;
+ --sr-card:#101f32;--sr-accent:#c7f36b;--sr-soft:#14263b;
+ --sr-shadow:0 16px 38px rgba(0,0,0,.28);
+}
+html,body{background:#071321!important;color:#f3f7ff!important}
+body{background:radial-gradient(ellipse at 50% -10%,#183958 0%,#071321 58%)!important}
+header{background:linear-gradient(120deg,#071321 0%,#102b43 58%,#183b50 100%)!important;color:#f8fbff!important;border:0!important;border-bottom:1px solid #29445b!important;box-shadow:0 12px 30px #0005!important}
+header p,.tag,.section-sub,.small-text,footer{color:#a9bad0!important}
+.card,.panel,.stat,.ride,.vehicle,.message,.gps,.wallet-stat,.customer-ride-item,.wallet-item{
+ background:linear-gradient(145deg,#14263b,#0e1c2e)!important;border:1px solid #2a4058!important;
+ border-radius:21px!important;box-shadow:var(--sr-shadow)!important;color:#f3f7ff!important
+}
+.card h2,.card h3,.panel h2,.panel h3,.ride h3,.customer-ride-item h3{color:#f5f8ff!important}
+p,.muted,.small-text,.customer-ride-item p,.wallet-item p{color:#a9bad0}
+label{color:#cbd8e8!important}
+input,select,textarea{background:#0b1929!important;color:#f5f8ff!important;border:1px solid #304861!important;border-radius:14px!important}
+input::placeholder,textarea::placeholder{color:#7f93aa!important}
+input:focus,select:focus,textarea:focus{border-color:#c7f36b!important;box-shadow:0 0 0 3px #c7f36b22!important}
+button,.back-customer,.map-actions a{border-radius:14px!important;font-weight:800!important}
+button:not(:disabled):not(.secondary):not(.danger):not(.success):not(.green):not(.red):not(.grey){
+ background:linear-gradient(120deg,#c7f36b,#a9df45)!important;color:#102014!important;border:0!important;
+ box-shadow:0 7px 20px #b7eb5528!important
+}
+button.secondary,.secondary,.back-customer{background:#1a3048!important;color:#d9f79b!important;border:1px solid #3b5b70!important}
+button.danger,button.red,.red{background:#7f2938!important;color:#fff!important}
+button.success,button.green,.green{background:#26764d!important;color:#fff!important}
+.admin-nav,.captain-nav{background:#0c1a2a!important;border:1px solid #2b4057!important;border-radius:18px!important;box-shadow:0 12px 30px #0005!important}
+.admin-nav button,.captain-nav button{background:#15283d!important;color:#b8c9dd!important;border:1px solid #2c4259!important}
+.admin-nav button.active,.captain-nav button.active{background:linear-gradient(120deg,#c7f36b,#a9df45)!important;color:#102014!important}
+table{background:#0f1e30!important;color:#eaf1fb!important}
+th{background:#1b3047!important;color:#d9f79b!important}
+th,td{border-bottom:1px solid #2a4058!important}
+.status{background:#203b50!important;color:#d9f79b!important;border:1px solid #3a596c!important}
+.customer-home{background:#071321!important;color:#f4f8ff!important}
+.home-hero{position:relative;isolation:isolate;border-radius:0 0 30px 30px!important;box-shadow:0 18px 40px #0006}
+.home-hero:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(90deg,#061321eF 0%,#07132199 62%,#07132133 100%)}
+.home-brand{color:#f7fbff!important;letter-spacing:1.2px!important;text-shadow:0 3px 18px #0008}
+.home-tag{color:#d2e4f4!important}
+.customer-home h1{color:#f6f9ff!important}
+.home-sub{color:#9fb2c8!important}
+.home-book{background:linear-gradient(115deg,#c7f36b,#a9df45)!important;color:#102014!important;border:1px solid #e0ff9c!important;box-shadow:0 12px 28px #b7eb5530!important;border-radius:22px!important}
+.home-book b,.home-book small,.home-book .bike,.home-book i{color:#102014!important}
+.home-book small{opacity:.75}
+.home-book .bike{display:inline-block;transform-origin:center;animation:sr-bike-bounce 1.15s ease-in-out infinite}
+.home-shortcut{background:linear-gradient(145deg,#14263b,#0e1c2e)!important;border:1px solid #2a4058!important;color:#eff6ff!important;box-shadow:0 10px 24px #0004!important}
+.home-shortcut strong{color:#d6f58b!important}
+.home-more button{background:#14263b!important;color:#dbe8f6!important;border:1px solid #30475e!important}
+.bottom-nav,#bottomNav{background:rgba(9,23,38,.96)!important;border-top:1px solid #2a4058!important;box-shadow:0 -12px 32px #0006!important;backdrop-filter:blur(18px)}
+.bottom-nav button,#bottomNav button{color:#92a7bd!important}
+.bottom-nav button.active,#bottomNav button.active{color:#d5f58c!important}
+.section-nav{background:#0c1b2b!important;border-color:#2a4058!important;color:#f4f8ff!important}
+.section-nav span{color:#f4f8ff!important}
+.section-nav button{background:#1a3048!important;color:#d8f59b!important}
+.auth-screen{background:radial-gradient(circle at 50% 10%,#214a61 0%,#0b1c2d 48%,#06111e 100%)!important}
+.auth-card{background:linear-gradient(145deg,#162b40,#0d1b2c)!important;border:1px solid #36516a!important;color:#f5f8ff!important;box-shadow:0 25px 70px #0008!important}
+.auth-brand{color:#d5f58c!important}
+.auth-tag,.auth-sub{color:#a9bad0!important}
+.auth-card h1{color:#f5f8ff!important}
+.auth-tabs{background:#0b1a2a!important}
+.auth-tabs button{color:#afc0d3!important}
+.auth-tabs button.active{background:linear-gradient(120deg,#c7f36b,#a9df45)!important;color:#102014!important}
+.booking-screen-head{background:linear-gradient(115deg,#10283d,#1b4052)!important;border:1px solid #35546a!important;border-radius:18px!important}
+.booking-screen-head small{color:#c8d9e8!important}
+.booking-map-card{background:#0e1d2e!important;border-color:#2b4259!important}
+.map-label,.map-label span{color:#d9f79b!important}
+.pickup-auto{background:#122b3d!important;border-color:#3b5b6c!important;color:#f4f8ff!important}
+.pickup-auto-icon{background:#263f4c!important}
+.fare{background:#12253a!important;border-color:#2d465d!important}
+.fare span{color:#b9cadd!important}.fare strong{color:#d5f58c!important}
+#rideMap,#pickupMap,#dropMap{border:1px solid #36516a!important}
+.profile-menu-row,.profile-identity{background:transparent!important;border-color:#2a4058!important;color:#edf4fc!important}
+.profile-menu-row strong,.profile-menu-row span{color:#edf4fc!important}
+.profile-menu-row:active,.profile-identity:active{background:#1a3048!important}
+@keyframes sr-bike-bounce{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes sr-bike-cruise{0%{transform:translateX(0) rotate(0)}20%{transform:translateX(5px) rotate(-3deg)}50%{transform:translateX(0) rotate(0)}80%{transform:translateX(-5px) rotate(3deg)}100%{transform:translateX(0) rotate(0)}}
+.booking-screen-head .booking-mark{display:inline-block;animation:sr-bike-cruise 2.8s ease-in-out infinite;filter:drop-shadow(0 5px 7px #0005)}
+@media(prefers-reduced-motion:reduce){.home-book .bike,.booking-screen-head .booking-mark{animation:none!important}}
+@media(max-width:600px){
+ .customer-home{padding-left:15px!important;padding-right:15px!important}
+ .home-hero{margin-left:-15px!important;margin-right:-15px!important;height:205px!important}
+ .home-book{padding:20px!important}
+ .home-shortcut{min-height:88px}
+ .card,.panel{border-radius:20px!important}
+}
