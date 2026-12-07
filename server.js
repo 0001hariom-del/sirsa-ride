@@ -1521,7 +1521,7 @@ app.patch(
           ? await pool.query("SELECT id FROM rides WHERE driver_id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_deposit_verified') LIMIT 1",[req.driverId])
           : { rows: memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&!["paid","cash_deposit_verified"].includes(String(r.payment_status||"unpaid"))).slice(0,1) };
         if (outstanding.rows.length) {
-          return res.status(409).json({error:"पिछली Ride का Payment अभी बाकी है। Customer से Cash confirmation या UPI payment पूरा करवाएँ; उसके बाद ही अगली Ride Accept होगी।"});
+          return res.status(409).json({error:"पिछली Ride का Payment अभी बाकी है। UPI भुगतान Admin से verify होना चाहिए, या Cash जमा करके उसका UTR Admin से verify करवाएँ। Verification के बाद ही अगली Ride Accept होगी।"});
         }
       }
 
