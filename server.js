@@ -280,6 +280,10 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid'");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_reference TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_submitted_at TIMESTAMPTZ");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ");
+  await pool.query(`CREATE TABLE IF NOT EXISTS captain_cash_deposits (id BIGSERIAL PRIMARY KEY, ride_id BIGINT NOT NULL UNIQUE REFERENCES rides(id) ON DELETE CASCADE, driver_id BIGINT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, amount INTEGER NOT NULL CHECK (amount > 0), payment_reference TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','verified','rejected')), admin_note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), processed_at TIMESTAMPTZ)`);
 
   // LIVE GPS COLUMNS
 
@@ -414,7 +418,7 @@ async function dispatchRideNow(rideId) {
       }
 
       const busyRows = await client.query(
-        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()) OR (status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_collected_customer_confirmed')))"
+        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()) OR (status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_deposit_verified')))"
       );
       const busy = new Set(busyRows.rows.map(row => String(row.driver_id)));
       const candidateRows = await client.query(
@@ -736,6 +740,50 @@ app.patch("/api/admin/withdrawals/:id", requireAdmin, async (req,res) => {
     console.error(error);
     res.status(500).json({error:"Could not update withdrawal request"});
   }
+});
+
+// MANUAL UPI VERIFICATION & CAPTAIN CASH DEPOSITS
+app.get("/api/admin/upi-payments", requireAdmin, async (_req,res) => {
+  try { if(pool){const q=await pool.query("SELECT id,customer_name,driver_name,fare,payment_reference,payment_submitted_at,payment_status FROM rides WHERE payment_method='upi' AND payment_status='upi_verification_pending' ORDER BY payment_submitted_at ASC LIMIT 200");return res.json(q.rows);} return res.json(memoryRides.filter(r=>r.payment_method==="upi"&&r.payment_status==="upi_verification_pending")); }
+  catch(error){console.error(error);res.status(500).json({error:"UPI verification list load नहीं हुई।"});}
+});
+app.patch("/api/admin/rides/:id/payment-verification", requireAdmin, async (req,res) => {
+  const id=String(req.params.id||""),status=String(req.body?.status||"");
+  if(!/^\d+$/.test(id)||!["paid","rejected"].includes(status))return res.status(400).json({error:"Invalid payment verification"});
+  try { if(pool){const q=await pool.query("UPDATE rides SET payment_status=$2,payment_verified_at=CASE WHEN $2='paid' THEN NOW() ELSE NULL END WHERE id=$1 AND payment_method='upi' AND payment_status='upi_verification_pending' RETURNING id,payment_status",[id,status]);if(!q.rowCount)return res.status(409).json({error:"Payment पहले process हो चुका है या Booking नहीं मिली।"});return res.json({ok:true,payment:q.rows[0]});}
+    const ride=memoryRides.find(r=>String(r.id)===id&&r.payment_method==="upi"&&r.payment_status==="upi_verification_pending");if(!ride)return res.status(409).json({error:"Payment पहले process हो चुका है।"});ride.payment_status=status;ride.payment_verified_at=status==="paid"?new Date().toISOString():null;return res.json({ok:true,payment:{id:ride.id,payment_status:status}}); }
+  catch(error){console.error(error);res.status(500).json({error:"UPI payment update नहीं हो पाया।"});}
+});
+app.get("/api/admin/cash-deposits", requireAdmin, async (_req,res)=>{
+  try { if(pool){const q=await pool.query("SELECT c.id,c.ride_id,c.driver_id,d.name AS driver_name,c.amount,c.payment_reference,c.status,c.admin_note,c.created_at FROM captain_cash_deposits c JOIN drivers d ON d.id=c.driver_id ORDER BY CASE WHEN c.status='pending' THEN 0 ELSE 1 END,c.created_at DESC LIMIT 200");return res.json(q.rows);} return res.json([]); }
+  catch(error){console.error(error);res.status(500).json({error:"Cash deposit history load नहीं हुई।"});}
+});
+app.get("/api/driver/cash-deposits", requireDriver, async (req,res)=>{
+  try { if(pool){const q=await pool.query("SELECT id,ride_id,amount,payment_reference,status,admin_note,created_at FROM captain_cash_deposits WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 100",[req.driverId]);return res.json(q.rows);} return res.json([]); }
+  catch(error){console.error(error);res.status(500).json({error:"Cash deposit history load नहीं हुई।"});}
+});
+app.post("/api/driver/cash-deposits", requireDriver, async (req,res)=>{
+  const rideId=String(req.body?.ride_id||""),reference=String(req.body?.payment_reference||"").trim();
+  if(!/^\d+$/.test(rideId)||!/^[A-Za-z0-9-]{8,30}$/.test(reference))return res.status(400).json({error:"Booking ID और सही UTR दर्ज करें।"});
+  if(!pool)return res.status(503).json({error:"Cash deposit के लिए database connection जरूरी है।"});
+  const client=await pool.connect();
+  try { await client.query("BEGIN");const q=await client.query("SELECT id,fare,payment_method,payment_status,status FROM rides WHERE id=$1 AND driver_id=$2 FOR UPDATE",[rideId,req.driverId]);const r=q.rows[0];
+    if(!r||r.status!=="completed"||r.payment_method!=="cash"||r.payment_status!=="cash_collected_customer_confirmed"){await client.query("ROLLBACK");return res.status(409).json({error:"केवल completed Cash ride, customer confirmation के बाद ही जमा हो सकती है।"});}
+    const saved=await client.query("INSERT INTO captain_cash_deposits(ride_id,driver_id,amount,payment_reference) VALUES($1,$2,$3,$4) ON CONFLICT(ride_id) DO NOTHING RETURNING id,ride_id,amount,status,created_at",[rideId,req.driverId,r.fare,reference]);
+    if(!saved.rowCount){await client.query("ROLLBACK");return res.status(409).json({error:"इस Ride का Cash Deposit पहले दर्ज है।"});}
+    await client.query("UPDATE rides SET payment_status='cash_deposit_pending',payment_reference=$2,payment_submitted_at=NOW() WHERE id=$1",[rideId,reference]);await client.query("COMMIT");return res.status(201).json({ok:true,deposit:saved.rows[0],message:"Cash deposit Admin verification के लिए भेज दिया गया है।"});
+  } catch(error){await client.query("ROLLBACK").catch(()=>{});console.error(error);res.status(500).json({error:"Cash deposit दर्ज नहीं हो पाया।"});} finally {client.release();}
+});
+app.patch("/api/admin/cash-deposits/:id", requireAdmin, async (req,res)=>{
+  const id=String(req.params.id||""),status=String(req.body?.status||""),note=String(req.body?.note||"").trim().slice(0,300);
+  if(!/^\d+$/.test(id)||!["verified","rejected"].includes(status))return res.status(400).json({error:"Invalid deposit update"});
+  if(!pool)return res.status(503).json({error:"Cash deposit verification के लिए database जरूरी है。"});
+  const client=await pool.connect();
+  try { await client.query("BEGIN");const q=await client.query("SELECT * FROM captain_cash_deposits WHERE id=$1 FOR UPDATE",[id]);const dep=q.rows[0];if(!dep||dep.status!=="pending"){await client.query("ROLLBACK");return res.status(409).json({error:"Deposit पहले process हो चुका है।"});}
+    await client.query("UPDATE captain_cash_deposits SET status=$2,admin_note=$3,processed_at=NOW() WHERE id=$1",[id,status,note||null]);
+    await client.query("UPDATE rides SET payment_status=$2,payment_verified_at=CASE WHEN $2='cash_deposit_verified' THEN NOW() ELSE NULL END WHERE id=$1",[dep.ride_id,status==="verified"?"cash_deposit_verified":"cash_deposit_rejected"]);
+    await client.query("COMMIT");return res.json({ok:true,status});
+  } catch(error){await client.query("ROLLBACK").catch(()=>{});console.error(error);res.status(500).json({error:"Cash deposit update नहीं हुआ।"});} finally {client.release();}
 });
 
 // =====================================
@@ -1360,7 +1408,7 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
   try {
     if (pool) {
       const result = await pool.query(
-        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_collected_customer_confirmed')),0)::int AS total_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_collected_customer_confirmed')),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
+        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS total_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
         [req.driverId]
       );
       const data=result.rows[0];
@@ -1368,7 +1416,7 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
       return res.json(data);
     }
     const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
-    const settled=completed.filter(r=>["paid","cash_collected_customer_confirmed"].includes(r.payment_status));
+    const settled=completed.filter(r=>["paid","cash_deposit_verified"].includes(r.payment_status));
     const total=settled.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const platform=settled.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
     const own=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId);
@@ -1406,7 +1454,7 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
       await client.query("BEGIN");
       const driver=await client.query("SELECT id FROM drivers WHERE id=$1 FOR UPDATE",[req.driverId]);
       if(!driver.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({error:"Captain account नहीं मिला।"}); }
-      const earned=await client.query("SELECT COALESCE(SUM(ROUND(fare * 0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_collected_customer_confirmed')",[req.driverId]);
+      const earned=await client.query("SELECT COALESCE(SUM(ROUND(fare * 0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified')",[req.driverId]);
       const reserved=await client.query("SELECT COALESCE(SUM(amount),0)::int AS amount FROM captain_withdrawals WHERE driver_id=$1 AND status IN ('pending','paid')",[req.driverId]);
       const available=Number(earned.rows[0].amount)-Number(reserved.rows[0].amount);
       if(amount>available) { await client.query("ROLLBACK"); return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"}); }
@@ -1417,7 +1465,7 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
     }
     const driver=memoryDrivers.find(item=>String(item.id)===req.driverId);
     if(!driver) return res.status(404).json({error:"Captain account नहीं मिला।"});
-    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_collected_customer_confirmed"].includes(r.payment_status));
+    const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status));
     const earned=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const reserved=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+w.amount,0);
     const available=earned-reserved;
@@ -1470,8 +1518,8 @@ app.patch(
       // Completing a ride requires a fresh GPS fix within 200 metres of the saved drop pin.
       if (newStatus === "accepted") {
         const outstanding = pool
-          ? await pool.query("SELECT id FROM rides WHERE driver_id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_collected_customer_confirmed') LIMIT 1",[req.driverId])
-          : { rows: memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&!["paid","cash_collected_customer_confirmed"].includes(String(r.payment_status||"unpaid"))).slice(0,1) };
+          ? await pool.query("SELECT id FROM rides WHERE driver_id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_deposit_verified') LIMIT 1",[req.driverId])
+          : { rows: memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&!["paid","cash_deposit_verified"].includes(String(r.payment_status||"unpaid"))).slice(0,1) };
         if (outstanding.rows.length) {
           return res.status(409).json({error:"पिछली Ride का Payment अभी बाकी है। Customer से Cash confirmation या UPI payment पूरा करवाएँ; उसके बाद ही अगली Ride Accept होगी।"});
         }
@@ -2123,8 +2171,21 @@ app.post("/api/rides/:id/payment", async (req, res) => {
     if (!/^[0-9]+$/.test(rideId)) return res.status(400).json({ error: "Invalid booking ID" });
     if (!["cash", "upi", "card"].includes(method)) return res.status(400).json({ error: "Payment method सही नहीं है।" });
     if (accessToken.length < 40 || accessToken.length > 100) return res.status(403).json({ error: "Booking access token जरूरी है।" });
-    if (method !== "cash") return res.status(400).json({ error: "UPI/Card के लिए Razorpay Checkout शुरू करें।" });
     const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
+    if (method === "upi") {
+      const reference = String(req.body?.utr || "").trim();
+      if (!/^[A-Za-z0-9-]{8,30}$/.test(reference)) return res.status(400).json({error:"UPI भुगतान का सही UTR / Transaction ID दर्ज करें।"});
+      if (pool) {
+        const result = await pool.query(`UPDATE rides r SET payment_method='upi',payment_status='upi_verification_pending',payment_reference=$3,payment_submitted_at=NOW(),payment_verified_at=NULL WHERE r.id=$1 AND r.status='completed' AND COALESCE(r.payment_status,'unpaid') IN ('unpaid','payment_due') AND r.payment_method IS NULL AND EXISTS (SELECT 1 FROM ride_customer_tokens t WHERE t.ride_id=r.id AND t.token_hash=$2) RETURNING id,payment_method,payment_status,payment_reference`,[rideId,tokenHash,reference]);
+        if(!result.rowCount)return res.status(409).json({error:"Ride पूरी नहीं हुई, पहले payment दर्ज है या Booking Token गलत है।"});
+        return res.json({ok:true,message:"UPI भुगतान की जानकारी Admin verification के लिए भेज दी गई है। भुगतान की पुष्टि होने तक Ride unpaid रहेगी。",payment:result.rows[0]});
+      }
+      const ride=memoryRides.find(r=>String(r.id)===rideId),storedHash=memoryRideTokens.get(rideId)||"";
+      if(!ride||ride.status!=="completed"||!safeEqual(storedHash,tokenHash)||ride.payment_method)return res.status(409).json({error:"Ride पूरी नहीं हुई या payment पहले दर्ज है।"});
+      ride.payment_method="upi";ride.payment_status="upi_verification_pending";ride.payment_reference=reference;ride.payment_submitted_at=new Date().toISOString();
+      return res.json({ok:true,message:"UPI भुगतान Admin verification के लिए भेज दिया गया है।"});
+    }
+    if (method !== "cash") return res.status(400).json({ error: "Card payment फिलहाल उपलब्ध नहीं है।" });
     if (pool) {
       const result = await pool.query(
         `UPDATE rides r
