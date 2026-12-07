@@ -1464,6 +1464,7 @@ app.patch(
       const rideId = req.params.id;
       const latitude = Number(req.body?.latitude);
       const longitude = Number(req.body?.longitude);
+      const positionTimestamp = Number(req.body?.position_timestamp);
 
       if (!/^[0-9]+$/.test(rideId)) {
         return res.status(400).json({
@@ -1475,7 +1476,10 @@ app.patch(
         !Number.isFinite(latitude) ||
         !Number.isFinite(longitude) ||
         latitude < -90 || latitude > 90 ||
-        longitude < -180 || longitude > 180
+        longitude < -180 || longitude > 180 ||
+        !Number.isFinite(positionTimestamp) ||
+        Date.now() - positionTimestamp < 0 ||
+        Date.now() - positionTimestamp > 20000
       ) {
         return res.status(400).json({
           error: "Invalid GPS coordinates"
