@@ -119,11 +119,31 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .wallet-stat strong{display:block;font-size:19px;color:#1455d9;margin-top:5px}
 .empty-state{padding:18px;text-align:center;border:1px dashed #cbd5e1;border-radius:13px;color:#64748b;font-size:12px;line-height:1.6}
 #appShell.hidden{display:none}
+.permission-backdrop{position:fixed;inset:0;background:#07152bd9;z-index:9999;display:grid;place-items:center;padding:20px}
+.permission-card{width:min(100%,420px);background:#fff;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0005;color:#17243b}
+.permission-card h2{margin:0 0 9px;font-size:21px}
+.permission-card p{font-size:14px;line-height:1.55;color:#53627a}
+.permission-card .permission-actions{display:flex;gap:10px;margin-top:18px}
+.permission-card button{flex:1;padding:13px;border:0;border-radius:12px;font-weight:800;cursor:pointer}
+.permission-primary{background:#1455d9;color:#fff}
+.permission-secondary{background:#eef2f8;color:#26364d}
 
 </style>
 </head>
 <body>
 
+<div id="locationPermissionIntro" class="permission-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="locationPermissionTitle">
+ <div class="permission-card">
+  <div style="font-size:30px">📍</div>
+  <h2 id="locationPermissionTitle">Pickup Location की अनुमति</h2>
+  <p>Sirsa Ride को आपकी Location केवल Pickup पता अपने-आप भरने और चलती Ride के दौरान Captain की Live Location दिखाने के लिए चाहिए। Location की अनुमति देने से पहले Android / Browser आपसे पूछेगा।</p>
+  <p>आप अनुमति नहीं देना चाहते तो Map पर Pickup Pin खुद चुन सकते हैं। Microphone, Camera या Photos की अनुमति अभी नहीं माँगी जाएगी—इनकी जरूरत होने पर ही पूछेंगे।</p>
+  <div class="permission-actions">
+   <button type="button" class="permission-secondary" id="locationPermissionLater">अभी नहीं</button>
+   <button type="button" class="permission-primary" id="locationPermissionContinue">आगे बढ़ें</button>
+  </div>
+ </div>
+</div>
 <section id="authScreen" class="auth-screen">
  <div class="auth-card">
   <div class="auth-brand">🏍️ SIRSA RIDE</div>
@@ -569,6 +589,13 @@ function selectPickup(lat,lng){
 }
 
 function requestPickupGPS(auto=false){
+ let locationExplained=false;
+ try{locationExplained=localStorage.getItem("sirsaLocationPermissionExplained")==="yes";}catch(e){}
+ if(!locationExplained){
+  window.sirsaPendingGpsAuto=Boolean(auto);
+  $("locationPermissionIntro").classList.remove("hidden");
+  return;
+ }
  if(!navigator.geolocation){
   $("pickupInfo").textContent="आपके Browser में GPS उपलब्ध नहीं है।";
   $("pickupAutoLabel").textContent="GPS उपलब्ध नहीं — Pickup बदलें पर टैप करें।";
@@ -598,6 +625,21 @@ function requestPickupGPS(auto=false){
   {enableHighAccuracy:true,timeout:15000,maximumAge:0}
  );
 }
+$("locationPermissionContinue").addEventListener("click",()=>{
+ try{localStorage.setItem("sirsaLocationPermissionExplained","yes");}catch(e){}
+ $("locationPermissionIntro").classList.add("hidden");
+ requestPickupGPS(Boolean(window.sirsaPendingGpsAuto));
+ window.sirsaPendingGpsAuto=false;
+});
+$("locationPermissionLater").addEventListener("click",()=>{
+ $("locationPermissionIntro").classList.add("hidden");
+ $("pickupAdvancedControls").classList.remove("hidden");
+ $("pickupMapPanel").classList.remove("hidden");
+ $("pickupAutoLabel").textContent="आप Map पर Pin लगाकर Pickup Location चुन सकते हैं।";
+ setupPickupMap();
+ setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),150);
+ window.sirsaPendingGpsAuto=false;
+});
 $("currentLocationBtn").addEventListener("click",()=>requestPickupGPS(false));
 $("changePickupBtn").addEventListener("click",()=>{
  $("pickupAdvancedControls").classList.toggle("hidden");
