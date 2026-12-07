@@ -414,7 +414,7 @@ async function dispatchRideNow(rideId) {
       }
 
       const busyRows = await client.query(
-        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))"
+        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()) OR (status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_collected_customer_confirmed')))"
       );
       const busy = new Set(busyRows.rows.map(row => String(row.driver_id)));
       const candidateRows = await client.query(
@@ -1467,6 +1467,15 @@ app.patch(
       let ride;
 
       // Completing a ride requires a fresh GPS fix within 200 metres of the saved drop pin.
+      if (newStatus === "accepted") {
+        const outstanding = pool
+          ? await pool.query("SELECT id FROM rides WHERE driver_id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_collected_customer_confirmed') LIMIT 1",[req.driverId])
+          : { rows: memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&!["paid","cash_collected_customer_confirmed"].includes(String(r.payment_status||"unpaid"))).slice(0,1) };
+        if (outstanding.rows.length) {
+          return res.status(409).json({error:"पिछली Ride का Payment अभी बाकी है। Customer से Cash confirmation या UPI payment पूरा करवाएँ; उसके बाद ही अगली Ride Accept होगी।"});
+        }
+      }
+
       if (newStatus === "completed") {
         let current;
         if (pool) {
@@ -1521,6 +1530,7 @@ app.patch(
         const result = await pool.query(
           `UPDATE rides
            SET status=$3,
+               payment_status=CASE WHEN $3='completed' AND COALESCE(payment_status,'unpaid')='unpaid' AND payment_method IS NULL THEN 'payment_due' ELSE payment_status END,
                offer_expires_at=CASE WHEN $3='accepted' THEN NULL ELSE offer_expires_at END,
                driver_latitude=CASE WHEN $3='completed' THEN NULL ELSE driver_latitude END,
                driver_longitude=CASE WHEN $3='completed' THEN NULL ELSE driver_longitude END,
@@ -1546,6 +1556,7 @@ app.patch(
           if (newStatus === "accepted") ride.offer_expires_at = null;
 
           if (newStatus === "completed") {
+            if ((!ride.payment_status || ride.payment_status==="unpaid") && !ride.payment_method) ride.payment_status="payment_due";
             ride.driver_latitude = null;
             ride.driver_longitude = null;
             ride.driver_location_updated_at = null;
@@ -2118,7 +2129,7 @@ app.post("/api/rides/:id/payment", async (req, res) => {
         `UPDATE rides r
          SET payment_method='cash', payment_status='cash_collected_customer_confirmed'
          WHERE r.id=$1 AND r.status='completed'
-           AND COALESCE(r.payment_status,'unpaid')='unpaid' AND r.payment_method IS NULL
+           AND COALESCE(r.payment_status,'unpaid') IN ('unpaid','payment_due') AND r.payment_method IS NULL
            AND EXISTS (SELECT 1 FROM ride_customer_tokens t WHERE t.ride_id=r.id AND t.token_hash=$2)
          RETURNING id,payment_method,payment_status`,
         [rideId, tokenHash]
@@ -2130,6 +2141,7 @@ app.post("/api/rides/:id/payment", async (req, res) => {
     const storedHash = memoryRideTokens.get(rideId) || "";
     if (!ride || ride.status !== "completed" || !safeEqual(storedHash, tokenHash)) return res.status(409).json({ error: "Ride पूरी नहीं हुई या Booking Token गलत है।" });
     if (ride.payment_method && ride.payment_method !== "cash") return res.status(409).json({ error: "Payment method पहले से दर्ज है।" });
+    if (!["unpaid","payment_due",undefined].includes(ride.payment_status)) return res.status(409).json({error:"Payment method पहले से दर्ज है।"});
     ride.payment_method = "cash";
     ride.payment_status = "cash_collected_customer_confirmed";
     return res.json({ ok: true, message: "Cash payment को Customer द्वारा paid mark कर दिया गया। Captain को नकद भुगतान सुनिश्चित करें।", payment: { id: ride.id, payment_method: ride.payment_method, payment_status: ride.payment_status } });
@@ -2217,14 +2229,14 @@ app.post("/api/rides/:id/payment/order", async (req, res) => {
     if (pool) {
       // Atomically reserve the payment method before contacting Razorpay.
       const claim = await pool.query(
-        "UPDATE rides SET payment_method=$2,payment_status='pending' WHERE id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid')='unpaid' AND payment_method IS NULL RETURNING id,fare",
+        "UPDATE rides SET payment_method=$2,payment_status='pending' WHERE id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') IN ('unpaid','payment_due') AND payment_method IS NULL RETURNING id,fare",
         [rideId, method]
       );
       if (!claim.rowCount) return res.status(409).json({ error: "Payment method पहले से चुना जा चुका है। Booking Refresh करें।" });
       claimedRide = { id: rideId, fare: claim.rows[0].fare };
       claimedInDatabase = true;
     } else {
-      if (ride.payment_status !== "unpaid" && ride.payment_status !== undefined) {
+      if (!["unpaid","payment_due",undefined].includes(ride.payment_status)) {
         return res.status(409).json({ error: "Payment method पहले से चुना जा चुका है। Booking Refresh करें।" });
       }
       if (ride.payment_method) return res.status(409).json({ error: "Payment method पहले से चुना जा चुका है। Booking Refresh करें।" });
@@ -2257,10 +2269,10 @@ app.post("/api/rides/:id/payment/order", async (req, res) => {
     // Release the reservation only when no Razorpay order was saved.
     try {
       if (claimedInDatabase && !razorpayOrderCreated) {
-        await pool.query("UPDATE rides SET payment_method=NULL,payment_status='unpaid' WHERE id=$1 AND payment_status='pending' AND razorpay_order_id IS NULL", [String(req.params.id)]);
+        await pool.query("UPDATE rides SET payment_method=NULL,payment_status='payment_due' WHERE id=$1 AND payment_status='pending' AND razorpay_order_id IS NULL", [String(req.params.id)]);
       } else if (claimedRide && !claimedRide.razorpay_order_id && !razorpayOrderCreated) {
         claimedRide.payment_method = null;
-        claimedRide.payment_status = "unpaid";
+        claimedRide.payment_status = "payment_due";
       }
     } catch (releaseError) {
       console.error("Payment reservation release error:", releaseError.message);
