@@ -76,6 +76,22 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .driver-link span:last-child{font-size:20px}
 @media(min-width:600px){header{padding-left:max(22px,calc((100% - 540px)/2));padding-right:max(22px,calc((100% - 540px)/2))}.hero-copy h1{font-size:30px}}
 @media(max-width:380px){.card{padding:15px}.hero-copy h1{font-size:24px}.map-actions{flex-direction:column}.map-actions button{width:100%}}
+/* APP-STYLE BIKE BOOKING SCREEN */
+#bookingCard{padding:16px 14px 22px;border-radius:22px}
+.booking-screen-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:12px 13px;border-radius:15px;background:linear-gradient(120deg,#082d76,#1455d9);color:#fff}
+.booking-screen-head strong{display:block;font-size:15px;letter-spacing:.2px}
+.booking-screen-head small{display:block;color:#dbeafe;font-size:10px;margin-top:3px}
+.booking-screen-head .booking-mark{font-size:28px}
+.booking-map-card{padding:11px;border:1px solid #dce7f7;border-radius:16px;background:#f8fbff;margin:10px 0 14px}
+.booking-map-card .map-label{margin:0 0 8px}
+#bookingCard #pickupMap{height:245px;margin-top:0;border-radius:13px}
+#bookingCard #dropMap{height:210px}
+#bookingCard .pickup-auto{margin-top:0}
+#bookingCard .pickup-nearby{margin-top:10px}
+#bookingCard .booking-field-label{display:block;margin:13px 0 7px;font-size:12px;font-weight:800;color:#34435a}
+#bookingCard #bookBtn{position:sticky;bottom:10px;z-index:15;border-radius:15px;padding:17px;box-shadow:0 8px 24px #1455d94d}
+@media(max-width:600px){#bookingCard{margin:0 -2px 14px}.booking-screen-head{margin-top:0}#bookingCard #pickupMap{height:225px}}
+
 
 .customer-home{max-width:570px;min-height:100vh;margin:auto;padding:34px 18px;background:#f4f7fc}.home-brand{text-align:center;font-size:26px;font-weight:900;color:#0b3d9b}.home-tag{text-align:center;color:#66758c;font-size:12px;margin:6px 0 34px}.customer-home h1{font-size:23px;margin:0 0 5px}.home-sub{font-size:13px;color:#66758c;margin:0 0 20px}.home-menu{display:grid;gap:12px}.home-option{display:flex;align-items:center;gap:13px;width:100%;padding:17px 15px;border:1px solid #e3eaf4;border-radius:16px;background:#fff;color:#17365d;text-decoration:none;text-align:left;font-size:23px;box-shadow:0 5px 18px #17365d09}.home-option span{display:grid;gap:4px;flex:1}.home-option b{font-size:14px}.home-option small{font-size:11px;color:#718096}.home-option i{font-style:normal;font-size:22px;color:#1455d9}#profileCard{max-width:570px;margin:14px auto}.home-logout{display:block;width:100%;margin-top:20px;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fff;color:#b42318;font-weight:800}.section-nav.hidden{display:none}.section-nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px max(14px,calc((100% - 540px)/2));background:#fff;border-bottom:1px solid #e5eaf2}.section-nav button{border:0;background:#eff5ff;color:#1455d9;border-radius:10px;padding:10px 13px;font-weight:800}.section-nav span{font-weight:800;font-size:14px}.auth-screen{min-height:100vh;background:linear-gradient(145deg,#082d76,#1455d9 62%,#2788f5);display:flex;align-items:center;justify-content:center;padding:22px}
 .auth-card{width:100%;max-width:410px;background:#fff;border-radius:24px;padding:25px 22px;box-shadow:0 18px 55px #001b4d45}
@@ -156,8 +172,9 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 <div class="container">
 
  <div class="card hidden" id="bookingCard">
-  <h2>🏍️ बाइक टैक्सी बुक करें</h2>
-  <p class="section-sub">अपनी Pickup और मंजिल चुनें — बाकी Sirsa Ride संभालेगा।</p>
+  <div class="booking-screen-head"><div><strong>🏍️ SIRSA RIDE</strong><small>अपनी सवारी • अपना शहर • अपना ऐप</small></div><div class="booking-mark">📍</div></div>
+  <h2>अपनी Ride बुक करें</h2>
+  <p class="section-sub">Pickup GPS से अपने आप आएगी। Drop Location चुनें और बुक करें।</p>
 
   <form id="bookingForm">
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px">
@@ -928,6 +945,14 @@ function openCustomerSection(section){
  $("profileCard").classList.toggle("hidden",section!=="profile");$("captainCard").classList.toggle("hidden",section!=="captain");
  $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"My Rides / Tracking",profile:"My Profile",captain:"Captain"}[section]||"Sirsa Ride");
  if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
+ if(section==="booking"){
+  $("pickupAdvancedControls").classList.remove("hidden");
+  $("pickupMapPanel").classList.remove("hidden");
+  $("togglePickupMapBtn").textContent="✕ Map बंद करें";
+  setupPickupMap();
+  setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),180);
+  if(!pickupCoords)requestPickupGPS(false);
+ }
  if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
  if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}
  window.scrollTo({top:0,behavior:"instant"});
