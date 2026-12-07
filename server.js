@@ -284,6 +284,8 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_reference TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_submitted_at TIMESTAMPTZ");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS share_token_hash TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS cancellation_reason TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS admin_completion_note TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS admin_completed_at TIMESTAMPTZ");
   await pool.query(`CREATE TABLE IF NOT EXISTS captain_cash_deposits (id BIGSERIAL PRIMARY KEY, ride_id BIGINT NOT NULL UNIQUE REFERENCES rides(id) ON DELETE CASCADE, driver_id BIGINT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, amount INTEGER NOT NULL CHECK (amount > 0), payment_reference TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','verified','rejected')), admin_note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), processed_at TIMESTAMPTZ)`);
@@ -840,6 +842,33 @@ app.patch("/api/admin/cash-deposits/:id", requireAdmin, async (req,res)=>{
 // =====================================
 // CUSTOMER SUPPORT TICKETS
 // =====================================
+
+app.post("/api/rides/:id/sos", async (req,res)=>{
+ const id=String(req.params.id||""),token=String(req.headers["x-booking-token"]||"");
+ const message=String(req.body?.message||"Customer ने Emergency SOS दबाया।").trim().slice(0,500);
+ if(!/^\\d+$/.test(id)||token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
+ try{
+  const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+  let ride;
+  if(pool){
+   const q=await pool.query("SELECT r.id,r.customer_name,r.status,t.token_hash FROM rides r JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1",[id]);
+   ride=q.rows[0];
+   if(!ride||!safeEqual(ride.token_hash||"",tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});
+   if(!["accepted","started"].includes(ride.status))return res.status(409).json({error:"SOS केवल Accepted या Started Ride में उपलब्ध है।"});
+   const recent=await pool.query("SELECT id FROM support_tickets WHERE ride_id=$1 AND category='safety' AND message LIKE 'SOS ALERT:%' AND created_at>NOW()-INTERVAL '2 minutes' LIMIT 1",[id]);
+   if(recent.rowCount)return res.json({ok:true,duplicate:true,message:"आपका SOS पहले ही Admin Support तक पहुँच चुका है।"});
+   const saved=await pool.query("INSERT INTO support_tickets (ride_id,customer_name,category,message) VALUES ($1,$2,'safety',$3) RETURNING id",[id,ride.customer_name,"SOS ALERT: "+message]);
+   return res.status(201).json({ok:true,ticket_id:saved.rows[0].id,message:"SOS Alert Admin Support में दर्ज हो गया है। जरूरत हो तो 112 पर भी कॉल करें।"});
+  }
+  ride=memoryRides.find(x=>String(x.id)===id);
+  if(!ride||!safeEqual(memoryRideTokens.get(id)||"",tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});
+  if(!["accepted","started"].includes(ride.status))return res.status(409).json({error:"SOS केवल Accepted या Started Ride में उपलब्ध है।"});
+  if(memorySupportTickets.some(t=>String(t.ride_id)===id&&t.category==="safety"&&String(t.message).startsWith("SOS ALERT:")&&Date.now()-new Date(t.created_at).getTime()<120000))return res.json({ok:true,duplicate:true,message:"आपका SOS पहले ही दर्ज हो चुका है।"});
+  const ticket={id:Date.now(),ride_id:Number(id),customer_name:ride.customer_name,category:"safety",message:"SOS ALERT: "+message,status:"open",admin_note:null,created_at:new Date().toISOString()};
+  memorySupportTickets.unshift(ticket);
+  return res.status(201).json({ok:true,ticket_id:ticket.id,message:"SOS Alert दर्ज हो गया है। जरूरत हो तो 112 पर भी कॉल करें।"});
+ }catch(error){console.error("SOS alert error:",error);return res.status(500).json({error:"SOS Alert दर्ज नहीं हो पाया। सीधे 112 पर कॉल करें।"});}
+});
 app.post("/api/rides/:id/support", async (req,res) => {
   const rideId=String(req.params.id||"");
   const token=String(req.headers["x-booking-token"]||"");
@@ -2161,9 +2190,32 @@ app.post("/api/rides", async (req, res) => {
 // =====================================
 // CUSTOMER CANCEL BOOKING
 // =====================================
+
+app.post("/api/rides/:id/share", async (req,res)=>{
+ const id=String(req.params.id||""), token=String(req.headers["x-booking-token"]||"");
+ if(!/^\\d+$/.test(id)||token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
+ try{
+  const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+  const shareToken=crypto.randomBytes(32).toString("base64url");
+  const shareHash=crypto.createHash("sha256").update(shareToken).digest("hex");
+  if(pool){
+   const q=await pool.query("UPDATE rides r SET share_token_hash=$3 WHERE r.id=$1 AND EXISTS(SELECT 1 FROM ride_customer_tokens t WHERE t.ride_id=r.id AND t.token_hash=$2) AND r.status IN ('accepted','started') RETURNING id",[id,tokenHash,shareHash]);
+   if(!q.rowCount)return res.status(409).json({error:"Live sharing केवल Accepted या Started Ride पर उपलब्ध है।"});
+  }else{
+   const ride=memoryRides.find(x=>String(x.id)===id);
+   if(!ride||!safeEqual(memoryRideTokens.get(id)||"",tokenHash)||!["accepted","started"].includes(ride.status))return res.status(409).json({error:"Live sharing केवल Accepted या Started Ride पर उपलब्ध है।"});
+   ride.share_token_hash=shareHash;
+  }
+  const base=(req.headers.origin||("https://"+req.headers.host)).replace(/\\/$/,"");
+  return res.json({ok:true,url:base+"/?booking="+encodeURIComponent(id)+"&share="+encodeURIComponent(shareToken)});
+ }catch(error){console.error("Ride share error:",error);return res.status(500).json({error:"Live Ride link नहीं बन पाया।"});}
+});
 app.post("/api/rides/:id/cancel", async (req, res) => {
   try {
     const id = req.params.id;
+    const reason = String(req.body?.reason || "").trim().slice(0,120);
+    const allowedReasons = ["गलत Pickup / Drop","बहुत देर तक Captain नहीं मिला","अब Ride की जरूरत नहीं","किराया अधिक लग रहा है","दूसरी वजह"];
+    if (!allowedReasons.includes(reason)) return res.status(400).json({error:"कृपया Cancellation Reason चुनें।"});
     const accessToken = String(req.headers["x-booking-token"] || "");
     if (!/^[0-9]+$/.test(id)) {
       return res.status(400).json({ error: "Invalid booking ID" });
@@ -2177,7 +2229,7 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
     if (pool) {
       const result = await pool.query(
         `UPDATE rides
-         SET status='cancelled', offer_expires_at=NULL
+         SET status='cancelled', offer_expires_at=NULL, cancellation_reason=$3
          WHERE id=$1
            AND status IN ('requested','accepted')
            AND EXISTS (
@@ -2185,7 +2237,7 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
              WHERE t.ride_id=rides.id AND t.token_hash=$2
            )
          RETURNING id,status`,
-        [id, suppliedHash]
+        [id, suppliedHash, reason]
       );
       cancelled = result.rows[0];
     } else {
@@ -2195,6 +2247,7 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
           ["requested","accepted"].includes(ride.status)) {
         ride.status = "cancelled";
         ride.offer_expires_at = null;
+        ride.cancellation_reason = reason;
         cancelled = { id: ride.id, status: ride.status };
       }
     }
@@ -2204,7 +2257,7 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
       });
     }
    
-    res.json({ ok: true, message: "Booking cancelled", ride: cancelled });
+    res.json({ ok: true, message: "Booking cancelled", reason, ride: cancelled });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not cancel booking" });
@@ -2499,11 +2552,12 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
     }
 
     const accessToken = String(req.headers["x-booking-token"] || "");
-    const suppliedHash = accessToken
-      ? crypto.createHash("sha256").update(accessToken).digest("hex")
-      : "";
+    const shareToken = String(req.headers["x-ride-share-token"] || "");
+    const suppliedHash = accessToken ? crypto.createHash("sha256").update(accessToken).digest("hex") : "";
+    const suppliedShareHash = shareToken ? crypto.createHash("sha256").update(shareToken).digest("hex") : "";
     let ride;
     let storedTokenHash = "";
+    let storedShareHash = "";
 
     if (pool) {
       const result = await pool.query(
@@ -2525,13 +2579,15 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
            r.payment_reference,
            r.payment_verified_at,
            r.payment_submitted_at,
+           r.cancellation_reason,
            r.pickup_latitude,
            r.pickup_longitude,
            r.driver_latitude,
            r.driver_longitude,
            r.driver_location_updated_at,
            r.created_at,
-           t.token_hash AS customer_token_hash
+           t.token_hash AS customer_token_hash,
+           r.share_token_hash
          FROM rides r
          LEFT JOIN drivers d ON d.id=r.driver_id
          LEFT JOIN ride_customer_tokens t ON t.ride_id=r.id
@@ -2541,7 +2597,8 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
 
       ride = result.rows[0];
       storedTokenHash = ride?.customer_token_hash || "";
-      if (ride) delete ride.customer_token_hash;
+      storedShareHash = ride?.share_token_hash || "";
+      if (ride) { delete ride.customer_token_hash; delete ride.share_token_hash; }
     } else {
       const found = memoryRides.find(
         r => String(r.id) === rideId
@@ -2573,6 +2630,7 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
           payment_reference: found.payment_reference ?? null,
           payment_verified_at: found.payment_verified_at ?? null,
           payment_submitted_at: found.payment_submitted_at ?? null,
+          cancellation_reason: found.cancellation_reason ?? null,
           pickup_latitude: found.pickup_latitude ?? null,
           pickup_longitude: found.pickup_longitude ?? null,
           driver_latitude: found.driver_latitude ?? null,
@@ -2581,6 +2639,7 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
             found.driver_location_updated_at ?? null
         };
         storedTokenHash = memoryRideTokens.get(rideId) || "";
+        storedShareHash = found.share_token_hash || "";
       }
     }
 
@@ -2592,9 +2651,8 @@ app.get("/api/rides/:id/tracking", async (req, res) => {
 
     // New bookings require their private access token; older bookings remain trackable.
     if (
-  !storedTokenHash ||
-  !suppliedHash ||
-  !safeEqual(storedTokenHash, suppliedHash)
+  !((storedTokenHash && suppliedHash && safeEqual(storedTokenHash, suppliedHash)) ||
+     (storedShareHash && suppliedShareHash && safeEqual(storedShareHash, suppliedShareHash)))
 ) {
   return res.status(403).json({
     error: "Valid booking access token required"
