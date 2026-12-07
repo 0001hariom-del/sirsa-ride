@@ -1163,7 +1163,9 @@ $("trackId").value=trackedRideId;
   $("notice").innerHTML=
    `🎉 Booking सफल! आपकी Booking ID <b>#${escapeHTML(data.id)}</b> है।`;
 
-  startTrackingPolling();
+  // Open the tracking screen immediately after booking so the customer
+  // can see driver assignment and status changes without navigating manually.
+  openCustomerSection("tracking");
   $("trackingResult").scrollIntoView({behavior:"smooth",block:"center"});
 
  }catch(error){
