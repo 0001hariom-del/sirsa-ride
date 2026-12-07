@@ -965,7 +965,7 @@ loadCustomerProfile();
 const CUSTOMER_RIDES_KEY="sirsaCustomerRideIds";
 let customerRideFilter="all";
 function getCustomerRideIds(){
- try{return [...new Set(JSON.parse(localStorage.getItem(CUSTOMER_RIDES_KEY)||"[]").map(String).filter(x=>/^\\d+$/.test(x)))].slice(-50).reverse();}
+ try{const ids=JSON.parse(localStorage.getItem(CUSTOMER_RIDES_KEY)||"[]").map(String);const last=localStorage.getItem("sirsaLastBookingId");if(last)ids.push(String(last));return [...new Set(ids.filter(x=>/^\d+$/.test(x)))].slice(-50).reverse();}
  catch(e){return [];}
 }
 function rememberCustomerRide(id){
