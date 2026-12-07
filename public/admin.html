@@ -212,14 +212,14 @@ function renderDrivers() {
           <td>${escapeHTML(driver.vehicle_type)}</td><td>${escapeHTML(driver.vehicle_number)}</td>
           <td class="status ${active ? "active" : "inactive"}">${escapeHTML(driver.status)}</td>
           <td>${escapeHTML(driver.kyc_status || "pending")}</td>
-          <td>${[["RC Front",driver.rc_front],["RC Back",driver.rc_back],["Number Plate",driver.number_plate_photo],["DL Front",driver.dl_front],["DL Back",driver.dl_back],["KYC Selfie",driver.selfie_photo],["Today's Live Selfie",driver.daily_selfie]].map(([label,url])=>url?'<a target="_blank" rel="noopener" href="'+escapeHTML(url)+'">'+label+'</a>':label+': —').join("<br>")}${driver.kyc_note?'<br><small>'+escapeHTML(driver.kyc_note)+'</small>':""}<br><b>Daily:</b> ${escapeHTML(driver.daily_verification_status||"Not submitted")} (${escapeHTML(driver.daily_selfie_date||"—")})</td>
+          <td>${[["RC Front",driver.rc_front],["RC Back",driver.rc_back],["Number Plate",driver.number_plate_photo],["DL Front",driver.dl_front],["DL Back",driver.dl_back],["KYC Selfie",driver.selfie_photo]].map(([label,url])=>url?'<a target="_blank" rel="noopener" href="'+escapeHTML(url)+'">'+label+'</a>':label+': —').join("<br>")}${driver.kyc_note?'<br><small>'+escapeHTML(driver.kyc_note)+'</small>':""}</td>
           <td>
             <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
             <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
-            <button class="${active ? "danger" : "success"}" data-action="toggle" data-id="${escapeHTML(driver.id)}" data-status="${active ? "active" : "inactive"}">${active ? "Deactivate" : "Activate"}</button>
-            ${driver.kyc_status==="approved"?"<b>✓ Verified</b>":'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'">Approve KYC</button>'}
+            ${driver.status==="cancelled" ? '<b class="danger">Permanently Cancelled</b>' : '<button class="'+(active?"danger":"success")+'" data-action="toggle" data-id="'+escapeHTML(driver.id)+'" data-status="'+escapeHTML(driver.status)+'">'+(active?"Suspend ID":"Reactivate ID")+'</button>'}
+            ${driver.status!=="cancelled" ? '<button class="danger" data-action="cancel-id" data-id="'+escapeHTML(driver.id)+'">Cancel Permanently</button>' : ""}
+            ${driver.kyc_status==="approved"?"<b>✓ KYC Verified</b>":'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'">Approve KYC</button>'}
             ${driver.kyc_status==="rejected"||driver.kyc_status==="pending"?'<button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Reject KYC</button>':""}
-            ${driver.daily_selfie&&driver.daily_selfie_date===new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date())&&driver.daily_verification_status!=="approved"?'<button class="success" data-action="daily-approve" data-id="'+escapeHTML(driver.id)+'">Approve Today Selfie</button><button class="danger" data-action="daily-reject" data-id="'+escapeHTML(driver.id)+'">Reject Today Selfie</button>':""}
           </td>
         </tr>`;
     }).join("")
@@ -361,13 +361,6 @@ $("driversBody").addEventListener("click", async event => {
   const action = button.dataset.action;
 
   try {
-    if (action === "daily-approve" || action === "daily-reject") {
-      const status=action==="daily-approve"?"approved":"rejected";
-      if(!confirm(status==="approved"?"आज की Live Selfie को KYC Selfie से देखकर approve किया है?":"आज की Live Selfie reject करें?"))return;
-      await api(`/api/admin/drivers/${encodeURIComponent(id)}/daily-verification`,{method:"PATCH",body:JSON.stringify({status})});
-      alert(status==="approved"?"आज की Captain verification approved.":"आज की Selfie rejected.");
-    }
-
     if (action === "kyc-approve" || action === "kyc-reject") {
       const status=action==="kyc-approve"?"approved":"rejected";
       const note=status==="rejected"?(prompt("Rejection reason (required):")||"").trim():"";
@@ -429,17 +422,16 @@ $("driversBody").addEventListener("click", async event => {
     if (action === "toggle") {
       const currentStatus = button.dataset.status;
       const newStatus = currentStatus === "active" ? "inactive" : "active";
-
-      if (!confirm(`Are you sure you want to ${newStatus} this driver?`)) {
-        return;
-      }
-
-      await api(`/api/admin/drivers/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: newStatus })
-      });
-
-      alert(`Driver ${newStatus} successfully.`);
+      if (!confirm(newStatus === "inactive" ? "Captain ID suspend करें? Captain Online नहीं हो पाएगा।" : "Captain ID फिर से चालू करें?")) return;
+      await api(`/api/admin/drivers/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: newStatus }) });
+      alert(newStatus === "inactive" ? "Captain ID suspended." : "Captain ID reactivated.");
+    }
+    if (action === "cancel-id") {
+      const reason = (prompt("Captain ID permanently cancel करने का कारण लिखें:") || "").trim();
+      if (!reason) return alert("कारण लिखना जरूरी है।");
+      if (!confirm("यह ID permanently cancel होगी और Captain login नहीं कर पाएगा। जारी रखें?")) return;
+      await api(`/api/admin/drivers/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: "cancelled" }) });
+      alert("Captain ID permanently cancelled.");
     }
 
     await loadDashboard();
