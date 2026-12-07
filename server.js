@@ -26,6 +26,7 @@ let memoryWithdrawals = [];
 let memorySupportTickets = [];
 let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:0, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
+const memoryRideRatings = new Map();
 
 const loginAttempts = new Map();
 const bookingRateLimits = new Map();
@@ -329,6 +330,13 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS is_fragile BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
+  await pool.query(`CREATE TABLE IF NOT EXISTS ride_ratings (
+    ride_id BIGINT PRIMARY KEY REFERENCES rides(id) ON DELETE CASCADE,
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    feedback TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS support_tickets (
     id BIGSERIAL PRIMARY KEY,
     ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
@@ -2408,6 +2416,44 @@ app.post("/api/rides/:id/payment/verify", async (req, res) => {
 // =====================================
 // CUSTOMER RIDE TRACKING
 // =====================================
+
+// Customer feedback: only the customer holding the booking token can rate a completed ride.
+app.post("/api/rides/:id/rating", async (req, res) => {
+  try {
+    const rideId = String(req.params.id || "");
+    const rating = Number(req.body?.rating);
+    const feedback = String(req.body?.feedback || "").trim().slice(0, 500);
+    const token = String(req.headers["x-booking-token"] || "");
+    if (!/^\d+$/.test(rideId)) return res.status(400).json({ error: "Invalid Booking ID" });
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: "1 से 5 Star Rating चुनें।" });
+    if (!token) return res.status(403).json({ error: "Booking access token required" });
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    if (pool) {
+      const result = await pool.query(
+        `SELECT r.status, t.token_hash FROM rides r
+         LEFT JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`, [rideId]
+      );
+      const ride = result.rows[0];
+      if (!ride || ride.status !== "completed") return res.status(409).json({ error: "Ride पूरी होने के बाद ही Rating दे सकते हैं।" });
+      if (!ride.token_hash || !safeEqual(ride.token_hash, tokenHash)) return res.status(403).json({ error: "Booking token सही नहीं है।" });
+      await pool.query(
+        `INSERT INTO ride_ratings (ride_id,rating,feedback) VALUES ($1,$2,$3)
+         ON CONFLICT (ride_id) DO UPDATE SET rating=EXCLUDED.rating, feedback=EXCLUDED.feedback, updated_at=NOW()`,
+        [rideId, rating, feedback || null]
+      );
+    } else {
+      const ride = memoryRides.find(r => String(r.id) === rideId);
+      const storedHash = memoryRideTokens.get(rideId) || "";
+      if (!ride || ride.status !== "completed") return res.status(409).json({ error: "Ride पूरी होने के बाद ही Rating दे सकते हैं।" });
+      if (!storedHash || !safeEqual(storedHash, tokenHash)) return res.status(403).json({ error: "Booking token सही नहीं है।" });
+      memoryRideRatings.set(rideId, { rating, feedback, updated_at: new Date().toISOString() });
+    }
+    return res.json({ success: true, message: "धन्यवाद! आपका Feedback Sirsa Ride को मिल गया।" });
+  } catch (error) {
+    console.error("Ride rating error:", error);
+    return res.status(500).json({ error: "Rating save नहीं हो सकी।" });
+  }
+});
 
 // Demo endpoint: booking ID alone is not sufficient security for public launch.
 
