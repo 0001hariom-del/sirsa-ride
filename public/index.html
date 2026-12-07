@@ -283,6 +283,13 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <p id="fareBreakdown" class="muted">Pickup और Drop चुनने पर दूरी और प्रति KM किराया दिखेगा।</p>
    <p class="muted">Final fare Booking से पहले दिखेगा; रास्ते की वास्तविक दूरी OSRM road route से निकाली जाती है।</p>
 
+   <div class="hidden" aria-hidden="true">
+    <span id="pickupAutoLabel"></span>
+    <button type="button" id="currentLocationBtn"></button>
+    <button type="button" id="changePickupBtn"></button>
+    <button type="button" id="pickupVoiceBtn"></button>
+    <button type="button" id="dropVoiceBtn"></button>
+   </div>
    <button class="primary" id="bookBtn" type="submit">🏍️ बाइक बुक करें</button>
   </form>
   <div id="notice"></div>
