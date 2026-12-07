@@ -256,7 +256,14 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <button type="button" class="primary" id="signupContinue">Sign Up करें</button>
   </div>
   <div id="authMessage" class="auth-message" aria-live="polite"></div>
-  <div class="auth-foot">अभी मोबाइल OTP सत्यापन उपलब्ध नहीं है।</div>
+  <div id="recaptcha-container" style="margin-top:12px"></div>
+  <div id="otpPanel" class="hidden">
+   <label for="customerOtp">SMS से आया 6 अंकों का OTP</label>
+   <input id="customerOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 अंकों का OTP">
+   <button type="button" class="primary" id="verifyCustomerOtp">OTP Verify करें</button>
+   <button type="button" class="secondary" id="resendCustomerOtp">OTP दोबारा भेजें</button>
+  </div>
+  <div class="auth-foot" id="authFoot">OTP verification status जाँचा जा रहा है...</div>
  </div>
 </section>
 <div id="appShell" class="hidden">
@@ -430,13 +437,22 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   <button class="profile-menu-row" type="button" data-profile-action="payment"><span>▣</span><b>Payment</b><i>›</i></button>
   <button class="profile-menu-row" type="button" data-profile-action="rides"><span>◴</span><b>My Rides</b><i>›</i></button>
   <button class="profile-menu-row" type="button" data-profile-action="safety"><span>♢</span><b>Safety</b><i>›</i></button>
-  <button class="profile-menu-row two-line" type="button" data-profile-action="refer"><span>♧</span><b>Refer and Earn<small>जल्द उपलब्ध</small></b><i>›</i></button>
+  <button class="profile-menu-row two-line" type="button" data-profile-action="refer"><span>♧</span><b>Refer and Earn<small>हर सफल referral पर ₹50</small></b><i>›</i></button>
   <button class="profile-menu-row" type="button" data-profile-action="rewards"><span>♙</span><b>My Rewards</b><i>›</i></button>
   <button class="profile-menu-row" type="button" data-profile-action="powerpass"><span>✧</span><b>Power Pass</b><i>›</i></button>
   <button class="profile-menu-row" type="button" data-profile-action="coins"><span>◉</span><b>Sirsa Ride Coins</b><i>›</i></button>
   <button class="profile-menu-row" type="button" data-profile-action="notifications"><span>♧</span><b>Notifications</b><i>›</i></button>
   <button class="profile-menu-row" type="button" data-profile-action="logout"><span>⇥</span><b>Logout</b><i>›</i></button>
  </div>
+ <div class="card hidden" id="referralPanel" style="margin-top:14px">
+ <h2>🎁 Refer & Earn</h2><p class="section-sub">दोस्त को Sirsa Ride से जोड़ें। उसकी पहली पूरी और verified paid ride के बाद आपको ₹50 booking credit मिलेगा।</p>
+ <div style="padding:14px;border-radius:14px;background:#eff5ff;margin-bottom:12px"><small>आपका Referral Code</small><div style="display:flex;align-items:center;gap:8px;margin-top:6px"><strong id="customerReferralCode" style="font-size:22px;letter-spacing:2px">—</strong><button type="button" class="secondary" id="copyReferralCode">Copy</button></div><button type="button" class="primary" id="shareReferralCode">Share Invite</button></div>
+ <div style="display:flex;gap:8px"><div style="flex:1"><small>Wallet Balance</small><h2 id="referralWalletBalance">₹0</h2></div><div style="flex:1"><small>Total Earned</small><h2 id="referralTotalEarned">₹0</h2></div></div>
+ <label for="applyReferralCode">Friend का Referral Code</label><input id="applyReferralCode" maxlength="14" placeholder="Referral Code दर्ज करें">
+ <button type="button" class="primary" id="applyReferralBtn">Apply Referral Code</button>
+ <p class="muted">₹50 केवल Sirsa Ride booking में इस्तेमाल होगा। Cash withdrawal नहीं। Referral claim एक बार ही लागू होगा।</p>
+ <div id="referralCustomerHistory" class="customer-list"></div><p id="referralCustomerNotice" class="muted" aria-live="polite"></p>
+</div>
  <div class="profile-notice" id="profileNotice" aria-live="polite"></div>
  <div id="profileDetails" class="hidden"></div>
 </section>
@@ -444,6 +460,8 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <!-- Razorpay checkout disabled: Paytm UPI QR + manual UTR verification is active. -->
 
 <script>
@@ -1277,6 +1295,46 @@ $("supportForm").addEventListener("submit",async event=>{
 });
 $("supportRideId").addEventListener("change",loadCustomerSupport);
 
+async function customerAuthHeaders(extra={}){
+ const user=window.firebase?.auth?.().currentUser;
+ if(user)window.sirsaCustomerIdToken=await user.getIdToken();
+ return {...extra,Authorization:window.sirsaCustomerIdToken?"Bearer "+window.sirsaCustomerIdToken:""};
+}
+async function loadCustomerReferrals(){
+ const notice=$("referralCustomerNotice");notice.textContent="Referral wallet लोड हो रहा है...";
+ try{
+  const headers=await customerAuthHeaders();
+  if(!headers.Authorization)throw new Error("Refer & Earn इस्तेमाल करने से पहले मोबाइल OTP verify करें।");
+  const response=await fetch("/api/customer/referrals",{headers,cache:"no-store"}),data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Referral विवरण नहीं मिला।");
+  $("customerReferralCode").textContent=data.referral_code;
+  $("referralWalletBalance").textContent="₹"+Number(data.balance||0);
+  $("referralTotalEarned").textContent="₹"+Number(data.earned||0);
+  $("referralCustomerHistory").innerHTML=data.referrals?.length?data.referrals.map(x=>'<article class="wallet-item"><b>'+escapeHTML(x.referred_phone)+'</b><p>Status: '+escapeHTML(x.status)+' · Reward: ₹'+Number(x.reward_amount||50)+(x.rewarded_at?' · Credited: '+escapeHTML(new Date(x.rewarded_at).toLocaleDateString("en-IN")):'')+'</p></article>').join(""):'<div class="empty-state">अभी कोई referral नहीं। अपना code share करें।</div>';
+  notice.textContent="₹50 केवल आपकी booking wallet में उपयोग होगा। Withdrawal उपलब्ध नहीं है।";
+ }catch(error){notice.textContent=error.message;}
+}
+$("copyReferralCode").addEventListener("click",()=>{const code=$("customerReferralCode").textContent;if(code&&code!=="—")navigator.clipboard?.writeText(code).then(()=>$("referralCustomerNotice").textContent="Referral code copy हो गया।");});
+$("shareReferralCode").addEventListener("click",async()=>{
+ const code=$("customerReferralCode").textContent;if(!code||code==="—")return;
+ const url=location.origin+"/?ref="+encodeURIComponent(code),message="Sirsa Ride से Bike Taxi बुक करें। मेरा referral code "+code+" इस्तेमाल करें: "+url;
+ if(navigator.share){try{await navigator.share({title:"Sirsa Ride Invite",text:message,url});}catch(e){}}
+ else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(message);$("referralCustomerNotice").textContent="Invite link copy हो गया।";}
+});
+$("applyReferralBtn").addEventListener("click",async()=>{
+ const code=$("applyReferralCode").value.trim(),button=$("applyReferralBtn"),notice=$("referralCustomerNotice");
+ if(!code){notice.textContent="Referral code दर्ज करें।";return;}
+ button.disabled=true;notice.textContent="Code verify हो रहा है...";
+ try{
+  const headers=await customerAuthHeaders({"Content-Type":"application/json"});
+  if(!headers.Authorization)throw new Error("पहले मोबाइल OTP verify करें।");
+  const response=await fetch("/api/customer/referrals/claim",{method:"POST",headers,body:JSON.stringify({referral_code:code})}),data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Referral code apply नहीं हुआ।");
+  notice.textContent=data.message;$("applyReferralCode").value="";
+ }catch(error){notice.textContent=error.message;}
+ finally{button.disabled=false;}
+});
+
 /* CUSTOMER ENTRY — device-local profile until server OTP login is enabled */
 function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,"").slice(-10);}
 function setBottomNavActive(section){
@@ -1310,7 +1368,8 @@ document.querySelectorAll("[data-profile-action]").forEach(button=>button.addEve
  const routes={help:"support",payment:"wallet",rides:"rides"};
  if(routes[action]){openCustomerSection(routes[action]);return;}
  if(action==="logout"){$("customerLogout").click();return;}
- $("profileNotice").textContent=({safety:"Safety सुविधाएँ जल्द उपलब्ध होंगी।",refer:"Refer and Earn सुविधा जल्द उपलब्ध होगी।",rewards:"Rewards सुविधा जल्द उपलब्ध होगी।",powerpass:"Power Pass जल्द उपलब्ध होगा।",coins:"Sirsa Ride Coins जल्द उपलब्ध होंगे।",notifications:"अभी कोई नई Notification नहीं है।"})[action]||"यह सुविधा जल्द उपलब्ध होगी।";
+ if(action==="refer"){$("referralPanel").classList.remove("hidden");loadCustomerReferrals();$("referralPanel").scrollIntoView({behavior:"smooth",block:"start"});return;}
+ $("profileNotice").textContent=({safety:"Safety सुविधाएँ जल्द उपलब्ध होंगी।",rewards:"Rewards सुविधा जल्द उपलब्ध होगी।",powerpass:"Power Pass जल्द उपलब्ध होगा।",coins:"Sirsa Ride Coins जल्द उपलब्ध होंगे।",notifications:"अभी कोई नई Notification नहीं है।"})[action]||"यह सुविधा जल्द उपलब्ध होगी।";
 }));
 function openCustomerSection(section){
  $("customerHome").classList.add("hidden");$("sectionNav").classList.remove("hidden");$("bottomNav").classList.remove("hidden");setBottomNavActive(section);
@@ -1334,7 +1393,7 @@ document.querySelectorAll("[data-destination]").forEach(button=>button.addEventL
 $("homeSpeakBtn").addEventListener("click",event=>{event.stopPropagation();openCustomerSection("booking");startAddressVoice("dropoff","dropVoiceBtn",false);});
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{const section=button.dataset.nav;if(section==="home")showCustomerHome();else openCustomerSection(section);}));
 $("backHome").addEventListener("click",showCustomerHome);
-$("customerLogout").addEventListener("click",()=>{ $("appShell").classList.add("hidden");$("authScreen").classList.remove("hidden");stopTrackingPolling();$("bottomNav").classList.add("hidden");});
+$("customerLogout").addEventListener("click",()=>{window.firebase?.auth?.().signOut().catch(()=>{});window.sirsaCustomerIdToken="";$("appShell").classList.add("hidden");$("authScreen").classList.remove("hidden");stopTrackingPolling();$("bottomNav").classList.add("hidden");});
 function showCustomerApp(profile){
  if(profile){
   $("customerName").value=profile.name||"";
@@ -1356,32 +1415,64 @@ function setAuthMode(mode){
 }
 $("loginTab").addEventListener("click",()=>setAuthMode("login"));
 $("signupTab").addEventListener("click",()=>setAuthMode("signup"));
-$("loginContinue").addEventListener("click",()=>{
- const entered=normalizeCustomerPhone($("loginPhone").value);
- let profile=null;
- try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");}catch(e){}
- if(entered.length!==10){$("authMessage").className="auth-message error";$("authMessage").textContent="कृपया 10 अंकों का मोबाइल नंबर डालें।";return;}
- if(!profile||normalizeCustomerPhone(profile.phone)!==entered){
-  $("authMessage").className="auth-message error";
-  $("authMessage").textContent="इस डिवाइस पर यह अकाउंट नहीं मिला। नया अकाउंट बनाने के लिए Sign Up चुनें।";
-  return;
+let firebaseConfig=null, firebaseConfirmation=null, firebaseRecaptcha=null, pendingCustomerName="";
+window.sirsaCustomerIdToken="";
+async function loadFirebaseAuthConfig(){
+ try{
+  const response=await fetch("/api/public/firebase-config",{cache:"no-store"}),data=await response.json();
+  if(!data.enabled){$("authFoot").textContent="SMS OTP चालू करने के लिए Firebase Web Config और Billing setup जरूरी है।";return false;}
+  firebaseConfig=data.config;
+  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+  firebase.auth().useDeviceLanguage();
+  firebase.auth().onAuthStateChanged(async user=>{
+   if(!user)return;
+   try{
+    window.sirsaCustomerIdToken=await user.getIdToken();
+    const profile={customerId:"SR-"+user.uid.slice(0,8).toUpperCase(),name:pendingCustomerName||$("customerName").value||"Customer",phone:normalizeCustomerPhone(user.phoneNumber)};
+    if(profile.phone.length===10){localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));showCustomerApp(profile);}
+   }catch(e){console.warn("Customer auth state error",e);}
+  });
+  $("authFoot").textContent="मोबाइल OTP से सुरक्षित Login / Sign Up करें। SMS शुल्क लागू हो सकता है।";
+  return true;
+ }catch(error){$("authFoot").textContent="OTP configuration अभी उपलब्ध नहीं है।";return false;}
+}
+async function sendCustomerOtp(){
+ const signup=!$("signupPanel").classList.contains("hidden");
+ const phone=normalizeCustomerPhone(signup?$("signupPhone").value:$("loginPhone").value);
+ const name=signup?$("signupName").value.trim():(JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").name||"Customer");
+ if(!/^[6-9]\\d{9}$/.test(phone)){ $("authMessage").className="auth-message error";$("authMessage").textContent="सही 10 अंकों का मोबाइल नंबर डालें।";return; }
+ if(signup&&name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="अपना पूरा नाम लिखें।";return;}
+ if(!firebaseConfig){const ok=await loadFirebaseAuthConfig();if(!ok){$("authMessage").className="auth-message error";$("authMessage").textContent="SMS OTP अभी चालू नहीं है। Firebase Billing और Web Config setup बाकी है।";return;}}
+ try{
+  pendingCustomerName=name;
+  if(!firebaseRecaptcha)firebaseRecaptcha=new firebase.auth.RecaptchaVerifier("recaptcha-container",{size:"normal"});
+  await firebaseRecaptcha.render();
+  firebaseConfirmation=await firebase.auth().signInWithPhoneNumber("+91"+phone,firebaseRecaptcha);
+  $("otpPanel").classList.remove("hidden");
+  $("authMessage").className="auth-message success";$("authMessage").textContent="OTP भेज दिया गया है। SMS में आया code दर्ज करें।";
+ }catch(error){
+  if(firebaseRecaptcha){try{firebaseRecaptcha.clear();}catch(e){}firebaseRecaptcha=null;}
+  $("authMessage").className="auth-message error";$("authMessage").textContent=error.message||"OTP भेजा नहीं जा सका।";
  }
- $("authMessage").className="auth-message success";
- $("authMessage").textContent="Login सफल।";
- showCustomerApp(profile);
-});
-$("signupContinue").addEventListener("click",()=>{
- const name=$("signupName").value.trim();
- const phone=normalizeCustomerPhone($("signupPhone").value);
- if(name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="कृपया अपना सही नाम लिखें।";return;}
- if(!/^[6-9]\d{9}$/.test(phone)){$("authMessage").className="auth-message error";$("authMessage").textContent="कृपया सही 10 अंकों का भारतीय मोबाइल नंबर डालें।";return;}
- const profile={customerId:"SR-"+Math.random().toString(36).slice(2,8).toUpperCase(),name,phone};
- try{localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}
- catch(e){$("authMessage").className="auth-message error";$("authMessage").textContent="अकाउंट सेव नहीं हो पाया। Browser storage जाँचें।";return;}
- $("authMessage").className="auth-message success";
- $("authMessage").textContent="अकाउंट बन गया।";
- showCustomerApp(profile);
-});
+}
+async function verifyCustomerOtp(){
+ const code=$("customerOtp").value.trim();
+ if(!firebaseConfirmation||!/^\\d{6}$/.test(code)){$("authMessage").className="auth-message error";$("authMessage").textContent="SMS का 6 अंकों का OTP दर्ज करें।";return;}
+ try{
+  const result=await firebaseConfirmation.confirm(code),user=result.user;
+  window.sirsaCustomerIdToken=await user.getIdToken(true);
+  const profile={customerId:"SR-"+user.uid.slice(0,8).toUpperCase(),name:pendingCustomerName||"Customer",phone:normalizeCustomerPhone(user.phoneNumber)};
+  localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));
+  $("customerOtp").value="";$("otpPanel").classList.add("hidden");
+  $("authMessage").className="auth-message success";$("authMessage").textContent="मोबाइल OTP verified।";
+  showCustomerApp(profile);
+ }catch(error){$("authMessage").className="auth-message error";$("authMessage").textContent="OTP गलत या expire है। दोबारा कोशिश करें।";}
+}
+$("loginContinue").addEventListener("click",sendCustomerOtp);
+$("signupContinue").addEventListener("click",sendCustomerOtp);
+$("verifyCustomerOtp").addEventListener("click",verifyCustomerOtp);
+$("resendCustomerOtp").addEventListener("click",()=>{firebaseConfirmation=null;sendCustomerOtp();});
+loadFirebaseAuthConfig();
 try{
  const saved=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");
  if(saved&&saved.phone)$("loginPhone").value=saved.phone;
@@ -1428,7 +1519,7 @@ $("bookingForm").addEventListener("submit",async event=>{
   const customerPhone = $("customerPhone").value.trim();
   const response=await fetch("/api/rides",{
    method:"POST",
-   headers:{"Content-Type":"application/json"},
+   headers:{"Content-Type":"application/json",...(window.sirsaCustomerIdToken?{Authorization:"Bearer "+window.sirsaCustomerIdToken}:{})},
    body:JSON.stringify({
     customer_name:name,
     customer_phone:customerPhone,
