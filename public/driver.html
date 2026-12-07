@@ -386,7 +386,7 @@ async function loadRides(){
         ["Drop",ride.dropoff],
         ["Fare","₹"+ride.fare],
         ["Payment",String(ride.payment_method||"Not selected").toUpperCase()],
-        ["Payment Status",ride.payment_status==="paid"?"Paid":ride.payment_status==="cash_collected_customer_confirmed"?"Cash received":ride.payment_status==="payment_due"?"Payment due":ride.payment_status==="pending"?"Online payment pending":ride.payment_status||"Unpaid"],
+        ["Payment Status",["paid","cash_collected_customer_confirmed"].includes(String(ride.payment_status||"").toLowerCase())?"PAID":ride.payment_status==="pending"?"ONLINE PAYMENT PENDING":ride.status==="completed"?"UNPAID": "NOT DUE YET (PAY AFTER RIDE)"],
         ["Driver",ride.driver_name]
       ];
       if(ride.service_type==="parcel"){
