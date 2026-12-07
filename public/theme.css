@@ -1,0 +1,31 @@
+/* Sirsa Ride unified mobile UI theme — customer, captain and admin */
+:root{--sr-ink:#111827;--sr-muted:#667085;--sr-line:#e5e7eb;--sr-bg:#fff;--sr-card:#fff;--sr-accent:#315777;--sr-soft:#f8fafc;--sr-shadow:0 6px 20px rgba(16,24,40,.10)}
+html{background:#fff}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;background:#fff!important;color:var(--sr-ink)!important;-webkit-font-smoothing:antialiased}
+header{background:#fff!important;color:var(--sr-ink)!important;border-bottom:1px solid var(--sr-line);box-shadow:none!important;border-radius:0!important}
+header p,.tag,.section-sub,.small-text,footer{color:var(--sr-muted)!important}
+main,.container{max-width:900px}
+.card,.panel,.stat,.ride,.vehicle,.message,.gps{background:var(--sr-card)!important;border:1px solid var(--sr-line)!important;border-radius:18px!important;box-shadow:var(--sr-shadow)!important;color:var(--sr-ink)}
+.card h2,.card h3,.panel h2,.panel h3{color:var(--sr-ink)}
+input,select,textarea{border:1px solid #d0d5dd!important;border-radius:12px!important;background:#fff!important;color:var(--sr-ink)!important;min-height:46px}
+input:focus,select:focus,textarea:focus{border-color:var(--sr-accent)!important;box-shadow:0 0 0 3px rgba(49,87,119,.12)!important;outline:0}
+button,.back-customer,.map-actions a{border-radius:12px!important;font-weight:700!important;transition:background .15s ease,transform .15s ease}
+button:not(:disabled){cursor:pointer}
+button:active{transform:scale(.985)}
+button:not(.secondary):not(.danger):not(.success):not(.green):not(.red):not(.grey){background:var(--sr-accent);color:#fff}
+.admin-nav,.captain-nav{background:#fff!important;border:1px solid var(--sr-line)!important;border-radius:16px!important;box-shadow:var(--sr-shadow)!important}
+.admin-nav button,.captain-nav button{background:#f8fafc!important;color:#344054!important;border:1px solid transparent!important;border-radius:11px!important}
+.admin-nav button.active,.captain-nav button.active{background:#315777!important;color:#fff!important}
+table{background:#fff;border-collapse:separate;border-spacing:0}
+th{background:#f2f4f7!important;color:#344054}
+th,td{border-bottom:1px solid var(--sr-line)!important}
+.status{border-radius:30px!important}
+.hidden{display:none!important}
+@media(max-width:600px){
+ main{margin:14px auto!important;padding:0 12px!important}
+ .card,.panel{padding:16px!important;margin-bottom:13px!important}
+ header{padding:17px 16px!important}
+ .admin-nav,.captain-nav{gap:5px!important;padding:7px!important}
+ .admin-nav button,.captain-nav button{font-size:11px!important;padding:10px 4px!important}
+ table{min-width:760px}
+}
