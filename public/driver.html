@@ -525,7 +525,14 @@ function addRideMap(card,ride){
     ?"https://www.google.com/maps/dir/?api=1&origin="+pickupLat+","+pickupLng+"&destination="+dropLat+","+dropLng+"&travelmode=driving"
     :"https://www.google.com/maps/search/?api=1&query="+pickupLat+","+pickupLng;
   directions.target="_blank";directions.rel="noopener noreferrer";
-  directions.textContent="🧭 Google Maps में रास्ता खोलें";actions.appendChild(directions);card.appendChild(actions);
+  directions.textContent="🧭 Google Maps में रास्ता खोलें";actions.appendChild(directions);
+  const streetView=document.createElement("a");
+  streetView.href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="+pickupLat+","+pickupLng;
+  streetView.target="_blank";streetView.rel="noopener noreferrer";
+  streetView.textContent="👁️ Pickup Street View देखें";
+  streetView.title="यदि इस Pickup स्थान पर Google Street View उपलब्ध है, तो सड़क का दृश्य खुलेगा";
+  actions.appendChild(streetView);
+  card.appendChild(actions);
   if(!window.L){const note=document.createElement("p");note.className="message error";note.textContent="Map load नहीं हुआ। Google Maps का button इस्तेमाल करें।";card.appendChild(note);return;}
   const points=[[pickupLat,pickupLng]];
   if(hasDrop&&valid(dropLat,dropLng))points.push([dropLat,dropLng]);
