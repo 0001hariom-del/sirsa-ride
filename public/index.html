@@ -1395,6 +1395,7 @@ document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener(
 $("backHome").addEventListener("click",showCustomerHome);
 $("customerLogout").addEventListener("click",()=>{window.firebase?.auth?.().signOut().catch(()=>{});window.sirsaCustomerIdToken="";$("appShell").classList.add("hidden");$("authScreen").classList.remove("hidden");stopTrackingPolling();$("bottomNav").classList.add("hidden");});
 function showCustomerApp(profile){
+ const incomingReferral=new URLSearchParams(location.search).get("ref");if(incomingReferral&&$("applyReferralCode"))$("applyReferralCode").value=incomingReferral;
  if(profile){
   $("customerName").value=profile.name||"";
   $("customerPhone").value=profile.phone||"";
@@ -1440,12 +1441,13 @@ async function sendCustomerOtp(){
  const signup=!$("signupPanel").classList.contains("hidden");
  const phone=normalizeCustomerPhone(signup?$("signupPhone").value:$("loginPhone").value);
  const name=signup?$("signupName").value.trim():(JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").name||"Customer");
- if(!/^[6-9]\\d{9}$/.test(phone)){ $("authMessage").className="auth-message error";$("authMessage").textContent="सही 10 अंकों का मोबाइल नंबर डालें।";return; }
+ if(!/^[6-9]\d{9}$/.test(phone)){ $("authMessage").className="auth-message error";$("authMessage").textContent="सही 10 अंकों का मोबाइल नंबर डालें।";return; }
  if(signup&&name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="अपना पूरा नाम लिखें।";return;}
  if(!firebaseConfig){const ok=await loadFirebaseAuthConfig();if(!ok){$("authMessage").className="auth-message error";$("authMessage").textContent="SMS OTP अभी चालू नहीं है। Firebase Billing और Web Config setup बाकी है।";return;}}
  try{
   pendingCustomerName=name;
-  if(!firebaseRecaptcha)firebaseRecaptcha=new firebase.auth.RecaptchaVerifier("recaptcha-container",{size:"normal"});
+  if(firebaseRecaptcha){try{firebaseRecaptcha.clear();}catch(e){}firebaseRecaptcha=null;}
+  firebaseRecaptcha=new firebase.auth.RecaptchaVerifier("recaptcha-container",{size:"normal"});
   await firebaseRecaptcha.render();
   firebaseConfirmation=await firebase.auth().signInWithPhoneNumber("+91"+phone,firebaseRecaptcha);
   $("otpPanel").classList.remove("hidden");
@@ -1457,7 +1459,7 @@ async function sendCustomerOtp(){
 }
 async function verifyCustomerOtp(){
  const code=$("customerOtp").value.trim();
- if(!firebaseConfirmation||!/^\\d{6}$/.test(code)){$("authMessage").className="auth-message error";$("authMessage").textContent="SMS का 6 अंकों का OTP दर्ज करें।";return;}
+ if(!firebaseConfirmation||!/^\d{6}$/.test(code)){$("authMessage").className="auth-message error";$("authMessage").textContent="SMS का 6 अंकों का OTP दर्ज करें।";return;}
  try{
   const result=await firebaseConfirmation.confirm(code),user=result.user;
   window.sirsaCustomerIdToken=await user.getIdToken(true);
