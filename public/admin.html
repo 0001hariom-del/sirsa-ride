@@ -170,6 +170,16 @@ th{background:#eff6ff}
 </div>
 
 <div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
+<div class="section-title"><h2>📲 Customer UPI Payments — Verification</h2><button class="secondary" id="refreshUpiPaymentsBtn">Refresh UPI</button></div>
+<p class="small-text">Paytm / Bank statement में वास्तविक ₹ credit और UTR मिलान करने के बाद ही Verify करें। Screenshot मात्र से Paid न करें।</p>
+<div class="table-wrap"><table><thead><tr><th>Booking</th><th>Customer</th><th>Captain</th><th>Fare</th><th>UTR</th><th>Submitted</th><th>Action</th></tr></thead><tbody id="upiPaymentsBody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
+</div>
+<div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
+<div class="section-title"><h2>💵 Captain Cash Deposits</h2><button class="secondary" id="refreshCashDepositsBtn">Refresh Deposits</button></div>
+<p class="small-text">Captain द्वारा जमा किए गए पूरे किराये का UTR बैंक/Paytm statement से मिलाएँ। Verify होने पर ही Captain का 85% Wallet में आएगा।</p>
+<div class="table-wrap"><table><thead><tr><th>Deposit</th><th>Booking</th><th>Captain</th><th>Amount</th><th>UTR</th><th>Status</th><th>Action</th></tr></thead><tbody id="cashDepositsBody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
+</div>
+<div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
 <div class="section-title">
 <h2>Driver Management</h2>
 <button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
@@ -362,6 +372,19 @@ function renderDrivers() {
     : '<tr><td colspan="9">No drivers registered yet</td></tr>';
 }
 
+async function loadPaymentVerifications(){
+ try{const items=await api("/api/admin/upi-payments"),host=$("upiPaymentsBody");host.innerHTML="";
+ if(!items.length){host.innerHTML='<tr><td colspan="7">कोई UPI payment verification pending नहीं है।</td></tr>';return;}
+ items.forEach(item=>{const tr=document.createElement("tr");[item.id,item.customer_name||"—",item.driver_name||"—","₹"+Number(item.fare).toLocaleString("en-IN"),item.payment_reference||"—",item.payment_submitted_at?new Date(item.payment_submitted_at).toLocaleString("en-IN"):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});const td=document.createElement("td");const yes=document.createElement("button");yes.className="success";yes.textContent="Verify Paid";yes.onclick=async()=>{if(!confirm("Paytm/Bank statement में Booking #"+item.id+" का ₹"+item.fare+" और यह UTR वास्तव में credit हुआ है?"))return;yes.disabled=true;try{await api("/api/admin/rides/"+encodeURIComponent(item.id)+"/payment-verification",{method:"PATCH",body:JSON.stringify({status:"paid"})});await loadPaymentVerifications();}catch(e){alert(e.message);yes.disabled=false;}};const no=document.createElement("button");no.className="danger";no.textContent="Reject";no.onclick=async()=>{if(!confirm("इस UPI payment submission को reject करें?"))return;no.disabled=true;try{await api("/api/admin/rides/"+encodeURIComponent(item.id)+"/payment-verification",{method:"PATCH",body:JSON.stringify({status:"rejected"})});await loadPaymentVerifications();}catch(e){alert(e.message);no.disabled=false;}};td.append(yes,no);tr.appendChild(td);host.appendChild(tr);});
+ }catch(e){$("upiPaymentsBody").innerHTML='<tr><td colspan="7">'+escapeHTML(e.message)+'</td></tr>';}
+}
+async function loadCashDeposits(){
+ try{const items=await api("/api/admin/cash-deposits"),host=$("cashDepositsBody");host.innerHTML="";
+ if(!items.length){host.innerHTML='<tr><td colspan="7">अभी कोई Cash Deposit नहीं है।</td></tr>';return;}
+ items.forEach(item=>{const tr=document.createElement("tr");[item.id,item.ride_id,item.driver_name,"₹"+Number(item.amount).toLocaleString("en-IN"),item.payment_reference,item.status].forEach(v=>{const td=document.createElement("td");td.textContent=String(v??"—");tr.appendChild(td);});const td=document.createElement("td");if(item.status==="pending"){const yes=document.createElement("button");yes.className="success";yes.textContent="Verify Deposit";yes.onclick=async()=>{if(!confirm("Bank/Paytm statement में Captain "+item.driver_name+" का ₹"+item.amount+" deposit UTR "+item.payment_reference+" verify किया?"))return;yes.disabled=true;try{await api("/api/admin/cash-deposits/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"verified"})});await loadCashDeposits();}catch(e){alert(e.message);yes.disabled=false;}};const no=document.createElement("button");no.className="danger";no.textContent="Reject";no.onclick=async()=>{const note=prompt("Reject करने का कारण:");if(note===null)return;no.disabled=true;try{await api("/api/admin/cash-deposits/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"rejected",note})});await loadCashDeposits();}catch(e){alert(e.message);no.disabled=false;}};td.append(yes,no);}else td.textContent=item.status==="verified"?"Verified":"Rejected";tr.appendChild(td);host.appendChild(tr);});
+ }catch(e){$("cashDepositsBody").innerHTML='<tr><td colspan="7">'+escapeHTML(e.message)+'</td></tr>';}
+}
+
 async function loadWithdrawals(){
   try{
     const items=await api("/api/admin/withdrawals");
@@ -474,6 +497,7 @@ async function loadDashboard() {
     renderCaptainStats();
     renderDrivers();
     await loadWithdrawals();
+    await Promise.all([loadPaymentVerifications(),loadCashDeposits()]);
     await loadSupport();
     await loadSettings();
 
@@ -649,6 +673,8 @@ $("loginForm").addEventListener("submit", async event => {
 $("refreshBtn").addEventListener("click", loadDashboard);
 $("refreshDriversBtn").addEventListener("click", loadDrivers);
 $("refreshWithdrawalsBtn").addEventListener("click", loadWithdrawals);
+$("refreshUpiPaymentsBtn").addEventListener("click", loadPaymentVerifications);
+$("refreshCashDepositsBtn").addEventListener("click", loadCashDeposits);
 $("refreshSupportBtn").addEventListener("click", loadSupport);
 $("reloadSettingsBtn").addEventListener("click", loadSettings);
 
