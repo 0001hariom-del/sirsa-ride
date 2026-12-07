@@ -58,8 +58,8 @@ th{background:#eff6ff}
       <button type="button" class="secondary" id="closeCaptainHistory">Close Details</button>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Booking ID</th><th>Customer / Mobile</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Date</th><th>Month</th><th>Time</th><th>Payment</th><th>GPS</th></tr></thead>
-      <tbody id="captainHistoryBody"><tr><td colspan="12">Select a Captain to view rides.</td></tr></tbody>
+      <thead><tr><th>Booking ID</th><th>Customer / Mobile</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Date</th><th>Month</th><th>Time</th><th>Payment Mode</th><th>Payment Status</th><th>GPS</th></tr></thead>
+      <tbody id="captainHistoryBody"><tr><td colspan="13">Select a Captain to view rides.</td></tr></tbody>
     </table></div>
   </div>
 </section>
@@ -94,7 +94,10 @@ th{background:#eff6ff}
 <div class="card"><small>Ongoing</small><h2 id="started">0</h2></div>
 <div class="card"><small>Completed</small><h2 id="completed">0</h2></div>
 <div class="card"><small>Cancelled</small><h2 id="cancelled">0</h2></div>
-<div class="card"><small>Total Earnings</small><h2 id="earnings">₹0</h2></div>
+<div class="card"><small>Total Earnings (Completed Rides)</small><h2 id="earnings">₹0</h2></div>
+<div class="card"><small>Cash Received by Captains</small><h2 id="cashReceived">₹0</h2></div>
+<div class="card"><small>Online Received (UPI / Card)</small><h2 id="onlineReceived">₹0</h2></div>
+<div class="card"><small>Total Collected</small><h2 id="totalCollected">₹0</h2></div>
 <div class="card"><small>Total KM (Completed · Route Estimate)</small><h2 id="totalKm">0 km</h2></div>
 </div>
 
@@ -109,7 +112,7 @@ th{background:#eff6ff}
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <h2>Captain-wise Ride Performance</h2>
 <div class="table-wrap"><table>
-<thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Total KM (Estimate)</th><th>Status</th></tr></thead>
+<thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Total KM (Estimate)</th><th>Cash Received</th><th>Online Received</th><th>Status</th></tr></thead>
 <tbody id="captainStatsBody"><tr><td colspan="8">Loading...</td></tr></tbody>
 </table></div>
 </div>
@@ -268,9 +271,9 @@ function renderCaptainStats() {
   $("captainStatsBody").innerHTML = captainStats.length ? captainStats.map(driver => `
     <tr class="captain-stat-row" data-captain-id="${escapeHTML(driver.id)}" tabindex="0" role="button" title="Click to view complete ride history">
       <td><button class="secondary" data-action="captain-history" data-id="${escapeHTML(driver.id)}">${escapeHTML(driver.name)} · View Details</button></td>
-      <td>${Number(driver.total_rides||0)}</td><td>${Number(driver.today_rides||0)}</td><td>${Number(driver.completed_rides||0)}</td><td>${Number(driver.cancelled_rides||0)}</td><td>${Number(driver.ongoing_rides||0)}</td><td><strong>${Number(driver.total_km||0).toFixed(2)} km</strong></td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td>
+      <td>${Number(driver.total_rides||0)}</td><td>${Number(driver.today_rides||0)}</td><td>${Number(driver.completed_rides||0)}</td><td>${Number(driver.cancelled_rides||0)}</td><td>${Number(driver.ongoing_rides||0)}</td><td><strong>${Number(driver.total_km||0).toFixed(2)} km</strong></td><td>₹${Number(driver.cash_received||0).toLocaleString("en-IN")}</td><td>₹${Number(driver.online_received||0).toLocaleString("en-IN")}</td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td>
     </tr>`
-  ).join("") : '<tr><td colspan="8">No Captains registered.</td></tr>';
+  ).join("") : '<tr><td colspan="10">No Captains registered.</td></tr>';
 }
 
 function rideDateParts(value){
@@ -288,7 +291,7 @@ async function showCaptainRideHistory(captainId){
   const host=$("captainHistoryBody");
   $("captainHistoryTitle").textContent=captain.name+" — Complete Ride History";
   $("captainHistorySummary").textContent=Number(captain.total_rides||0)+" rides · "+Number(captain.completed_rides||0)+" completed · "+Number(captain.total_km||0).toFixed(2)+" km";
-  host.innerHTML='<tr><td colspan="12">Loading ride details...</td></tr>';
+  host.innerHTML='<tr><td colspan="13">Loading ride details...</td></tr>';
   $("captainHistoryPanel").classList.remove("hidden");
   $("captainHistoryPanel").scrollIntoView({behavior:"smooth",block:"start"});
   try{
@@ -307,10 +310,11 @@ async function showCaptainRideHistory(captainId){
         <td>${rideDate.date}</td>
         <td>${rideDate.month}</td>
         <td>${rideDate.time}</td>
-        <td>${escapeHTML(ride.payment_status||"—")}</td>
+        <td>${escapeHTML((ride.payment_method||"—").toUpperCase())}</td>
+        <td>${escapeHTML(ride.payment_status||"unpaid")}</td>
         <td>${ride.driver_latitude!=null&&ride.driver_longitude!=null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">Last GPS</a>':"—"}</td>
-      </tr>`}).join(""):'<tr><td colspan="12">No rides found for this Captain.</td></tr>';
-  }catch(error){host.innerHTML='<tr><td colspan="12">'+escapeHTML(error.message)+'</td></tr>';}
+      </tr>`}).join(""):'<tr><td colspan="13">No rides found for this Captain.</td></tr>';
+  }catch(error){host.innerHTML='<tr><td colspan="13">'+escapeHTML(error.message)+'</td></tr>';}
 }
 
 function renderRides() {
@@ -455,8 +459,11 @@ async function loadDashboard() {
     ["total","requested","accepted","started","completed","cancelled"]
       .forEach(key => $(key).textContent = summary[key] ?? 0);
 
-    $("earnings").textContent =
-      "₹" + Number(summary.earnings || 0).toLocaleString("en-IN");
+    const money=value=>"₹"+Number(value||0).toLocaleString("en-IN");
+    $("earnings").textContent=money(summary.earnings);
+    $("cashReceived").textContent=money(summary.cash_received);
+    $("onlineReceived").textContent=money(summary.online_received);
+    $("totalCollected").textContent=money(summary.total_collected);
     $("totalKm").textContent = Number(summary.total_km || 0).toFixed(2) + " km";
 
     allRides = rides;
