@@ -546,6 +546,7 @@ function updateOfferCountdowns(){
 
 function syncGps(ids){
   activeRideIds=ids.map(String);
+  if(activeRideIds.length===0&&gpsRefreshTimer!==null){clearInterval(gpsRefreshTimer);gpsRefreshTimer=null;}
   if(!isOnline&&activeRideIds.length===0){stopGps();return;}
   if(!navigator.geolocation){gpsMessage("इस मोबाइल ब्राउज़र में GPS उपलब्ध नहीं है۔",true);return;}
   if(gpsWatchId===null){
