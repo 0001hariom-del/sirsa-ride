@@ -34,9 +34,6 @@ th{background:#eff6ff}
 .driver-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 .driver-form input,.driver-form select{margin:5px 0}
 .section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-.assign-box{min-width:180px}
-.assign-box select{min-width:170px;margin:3px 0}
-.assigned{color:#15803d;font-weight:bold}
 .small-text{font-size:12px;color:#64748b}
 .admin-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:14px 0}
 .admin-nav button{margin:0;padding:12px 6px;background:#eff6ff;color:#0759c7;font-size:13px}
@@ -104,8 +101,8 @@ th{background:#eff6ff}
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <h2>🟠 Ongoing Rides — अलग सेक्शन</h2>
 <div class="table-wrap"><table>
-<thead><tr><th>Booking ID</th><th>Captain</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>Fare</th><th>Live GPS</th><th>Admin Action</th></tr></thead>
-<tbody id="ongoingRidesBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+<thead><tr><th>Booking ID</th><th>Captain</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>Fare</th><th>Live GPS</th></tr></thead>
+<tbody id="ongoingRidesBody"><tr><td colspan="7">Loading...</td></tr></tbody>
 </table></div>
 </div>
 
@@ -273,29 +270,10 @@ function renderOngoingRides() {
       <td>${escapeHTML(ride.dropoff)}</td>
       <td>₹${escapeHTML(ride.fare)}</td>
       <td>${ride.driver_latitude != null && ride.driver_longitude != null ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">View Location</a>' : "GPS unavailable"}</td>
-      <td><button type="button" class="success" data-action="admin-complete-ride" data-id="${escapeHTML(ride.id)}">Mark Completed</button></td>
-    </tr>`).join("") : '<tr><td colspan="8">अभी कोई Ongoing Ride नहीं है।</td></tr>';
+      
+    </tr>`).join("") : '<tr><td colspan="7">अभी कोई Ongoing Ride नहीं है।</td></tr>';
 }
 
-$("ongoingRidesBody").addEventListener("click", async event => {
-  const button=event.target.closest('[data-action="admin-complete-ride"]');
-  if(!button) return;
-  const id=button.dataset.id;
-  const ride=allRides.find(item=>String(item.id)===String(id));
-  if(!ride) return alert("Ride details नहीं मिलीं। Refresh करके दोबारा कोशिश करें।");
-  if(!confirm(`Booking #${id} को Completed mark करना है? पहले पुष्टि करें कि यात्रा वास्तव में पूरी हो चुकी है। Payment अभी अलग से unpaid/verification में रह सकती है।`)) return;
-  const note=(prompt("Admin confirmation reason लिखें:", "Captain की यात्रा पूरी होने की पुष्टि की गई")||"").trim();
-  if(note.length<5) return alert("Completion का कारण लिखना जरूरी है।");
-  button.disabled=true;
-  try {
-    const result=await api(`/api/admin/rides/${encodeURIComponent(id)}/complete`,{method:"PATCH",body:JSON.stringify({note})});
-    alert(result.message || "Ride completed.");
-    await loadDashboard();
-  } catch(error) {
-    alert(error.message);
-    button.disabled=false;
-  }
-});
 
 function renderCaptainStats() {
   $("captainStatsBody").innerHTML = captainStats.length ? captainStats.map(driver => `
@@ -350,10 +328,6 @@ async function showCaptainRideHistory(captainId){
 function renderRides() {
   $("ridesBody").innerHTML = allRides.length
     ? allRides.map(ride => {
-      const assignment = ride.driver_name
-        ? '<span class="assigned">Auto-offered to nearest driver</span>'
-        : '<span class="small-text">Finding nearby online driver…</span>';
-
       return `
         <tr>
           <td>${escapeHTML(ride.id)}</td>
