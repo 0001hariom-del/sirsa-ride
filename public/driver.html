@@ -135,6 +135,18 @@ footer{text-align:center;padding:20px;color:#64748b}
 </div>
 
 <div class="card captain-panel hidden" data-captain-panel="wallet">
+<h3>💵 Cash Deposit / Add Money</h3>
+<p class="small-text">Cash ride में ग्राहक से पूरी रकम लेने के बाद Sirsa Ride के UPI/Bank में जमा करें। Deposit का UTR दर्ज करें। Admin सत्यापन के बाद ही आपकी 85% कमाई Wallet में जुड़ेगी।</p>
+<form id="cashDepositForm">
+<label>Completed Cash Booking ID</label><input id="cashDepositRideId" type="number" min="1" step="1" placeholder="Booking ID" required>
+<label>Cash जमा करने का UTR / Transaction ID</label><input id="cashDepositUtr" type="text" maxlength="30" placeholder="Bank / UPI UTR" required>
+<button type="submit" id="cashDepositButton" class="green">Cash Deposit Submit करें</button>
+</form>
+<div id="cashDepositMessage" aria-live="polite"></div>
+<h4>Cash Deposit History</h4><div id="cashDepositHistory">Loading...</div>
+</div>
+
+<div class="card captain-panel hidden" data-captain-panel="wallet">
 <h3>📜 Withdrawal History</h3>
 <div id="withdrawalHistory">अभी कोई Withdrawal नहीं।</div>
 </div>
@@ -677,9 +689,10 @@ async function updateStatus(id,status,button){
 
 async function loadEarnings(){
   try{
-    const [data,withdrawals]=await Promise.all([
+    const [data,withdrawals,deposits]=await Promise.all([
       api("/api/driver/earnings"),
-      api("/api/driver/withdrawals")
+      api("/api/driver/withdrawals"),
+      api("/api/driver/cash-deposits")
     ]);
     $("completedCount").textContent=data.completed_rides ?? 0;
     $("totalEarnings").textContent="₹"+Number(data.total_earnings ?? 0).toLocaleString("en-IN");
@@ -688,10 +701,23 @@ async function loadEarnings(){
     $("withdrawAmount").max=String(Math.max(0,Number(data.available_balance||0)));
     if(withdrawals.length) $("withdrawUpi").value=withdrawals[0].upi_id;
     renderWithdrawalHistory(withdrawals);
+    renderCashDepositHistory(deposits);
   }catch(error){
     console.error(error);
   }
 }
+
+function renderCashDepositHistory(items){
+ const host=$("cashDepositHistory");if(!host)return;host.innerHTML="";
+ if(!items.length){host.textContent="अभी कोई Cash Deposit नहीं है।";return;}
+ items.forEach(item=>{const row=document.createElement("div");row.className="ride";const title=document.createElement("b");title.textContent="#"+item.ride_id+" — ₹"+Number(item.amount).toLocaleString("en-IN")+" — "+String(item.status).toUpperCase();row.appendChild(title);const detail=document.createElement("p");detail.textContent="UTR: "+item.payment_reference+" | "+new Date(item.created_at).toLocaleString("en-IN");row.appendChild(detail);if(item.admin_note){const note=document.createElement("p");note.textContent="Admin: "+item.admin_note;row.appendChild(note);}host.appendChild(row);});
+}
+
+$("cashDepositForm").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("cashDepositButton");button.disabled=true;$("cashDepositMessage").textContent="Submitting...";
+ try{const result=await api("/api/driver/cash-deposits",{method:"POST",body:JSON.stringify({ride_id:$("cashDepositRideId").value,payment_reference:$("cashDepositUtr").value.trim()})});message($("cashDepositMessage"),result.message);$("cashDepositForm").reset();await loadEarnings();}
+ catch(error){message($("cashDepositMessage"),error.message,true);}finally{button.disabled=false;}
+});
 
 function renderWithdrawalHistory(items){
   const host=$("withdrawalHistory");
