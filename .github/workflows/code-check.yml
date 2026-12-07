@@ -1,7 +1,7 @@
 name: Sirsa Ride Code Checks
 on:
   push:
-    branches: [main]
+    branches: [main, approved-screen-implementation]
   pull_request:
     branches: [main]
 jobs:
