@@ -353,6 +353,8 @@ let dropoffMarker = null;
 let dropoffCoords = null;
 let map = null;
 let driverMarker = null;
+let driverRouteLine = null;
+let lastRouteRequestPosition = null;
 let mapHasCentered = false;
 let trackingTimer = null;
 
@@ -718,7 +720,8 @@ function setupMap(){
  setTimeout(()=>map.invalidateSize(),200);
 }
 
-function showDriverLocation(latitude,longitude){
+async function showDriverLocation(latitude,longitude,dropLatitude,dropLongitude){
+
  const lat=Number(latitude);
  const lng=Number(longitude);
 
@@ -752,11 +755,39 @@ function showDriverLocation(latitude,longitude){
  }
 
  $("gpsStatus").textContent="🟢 Driver की Live Location मिल रही है।";
+ if(Number.isFinite(Number(dropLatitude))&&Number.isFinite(Number(dropLongitude))){
+  const target=[Number(dropLatitude),Number(dropLongitude)];
+  const moved=!lastRouteRequestPosition||distanceKmForMap(lat,lng,lastRouteRequestPosition[0],lastRouteRequestPosition[1])>=0.15;
+  if(moved){
+   lastRouteRequestPosition=[lat,lng];
+   try{
+    const url="https://router.project-osrm.org/route/v1/driving/"+lng+","+lat+";"+Number(dropLongitude)+","+Number(dropLatitude)+"?overview=full&geometries=geojson";
+    const response=await fetch(url);
+    const data=await response.json();
+    const coordinates=data?.routes?.[0]?.geometry?.coordinates;
+    if(data.code==="Ok"&&Array.isArray(coordinates)&&coordinates.length>1){
+     const points=coordinates.map(point=>[point[1],point[0]]);
+     if(driverRouteLine&&map)map.removeLayer(driverRouteLine);
+     driverRouteLine=L.polyline(points,{color:"#1769d2",weight:5,opacity:.8}).addTo(map);
+     const bounds=L.latLngBounds(points.concat([position]));
+     map.fitBounds(bounds,{padding:[28,28],maxZoom:16});
+    }
+   }catch(error){/* Keep live driver marker visible if route service is temporarily unavailable. */}
+  }
+ }
+}
+function distanceKmForMap(aLat,aLng,bLat,bLng){
+ const rad=v=>v*Math.PI/180,dLat=rad(bLat-aLat),dLng=rad(bLng-aLng);
+ const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLng/2)**2;
+ return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
 
 function clearDriverLocation(){
  if(driverMarker&&map)map.removeLayer(driverMarker);
+ if(driverRouteLine&&map)map.removeLayer(driverRouteLine);
  driverMarker=null;
+ driverRouteLine=null;
+ lastRouteRequestPosition=null;
  mapHasCentered=false;
 }
 
@@ -901,7 +932,7 @@ function renderTracking(ride){
   $("mapSection").classList.remove("hidden");
 
   if(ride.driver_latitude!=null&&ride.driver_longitude!=null){
-   showDriverLocation(ride.driver_latitude,ride.driver_longitude);
+   showDriverLocation(ride.driver_latitude,ride.driver_longitude,ride.dropoff_latitude,ride.dropoff_longitude);
   }else{
    $("gpsStatus").textContent="⏳ Driver की GPS Location का इंतजार है।";
    setupMap();
