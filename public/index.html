@@ -458,12 +458,10 @@ function setDropoffPoint(lat,lng,reverse=true){
  }
 }
 async function geocodeAddress(query,seq,isPickup){
- const photon="https://photon.komoot.io/api/?limit=8&lang=en&lat=29.49&lon=74.84&bbox=74.55,29.30,75.15,29.68&q="+encodeURIComponent(query);
-  const nominatim="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=in&viewbox=74.55,29.68,75.15,29.30&bounded=1&q="+encodeURIComponent(query);
- let found=[];try{const r=await fetch(photon);if(r.ok){const d=await r.json();found=(d.features||[]).map(x=>({lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],display_name:[x.properties.name,x.properties.street,x.properties.city||x.properties.county,x.properties.state,x.properties.country].filter(Boolean).join(", ")}));}}catch(e){}
- if(!found.length){const r=await fetch(nominatim);if(!r.ok)throw Error("Search unavailable");found=await r.json();}
-  found=found.filter(p=>isSirsaCorridor(Number(p.lat),Number(p.lon)));
-  if(seq!==(isPickup?pickupSearchSeq:dropoffSearchSeq))return null;return found;
+ const raw=query.trim(),variants=[raw,raw+", Ellenabad, Sirsa, Haryana, India",raw+", Ellenabad, Haryana, India"],seen=new Set(),all=[];
+ for(const q of variants){if(seq!==(isPickup?pickupSearchSeq:dropoffSearchSeq))return null;const photon="https://photon.komoot.io/api/?limit=10&lang=en&lat=29.49&lon=74.84&bbox=74.55,29.30,75.15,29.68&q="+encodeURIComponent(q);try{const r=await fetch(photon);if(r.ok){const d=await r.json();for(const x of(d.features||[])){const lat=Number(x.geometry?.coordinates?.[1]),lon=Number(x.geometry?.coordinates?.[0]);if(!isSirsaCorridor(lat,lon))continue;const p=x.properties||{},name=[p.name,p.street,p.district,p.city||p.county,p.state,p.country].filter(Boolean).join(", "),key=lat.toFixed(5)+","+lon.toFixed(5);if(name&&!seen.has(key)){seen.add(key);all.push({lat,lon,display_name:name});}}}}catch(e){}}
+ if(all.length<5){for(const q of variants){if(seq!==(isPickup?pickupSearchSeq:dropoffSearchSeq))return null;const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=in&viewbox=74.55,29.68,75.15,29.30&bounded=1&q="+encodeURIComponent(q);try{const r=await fetch(url);if(!r.ok)continue;for(const p of await r.json()){const lat=Number(p.lat),lon=Number(p.lon);if(!isSirsaCorridor(lat,lon))continue;const key=lat.toFixed(5)+","+lon.toFixed(5);if(!seen.has(key)){seen.add(key);all.push(p);}}}catch(e){}}}
+ if(seq!==(isPickup?pickupSearchSeq:dropoffSearchSeq))return null;return all.slice(0,10);
 }
 function openPickupMap(){$("pickupMapPanel").classList.remove("hidden");$("togglePickupMapBtn").textContent="✕ Map बंद करें";setupPickupMap();setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),100);}
 function setPickupPoint(lat,lng){if(!pickupMap)return;const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
@@ -473,11 +471,16 @@ function renderAddressSuggestions(results,isPickup){
  list.querySelectorAll("[data-address-index]").forEach(btn=>btn.addEventListener("click",()=>{const p=store[Number(btn.dataset.addressIndex)];if(!p)return;const lat=Number(p.lat),lng=Number(p.lon);$(isPickup?"pickup":"dropoff").value=p.display_name||"";list.innerHTML="";if(isPickup){pickupCoords={latitude:lat,longitude:lng};openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✅ Pickup चुना गया: "+$("pickup").value;}else setDropoffPoint(lat,lng,false);updateFarePreview();}));
 }
 async function searchDropoffText(){
- const query=$("dropoff").value.trim(),seq=++dropoffSearchSeq;if(query.length<3){$("dropSuggestions").innerHTML="";return;}$("dropoffInfo").textContent="🔎 Address खोज रहे हैं...";
- try{const results=await geocodeAddress(query,seq,false);if(!results||seq!==dropoffSearchSeq)return;if(!results.length){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="जगह नहीं मिली — पूरा पता लिखें या Map पर Pin लगाएँ।";return;}renderAddressSuggestions(results,false);const p=results[0],lat=Number(p.lat),lng=Number(p.lon);if(Number.isFinite(lat)&&Number.isFinite(lng)){openDropMap();if(!dropoffMarker){dropoffMarker=L.marker([lat,lng],{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}else dropoffMarker.setLatLng([lat,lng]);dropoffMap.setView([lat,lng],15,{animate:true,duration:.35});dropoffCoords={latitude:lat,longitude:lng};$("dropoffInfo").textContent="Map पहले सुझाव पर चला गया। सही सुझाव चुनें या Pin खिसकाएँ।";updateFarePreview();}}catch(e){if(seq===dropoffSearchSeq)$("dropoffInfo").textContent="Address search अभी उपलब्ध नहीं। Map पर Pin लगाएँ या कुछ देर बाद कोशिश करें।";}
+ const query=$("dropoff").value.trim(),seq=++dropoffSearchSeq;dropoffCoords=null;updateFarePreview();
+ if(query.length<3){$("dropSuggestions").innerHTML="";return;}
+ $("dropoffInfo").textContent="🔎 Ellenabad–Sirsa में पता खोज रहे हैं...";
+ try{const results=await geocodeAddress(query,seq,false);if(!results||seq!==dropoffSearchSeq)return;if(!results.length){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="यह वार्ड/गली map data में उपलब्ध नहीं हो सकती। पूरा पता या नजदीकी landmark लिखें, या Map पर Pin चुनें।";return;}renderAddressSuggestions(results,false);$("dropoffInfo").textContent="सही address suggestion चुनें — Map उसी चुनी हुई जगह पर खुलेगा।";}catch(e){if(seq===dropoffSearchSeq)$("dropoffInfo").textContent="Address search अभी उपलब्ध नहीं। पूरा पता लिखें या Map पर Pin चुनें।";}
 }
-async function searchPickupText(){ const query=$("pickup").value.trim(),seq=++pickupSearchSeq;if(query.length<3){$("pickupSuggestions").innerHTML="";return;}$("pickupInfo").textContent="🔎 Pickup address खोज रहे हैं...";
- try{const results=await geocodeAddress(query,seq,true);if(!results||seq!==pickupSearchSeq)return;if(!results.length){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="जगह नहीं मिली — पूरा पता लिखें या Map पर Pin लगाएँ।";return;}renderAddressSuggestions(results,true);const p=results[0],lat=Number(p.lat),lng=Number(p.lon);if(Number.isFinite(lat)&&Number.isFinite(lng)){openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="Map पहले सुझाव पर चला गया। सही सुझाव चुनें या Pin खिसकाएँ।";}}catch(e){if(seq===pickupSearchSeq)$("pickupInfo").textContent="Address search अभी उपलब्ध नहीं। Map पर Pin लगाकर चुनें।";}
+async function searchPickupText(){
+ const query=$("pickup").value.trim(),seq=++pickupSearchSeq;pickupCoords=null;updateFarePreview();
+ if(query.length<3){$("pickupSuggestions").innerHTML="";return;}
+ $("pickupInfo").textContent="🔎 Sirsa–Ellenabad में Pickup खोज रहे हैं...";
+ try{const results=await geocodeAddress(query,seq,true);if(!results||seq!==pickupSearchSeq)return;if(!results.length){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="यह वार्ड/गली map data में उपलब्ध नहीं हो सकती। पूरा पता या नजदीकी landmark लिखें, या Map पर Pin चुनें।";return;}renderAddressSuggestions(results,true);$("pickupInfo").textContent="सही Pickup suggestion चुनें — Map उसी चुनी हुई जगह पर खुलेगा।";}catch(e){if(seq===pickupSearchSeq)$("pickupInfo").textContent="Address search अभी उपलब्ध नहीं। पूरा पता लिखें या Map पर Pin चुनें।";}
 }
 async function startAddressVoice(fieldId,buttonId,isPickup){
  const info=$(isPickup?"pickupInfo":"dropoffInfo"),button=$(buttonId),original="🎙️ बोलकर लिखें";
