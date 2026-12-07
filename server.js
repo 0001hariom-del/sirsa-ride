@@ -869,7 +869,7 @@ app.patch("/api/admin/cash-deposits/:id", requireAdmin, async (req,res)=>{
 app.get("/api/admin/referrals", requireAdmin, async (_req,res) => {
   try {
     if (!pool) return res.json({summary:{total:0,pending:0,successful:0,rejected:0,rewards_issued:0,wallet_liability:0,rewards_redeemed:0},referrals:[]});
-    const [summary, claims] = await Promise.all([
+    const [summary, claims, wallet] = await Promise.all([
       pool.query(`SELECT
         COUNT(*)::int AS total,
         COUNT(*) FILTER (WHERE status='pending')::int AS pending,
@@ -892,9 +892,10 @@ app.get("/api/admin/referrals", requireAdmin, async (_req,res) => {
         COALESCE(SUM(amount),0)::int AS liability
        FROM customer_wallet_ledger`)
     ]);
-    return res.json({summary:{...summary.rows[0],rewards_issued:Number(summary.rows[0]?.rewards_issued||0),
-      wallet_liability:Number(claims.length ? 0 : 0) + Number((await pool.query("SELECT COALESCE(SUM(amount),0)::int AS balance FROM customer_wallet_ledger")).rows[0]?.balance||0),
-      rewards_redeemed:Number((await pool.query("SELECT COALESCE(SUM(-amount),0)::int AS redeemed FROM customer_wallet_ledger WHERE entry_type='ride_redemption' AND amount<0")).rows[0]?.redeemed||0)},
+    return res.json({summary:{...summary.rows[0],
+      rewards_issued:Number(summary.rows[0]?.rewards_issued||0),
+      wallet_liability:Number(wallet.rows[0]?.liability||0),
+      rewards_redeemed:Number(wallet.rows[0]?.redeemed||0)},
       referrals:claims.rows});
   } catch(error) {
     console.error("Admin referral report error:",error);
