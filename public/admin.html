@@ -38,6 +38,10 @@ th{background:#eff6ff}
 .assign-box select{min-width:170px;margin:3px 0}
 .assigned{color:#15803d;font-weight:bold}
 .small-text{font-size:12px;color:#64748b}
+.admin-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:14px 0}
+.admin-nav button{margin:0;padding:12px 6px;background:#eff6ff;color:#0759c7;font-size:13px}
+.admin-nav button.active{background:#0759c7;color:#fff}
+.admin-panel.hidden{display:none}
 </style>
 </head>
 <body>
@@ -63,8 +67,15 @@ th{background:#eff6ff}
 <button id="logoutBtn" class="danger">Logout</button>
 <p id="updatedAt"></p>
 </div>
+<nav class="admin-nav" aria-label="Admin Navigation">
+ <button type="button" data-admin-view="dashboard" class="active">📊 Dashboard</button>
+ <button type="button" data-admin-view="rides">🏍️ Rides</button>
+ <button type="button" data-admin-view="captains">🤝 Captains</button>
+ <button type="button" data-admin-view="support">🛟 Support</button>
+ <button type="button" data-admin-view="settings">⚙️ Settings</button>
+</nav>
 
-<div class="cards">
+<div class="cards admin-panel" data-admin-panel="dashboard">
 <div class="card"><small>Total Rides</small><h2 id="total">0</h2></div>
 <div class="card"><small>Pending</small><h2 id="requested">0</h2></div>
 <div class="card"><small>Accepted</small><h2 id="accepted">0</h2></div>
@@ -74,7 +85,23 @@ th{background:#eff6ff}
 <div class="card"><small>Total Earnings</small><h2 id="earnings">₹0</h2></div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
+<h2>🟠 Ongoing Rides — अलग सेक्शन</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Booking ID</th><th>Captain</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>Fare</th><th>Live GPS</th></tr></thead>
+<tbody id="ongoingRidesBody"><tr><td colspan="7">Loading...</td></tr></tbody>
+</table></div>
+</div>
+
+<div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
+<h2>Captain-wise Ride Performance</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Status</th></tr></thead>
+<tbody id="captainStatsBody"><tr><td colspan="7">Loading...</td></tr></tbody>
+</table></div>
+</div>
+
+<div class="panel admin-panel hidden" data-admin-panel="rides" style="margin-top:20px">
 <h2>All Ride Bookings</h2>
 <div class="table-wrap">
 <table>
@@ -91,7 +118,28 @@ th{background:#eff6ff}
 </div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel hidden" data-admin-panel="settings" style="margin-top:20px">
+ <div class="section-title"><h2>⚙️ App & Service Settings</h2><button class="secondary" id="reloadSettingsBtn">Reload</button></div>
+ <p class="small-text">इन settings का असर नई bookings पर होगा। पुरानी bookings का fare नहीं बदलेगा। Commission Captain को नहीं दिखाया जाता।</p>
+ <form id="settingsForm">
+  <label><input id="settingBikeEnabled" type="checkbox" style="width:auto;margin-right:8px">Bike Taxi Service चालू</label>
+  <label><input id="settingParcelEnabled" type="checkbox" style="width:auto;margin-right:8px">Parcel Service चालू</label>
+  <div class="driver-form">
+   <div><label>Base Fare (₹)</label><input id="settingBaseFare" type="number" min="0" max="10000" required></div>
+   <div><label>Per Additional KM (₹)</label><input id="settingPerKm" type="number" min="0" max="10000" required></div>
+   <div><label>Platform Commission</label><input value="15%" disabled></div>
+  </div>
+  <label>Service Areas (comma separated)</label><input id="settingAreas" type="text" placeholder="Sirsa, Ellenabad" required>
+  <button class="success" id="saveSettingsBtn" type="submit">Save Settings</button>
+ </form>
+ <p id="settingsMessage" class="form-message" aria-live="polite"></p>
+</div>
+<div class="panel admin-panel hidden" data-admin-panel="support" style="margin-top:20px">
+ <div class="section-title"><h2>🛟 Customer Complaints & Support</h2><button class="secondary" id="refreshSupportBtn">Refresh</button></div>
+ <p class="small-text">Customer की शिकायत, Booking ID, status और Admin reply यहाँ manage करें।</p>
+ <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>Ticket</th><th>Booking</th><th>Customer</th><th>Category</th><th>Message</th><th>Status</th><th>Admin Note / Action</th></tr></thead><tbody id="supportBody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
+</div>
+<div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
 <div class="section-title">
 <h2>💸 Captain Withdrawal Requests</h2>
 <button class="secondary" id="refreshWithdrawalsBtn">Refresh Withdrawals</button>
@@ -105,7 +153,7 @@ th{background:#eff6ff}
 </div>
 </div>
 
-<div class="panel" style="margin-top:20px">
+<div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
 <div class="section-title">
 <h2>Driver Management</h2>
 <button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
@@ -150,6 +198,7 @@ th{background:#eff6ff}
 const $ = id => document.getElementById(id);
 let allDrivers = [];
 let allRides = [];
+let captainStats = [];
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -171,14 +220,41 @@ async function api(url, options = {}) {
   return data;
 }
 
+function showAdminView(view){
+  document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
+  document.querySelectorAll("[data-admin-view]").forEach(button=>button.classList.toggle("active",button.dataset.adminView===view));
+}
+document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>showAdminView(button.dataset.adminView)));
+
 function showDashboard() {
   $("loginPanel").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
+  showAdminView("dashboard");
 }
 
 function showLogin() {
   $("dashboard").classList.add("hidden");
   $("loginPanel").classList.remove("hidden");
+}
+
+function renderOngoingRides() {
+  const ongoing = allRides.filter(ride => ride.status === "started");
+  $("ongoingRidesBody").innerHTML = ongoing.length ? ongoing.map(ride => `
+    <tr>
+      <td>#${escapeHTML(ride.id)}</td>
+      <td>${escapeHTML(ride.driver_name || "Captain not assigned")}</td>
+      <td>${escapeHTML(ride.customer_name)}</td>
+      <td>${escapeHTML(ride.pickup)}</td>
+      <td>${escapeHTML(ride.dropoff)}</td>
+      <td>₹${escapeHTML(ride.fare)}</td>
+      <td>${ride.driver_latitude && ride.driver_longitude ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">View Location</a>' : "GPS unavailable"}</td>
+    </tr>`).join("") : '<tr><td colspan="7">अभी कोई Ongoing Ride नहीं है।</td></tr>';
+}
+
+function renderCaptainStats() {
+  $("captainStatsBody").innerHTML = captainStats.length ? captainStats.map(driver => `
+    <tr><td>${escapeHTML(driver.name)}</td><td>${Number(driver.total_rides||0)}</td><td>${Number(driver.today_rides||0)}</td><td>${Number(driver.completed_rides||0)}</td><td>${Number(driver.cancelled_rides||0)}</td><td>${Number(driver.ongoing_rides||0)}</td><td>${escapeHTML(driver.is_online?"Online":"Offline")}</td></tr>`
+  ).join("") : '<tr><td colspan="7">No Captains registered.</td></tr>';
 }
 
 function renderRides() {
@@ -212,7 +288,7 @@ function renderDrivers() {
           <td>${escapeHTML(driver.vehicle_type)}</td><td>${escapeHTML(driver.vehicle_number)}</td>
           <td class="status ${active ? "active" : "inactive"}">${escapeHTML(driver.status)}</td>
           <td>${escapeHTML(driver.kyc_status || "pending")}</td>
-          <td>${[["RC Front",driver.rc_front],["RC Back",driver.rc_back],["Number Plate",driver.number_plate_photo],["DL Front",driver.dl_front],["DL Back",driver.dl_back],["KYC Selfie",driver.selfie_photo]].map(([label,url])=>url?'<a target="_blank" rel="noopener" href="'+escapeHTML(url)+'">'+label+'</a>':label+': —').join("<br>")}${driver.kyc_note?'<br><small>'+escapeHTML(driver.kyc_note)+'</small>':""}</td>
+          <td>${[["Aadhaar Front",driver.aadhaar_front],["Aadhaar Back",driver.aadhaar_back],["RC Front",driver.rc_front],["RC Back",driver.rc_back],["Number Plate",driver.number_plate_photo],["DL Front",driver.dl_front],["DL Back",driver.dl_back],["KYC Selfie",driver.selfie_photo]].map(([label,url])=>url?'<a target="_blank" rel="noopener" href="'+escapeHTML(url)+'">'+label+'</a>':label+': —').join("<br>")}${driver.kyc_note?'<br><small>'+escapeHTML(driver.kyc_note)+'</small>':""}</td>
           <td>
             <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
             <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
@@ -273,12 +349,51 @@ async function loadWithdrawals(){
   }
 }
 
+
+async function loadSettings(){
+ try{
+  const x=await api("/api/admin/settings");
+  $("settingBikeEnabled").checked=!!x.bike_enabled;$("settingParcelEnabled").checked=!!x.parcel_enabled;
+  $("settingBaseFare").value=x.base_fare??99;$("settingPerKm").value=x.per_km_fare??5;
+  $("settingAreas").value=(x.service_areas||["Sirsa","Ellenabad"]).join(", ");
+  $("settingsMessage").textContent="Settings loaded.";
+ }catch(e){$("settingsMessage").textContent=e.message;}
+}
+$("settingsForm").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("saveSettingsBtn");button.disabled=true;
+ $("settingsMessage").textContent="Saving settings...";
+ try{
+  const body={bike_enabled:$("settingBikeEnabled").checked,parcel_enabled:$("settingParcelEnabled").checked,base_fare:Number($("settingBaseFare").value),per_km_fare:Number($("settingPerKm").value),platform_commission_percent:15,service_areas:$("settingAreas").value};
+  const result=await api("/api/admin/settings",{method:"PATCH",body:JSON.stringify(body)});
+  $("settingsMessage").textContent="Settings save हो गईं। नई bookings पर लागू होंगी।";
+  $("settingAreas").value=result.settings.service_areas.join(", ");
+ }catch(e){$("settingsMessage").textContent=e.message;}
+ finally{button.disabled=false;}
+});
+async function loadSupport(){
+ try{
+  const tickets=await api("/api/admin/support"),host=$("supportBody");host.innerHTML="";
+  if(!tickets.length){host.innerHTML='<tr><td colspan="7">अभी कोई शिकायत नहीं है।</td></tr>';return;}
+  tickets.forEach(ticket=>{
+   const tr=document.createElement("tr"),vals=[ticket.id,"#"+ticket.ride_id,ticket.customer_name,ticket.category,ticket.message];
+   vals.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
+   const statusTd=document.createElement("td"),select=document.createElement("select");
+   [["open","Open"],["in_progress","In Progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;select.appendChild(o);});
+   select.value=ticket.status;statusTd.appendChild(select);tr.appendChild(statusTd);
+   const actionTd=document.createElement("td"),note=document.createElement("input");note.value=ticket.admin_note||"";note.placeholder="Admin reply / note";note.maxLength=1000;
+   const save=document.createElement("button");save.textContent="Save";save.className="success";
+   save.onclick=async()=>{save.disabled=true;try{await api("/api/admin/support/"+encodeURIComponent(ticket.id),{method:"PATCH",body:JSON.stringify({status:select.value,admin_note:note.value.trim()})});await loadSupport();}catch(e){alert(e.message);save.disabled=false;}};
+   actionTd.append(note,save);tr.appendChild(actionTd);host.appendChild(tr);
+  });
+ }catch(error){$("supportBody").innerHTML='<tr><td colspan="7">'+escapeHTML(error.message)+'</td></tr>';}
+}
 async function loadDashboard() {
   try {
-    const [summary, rides, drivers] = await Promise.all([
+    const [summary, rides, drivers, stats] = await Promise.all([
       api("/api/admin/summary"),
       api("/api/admin/rides"),
-      api("/api/admin/drivers")
+      api("/api/admin/drivers"),
+      api("/api/admin/captain-stats")
     ]);
 
     ["total","requested","accepted","started","completed","cancelled"]
@@ -289,9 +404,14 @@ async function loadDashboard() {
 
     allRides = rides;
     allDrivers = drivers;
+    captainStats = stats;
     renderRides();
+    renderOngoingRides();
+    renderCaptainStats();
     renderDrivers();
     await loadWithdrawals();
+    await loadSupport();
+    await loadSettings();
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
@@ -305,6 +425,8 @@ async function loadDrivers() {
     allDrivers = await api("/api/admin/drivers");
     renderDrivers();
     renderRides();
+    renderOngoingRides();
+    renderCaptainStats();
   } catch (error) {
     $("driversBody").innerHTML =
       `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
@@ -463,6 +585,8 @@ $("loginForm").addEventListener("submit", async event => {
 $("refreshBtn").addEventListener("click", loadDashboard);
 $("refreshDriversBtn").addEventListener("click", loadDrivers);
 $("refreshWithdrawalsBtn").addEventListener("click", loadWithdrawals);
+$("refreshSupportBtn").addEventListener("click", loadSupport);
+$("reloadSettingsBtn").addEventListener("click", loadSettings);
 
 $("logoutBtn").addEventListener("click", async () => {
   try {

@@ -23,6 +23,8 @@ let pool = null;
 let memoryRides = [];
 let memoryDrivers = [];
 let memoryWithdrawals = [];
+let memorySupportTickets = [];
+let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:99, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
 
 const loginAttempts = new Map();
@@ -44,6 +46,17 @@ if (process.env.DATABASE_URL) {
 // =====================================
 // SECURITY HELPERS
 // =====================================
+
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const toRad = value => value * Math.PI / 180;
+  const earthRadius = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) ** 2;
+  return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || ""));
@@ -255,6 +268,8 @@ async function initDb() {
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_front TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_back TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS selfie_photo TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS aadhaar_front TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS aadhaar_back TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_selfie TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_selfie_date TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS daily_verification_status TEXT");
@@ -308,6 +323,19 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS is_fragile BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
+  await pool.query(`CREATE TABLE IF NOT EXISTS support_tickets (
+    id BIGSERIAL PRIMARY KEY,
+    ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+    customer_name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','resolved')),
+    admin_note TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id=1), settings JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
 }
 
 // Verify Firebase ID tokens against Google's Identity Toolkit before accepting bookings.
@@ -348,8 +376,8 @@ async function allDrivers() {
     const result = await pool.query(
       `SELECT id, name, phone, vehicle_type,
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
-       number_plate_photo, dl_front, dl_back, selfie_photo,
-       daily_selfie, daily_selfie_date, daily_verification_status, created_at
+       number_plate_photo, dl_front, dl_back, selfie_photo, aadhaar_front, aadhaar_back,
+       daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
        FROM drivers ORDER BY created_at DESC`
     );
     return result.rows;
@@ -368,24 +396,108 @@ function distanceKm(aLat,aLng,bLat,bLng) {
   return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
 async function dispatchRideNow(rideId) {
-  let ride,candidates=[],busy=new Set();
-  if(pool){
-    ride=(await pool.query("SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL",[rideId])).rows[0];
-    if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
-    busy=new Set((await pool.query("SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))")).rows.map(x=>String(x.driver_id)));
-    candidates=(await pool.query(`SELECT id,name,latitude,longitude FROM drivers WHERE status='active' AND kyc_status='approved' AND is_online=TRUE AND latitude IS NOT NULL AND longitude IS NOT NULL AND location_updated_at>NOW()-INTERVAL '90 seconds' AND LOWER(vehicle_type)='bike'`)).rows;
-  }else{
-    ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);
-    if(!ride||ride.pickup_latitude==null||ride.pickup_longitude==null)return null;
-    memoryRides.filter(r=>r.driver_id&&(['accepted','started'].includes(r.status)||(r.status==='requested'&&r.offer_expires_at&&new Date(r.offer_expires_at).getTime()>Date.now()))).forEach(r=>busy.add(String(r.driver_id)));
-    candidates=memoryDrivers.filter(d=>d.status==='active'&&d.kyc_status==='approved'&&d.is_online&&d.latitude!=null&&d.longitude!=null&&Date.now()-new Date(d.location_updated_at||0).getTime()<90000&&String(d.vehicle_type).toLowerCase()==='bike');
+  // A database advisory transaction lock serializes dispatch across every app instance,
+  // not just requests handled by this Node.js process.
+  if (pool) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock($1)", [73190421]);
+      const rideResult = await client.query(
+        "SELECT * FROM rides WHERE id=$1 AND status='requested' AND driver_id IS NULL FOR UPDATE",
+        [rideId]
+      );
+      const ride = rideResult.rows[0];
+      if (!ride || ride.pickup_latitude == null || ride.pickup_longitude == null) {
+        await client.query("COMMIT");
+        return null;
+      }
+
+      const busyRows = await client.query(
+        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))"
+      );
+      const busy = new Set(busyRows.rows.map(row => String(row.driver_id)));
+      const candidateRows = await client.query(
+        `SELECT id,name,latitude,longitude FROM drivers
+         WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
+           AND latitude IS NOT NULL AND longitude IS NOT NULL
+           AND location_updated_at>NOW()-INTERVAL '90 seconds'
+           AND LOWER(vehicle_type)='bike'`
+      );
+      const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
+        ? ride.dispatch_attempted_driver_ids.map(String) : [];
+      const eligible = candidateRows.rows
+        .filter(driver => !busy.has(String(driver.id)) && !tried.includes(String(driver.id)))
+        .map(driver => ({
+          ...driver,
+          distance: distanceKm(
+            Number(ride.pickup_latitude), Number(ride.pickup_longitude),
+            Number(driver.latitude), Number(driver.longitude)
+          )
+        }))
+        .filter(driver => Number.isFinite(driver.distance) && driver.distance <= 25)
+        .sort((a, b) => a.distance - b.distance);
+      const nearest = eligible[0];
+      if (!nearest) {
+        await client.query("COMMIT");
+        return null;
+      }
+
+      const assigned = await client.query(
+        `UPDATE rides
+         SET driver_id=$2,driver_name=$3,offer_expires_at=NOW()+INTERVAL '30 seconds'
+         WHERE id=$1 AND status='requested' AND driver_id IS NULL
+         RETURNING *`,
+        [rideId, nearest.id, nearest.name]
+      );
+      await client.query("COMMIT");
+      return assigned.rows[0] || null;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
-  const tried=Array.isArray(ride.dispatch_attempted_driver_ids)?ride.dispatch_attempted_driver_ids.map(String):[];
-  const eligible=candidates.filter(d=>!busy.has(String(d.id))&&!tried.includes(String(d.id))).map(d=>({...d,distance:distanceKm(+ride.pickup_latitude,+ride.pickup_longitude,+d.latitude,+d.longitude)})).filter(d=>d.distance<=25).sort((x,y)=>x.distance-y.distance);
-  const driver=eligible[0];if(!driver)return null;
-  if(pool)ride=(await pool.query(`UPDATE rides SET driver_id=$2,driver_name=$3,offer_expires_at=NOW()+INTERVAL '30 seconds' WHERE id=$1 AND status='requested' AND driver_id IS NULL RETURNING *`,[rideId,driver.id,driver.name])).rows[0]||null;
-  else{ride=memoryRides.find(r=>String(r.id)===String(rideId)&&r.status==='requested'&&!r.driver_id);if(ride){ride.driver_id=driver.id;ride.driver_name=driver.name;ride.offer_expires_at=new Date(Date.now()+30000).toISOString();}}
-  if(ride)
+
+  let ride = memoryRides.find(r =>
+    String(r.id) === String(rideId) && r.status === 'requested' && !r.driver_id
+  );
+  if (!ride || ride.pickup_latitude == null || ride.pickup_longitude == null) return null;
+  const busy = new Set();
+  memoryRides.filter(r => r.driver_id &&
+    (['accepted','started'].includes(r.status) ||
+     (r.status === 'requested' && r.offer_expires_at &&
+      new Date(r.offer_expires_at).getTime() > Date.now()))
+  ).forEach(r => busy.add(String(r.driver_id)));
+  const candidates = memoryDrivers.filter(d =>
+    d.status === 'active' && d.kyc_status === 'approved' && d.is_online &&
+    d.latitude != null && d.longitude != null &&
+    Date.now() - new Date(d.location_updated_at || 0).getTime() < 90000 &&
+    String(d.vehicle_type).toLowerCase() === 'bike'
+  );
+  const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
+    ? ride.dispatch_attempted_driver_ids.map(String) : [];
+  const eligible = candidates
+    .filter(d => !busy.has(String(d.id)) && !tried.includes(String(d.id)))
+    .map(d => ({
+      ...d,
+      distance: distanceKm(
+        Number(ride.pickup_latitude), Number(ride.pickup_longitude),
+        Number(d.latitude), Number(d.longitude)
+      )
+    }))
+    .filter(d => Number.isFinite(d.distance) && d.distance <= 25)
+    .sort((a, b) => a.distance - b.distance);
+  const nearest = eligible[0];
+  if (!nearest) return null;
+  ride = memoryRides.find(r =>
+    String(r.id) === String(rideId) && r.status === 'requested' && !r.driver_id
+  );
+  if (!ride) return null;
+  ride.driver_id = nearest.id;
+  ride.driver_name = nearest.name;
+  ride.offer_expires_at = new Date(Date.now() + 30000).toISOString();
   return ride;
 }
 
@@ -509,6 +621,41 @@ app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
   }
 });
 
+app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
+  try {
+    if (pool) {
+      const result = await pool.query(`
+        SELECT d.id,d.name,d.status,d.is_online,
+          COUNT(r.id)::int AS total_rides,
+          COUNT(r.id) FILTER (WHERE r.status='completed')::int AS completed_rides,
+          COUNT(r.id) FILTER (WHERE r.status='cancelled')::int AS cancelled_rides,
+          COUNT(r.id) FILTER (WHERE r.status='started')::int AS ongoing_rides,
+          COUNT(r.id) FILTER (WHERE r.created_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today_rides
+        FROM drivers d LEFT JOIN rides r ON r.driver_id=d.id
+        GROUP BY d.id,d.name,d.status,d.is_online
+        ORDER BY total_rides DESC,d.name ASC
+      `);
+      return res.json(result.rows);
+    }
+    const stats = memoryDrivers.map(driver => {
+      const own = memoryRides.filter(ride => String(ride.driver_id) === String(driver.id));
+      const today = new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"});
+      return {
+        id:driver.id,name:driver.name,status:driver.status,is_online:Boolean(driver.is_online),
+        total_rides:own.length,
+        completed_rides:own.filter(r=>r.status==="completed").length,
+        cancelled_rides:own.filter(r=>r.status==="cancelled").length,
+        ongoing_rides:own.filter(r=>r.status==="started").length,
+        today_rides:own.filter(r=>r.created_at && new Date(r.created_at).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})===today).length
+      };
+    });
+    res.json(stats);
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:"Could not load captain ride statistics"});
+  }
+});
+
 app.get("/api/admin/withdrawals", requireAdmin, async (_req,res) => {
   try {
     if(pool) {
@@ -545,6 +692,119 @@ app.patch("/api/admin/withdrawals/:id", requireAdmin, async (req,res) => {
     console.error(error);
     res.status(500).json({error:"Could not update withdrawal request"});
   }
+});
+
+// =====================================
+// CUSTOMER SUPPORT TICKETS
+// =====================================
+app.post("/api/rides/:id/support", async (req,res) => {
+  const rideId=String(req.params.id||"");
+  const token=String(req.headers["x-booking-token"]||"");
+  const category=String(req.body?.category||"").trim().slice(0,60);
+  const message=String(req.body?.message||"").trim().slice(0,1500);
+  if(!/^[0-9]+$/.test(rideId)) return res.status(400).json({error:"Invalid Booking ID"});
+  if(token.length<40||token.length>100) return res.status(403).json({error:"Booking access token जरूरी है।"});
+  if(!["captain","payment","safety","parcel","other"].includes(category)) return res.status(400).json({error:"कृपया complaint category चुनें।"});
+  if(message.length<10) return res.status(400).json({error:"कृपया कम से कम 10 अक्षरों में समस्या लिखें।"});
+  try {
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+    let ride=null;
+    if(pool){
+      const result=await pool.query(`SELECT r.id,r.customer_name,t.token_hash FROM rides r
+        JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`,[rideId]);
+      ride=result.rows[0];
+      if(!ride||!safeEqual(ride.token_hash||"",tokenHash)) return res.status(404).json({error:"Booking नहीं मिली या access token गलत है।"});
+      const saved=await pool.query(`INSERT INTO support_tickets (ride_id,customer_name,category,message)
+        VALUES ($1,$2,$3,$4) RETURNING id,ride_id,category,message,status,created_at`,
+        [rideId,ride.customer_name,category,message]);
+      return res.status(201).json({ok:true,ticket:saved.rows[0]});
+    }
+    ride=memoryRides.find(x=>String(x.id)===rideId);
+    if(!ride||!safeEqual(memoryRideTokens.get(rideId)||"",tokenHash)) return res.status(404).json({error:"Booking नहीं मिली या access token गलत है।"});
+    const ticket={id:Date.now(),ride_id:Number(rideId),customer_name:ride.customer_name,category,message,status:"open",admin_note:null,created_at:new Date().toISOString()};
+    memorySupportTickets.unshift(ticket);
+    return res.status(201).json({ok:true,ticket});
+  } catch(error){console.error("Support ticket create error:",error);res.status(500).json({error:"Complaint दर्ज नहीं हो पाई।"});}
+});
+
+app.get("/api/rides/:id/support", async (req,res) => {
+  const rideId=String(req.params.id||""),token=String(req.headers["x-booking-token"]||"");
+  if(!/^[0-9]+$/.test(rideId)||token.length<40||token.length>100) return res.status(403).json({error:"Booking access token जरूरी है।"});
+  try{
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+    if(pool){
+      const access=await pool.query("SELECT token_hash FROM ride_customer_tokens WHERE ride_id=$1",[rideId]);
+      if(!access.rows[0]||!safeEqual(access.rows[0].token_hash,tokenHash)) return res.status(404).json({error:"Booking access नहीं मिला।"});
+      const result=await pool.query("SELECT id,ride_id,category,message,status,admin_note,created_at,updated_at FROM support_tickets WHERE ride_id=$1 ORDER BY created_at DESC",[rideId]);
+      return res.json(result.rows);
+    }
+    if(!memoryRides.some(x=>String(x.id)===rideId)||!safeEqual(memoryRideTokens.get(rideId)||"",tokenHash)) return res.status(404).json({error:"Booking access नहीं मिला।"});
+    return res.json(memorySupportTickets.filter(x=>String(x.ride_id)===rideId));
+  }catch(error){console.error(error);res.status(500).json({error:"Complaints लोड नहीं हो सकीं।"});}
+});
+
+app.get("/api/admin/support", requireAdmin, async (_req,res)=>{
+  try{
+    if(pool){
+      const result=await pool.query(`SELECT id,ride_id,customer_name,category,message,status,admin_note,created_at,updated_at
+        FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC LIMIT 300`);
+      return res.json(result.rows);
+    }
+    return res.json(memorySupportTickets);
+  }catch(error){console.error(error);res.status(500).json({error:"Support tickets लोड नहीं हो सके।"});}
+});
+
+app.patch("/api/admin/support/:id", requireAdmin, async (req,res)=>{
+  const id=String(req.params.id||""),status=String(req.body?.status||""),note=String(req.body?.admin_note||"").trim().slice(0,1000);
+  if(!/^[0-9]+$/.test(id)||!["open","in_progress","resolved"].includes(status)) return res.status(400).json({error:"Invalid support update"});
+  try{
+    if(pool){
+      const result=await pool.query("UPDATE support_tickets SET status=$2,admin_note=$3,updated_at=NOW() WHERE id=$1 RETURNING id,status,admin_note,updated_at",[id,status,note||null]);
+      if(!result.rowCount)return res.status(404).json({error:"Ticket नहीं मिला।"});
+      return res.json({ok:true,ticket:result.rows[0]});
+    }
+    const ticket=memorySupportTickets.find(x=>String(x.id)===id);
+    if(!ticket)return res.status(404).json({error:"Ticket नहीं मिला।"});
+    Object.assign(ticket,{status,admin_note:note||null,updated_at:new Date().toISOString()});
+    return res.json({ok:true,ticket});
+  }catch(error){console.error(error);res.status(500).json({error:"Support ticket update नहीं हुआ।"});}
+});
+
+// =====================================
+// ADMIN APP SETTINGS
+// =====================================
+async function readAppSettings(){
+  if(!pool)return {...memoryAppSettings};
+  const result=await pool.query("SELECT settings FROM app_settings WHERE id=1");
+  return {...memoryAppSettings,...(result.rows[0]?.settings||{})};
+}
+app.get("/api/public/settings",async(_req,res)=>{
+  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:Number(x.base_fare??99),per_km_fare:Number(x.per_km_fare??5),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
+  catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
+});
+app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
+  try{return res.json(await readAppSettings());}
+  catch(error){console.error(error);return res.status(500).json({error:"Settings load नहीं हुईं।"});}
+});
+app.patch("/api/admin/settings",requireAdmin,async(req,res)=>{
+  const body=req.body||{};
+  const next={...await readAppSettings()};
+  if(body.bike_enabled!==undefined){if(typeof body.bike_enabled!=="boolean")return res.status(400).json({error:"Bike service setting invalid"});next.bike_enabled=body.bike_enabled;}
+  if(body.parcel_enabled!==undefined){if(typeof body.parcel_enabled!=="boolean")return res.status(400).json({error:"Parcel service setting invalid"});next.parcel_enabled=body.parcel_enabled;}
+  for(const key of ["base_fare","per_km_fare"]){
+    if(body[key]!==undefined){const n=Number(body[key]);if(!Number.isFinite(n)||n<0||n>10000)return res.status(400).json({error:"Fare 0 से 10000 के बीच रखें।"});next[key]=Math.round(n);}
+  }
+  if(body.platform_commission_percent!==undefined&&Number(body.platform_commission_percent)!==15)return res.status(400).json({error:"Platform commission अभी 15% पर निर्धारित है।"});
+  if(body.service_areas!==undefined){
+    const areas=Array.isArray(body.service_areas)?body.service_areas.map(x=>String(x).trim()).filter(Boolean).slice(0,20):String(body.service_areas).split(",").map(x=>x.trim()).filter(Boolean).slice(0,20);
+    if(!areas.length||areas.some(x=>x.length>60))return res.status(400).json({error:"कम से कम एक valid service area दर्ज करें।"});
+    next.service_areas=areas;
+  }
+  try{
+    memoryAppSettings=next;
+    if(pool)await pool.query("INSERT INTO app_settings (id,settings,updated_at) VALUES (1,$1::jsonb,NOW()) ON CONFLICT (id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=NOW()",[JSON.stringify(next)]);
+    return res.json({ok:true,settings:next});
+  }catch(error){console.error(error);return res.status(500).json({error:"Settings save नहीं हुईं।"});}
 });
 
 // =====================================
@@ -903,21 +1163,25 @@ app.post("/api/driver/kyc", requireDriver, async (req, res) => {
   try {
     const vehicleNumber=String(req.body?.vehicle_number||"").trim().toUpperCase();
     if(!/^[A-Z0-9 -]{5,15}$/.test(vehicleNumber)) return res.status(400).json({error:"Bike registration number सही दर्ज करें।"});
-    const fields = ["rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"];
+    const fields = ["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"];
     const docs = {};
     for (const field of fields) {
       const value = req.body?.[field];
-      if (!validKycImage(value)) return res.status(400).json({error:"सभी 6 साफ फोटो अपलोड करें। हर फोटो JPG/PNG/WebP हो और 1.8 MB से कम हो।"});
+      if (!validKycImage(value)) return res.status(400).json({error:"सभी 8 साफ फोटो अपलोड करें। हर फोटो JPG/PNG/WebP हो और 1.8 MB से कम हो।"});
       docs[field] = value;
     }
     if (pool) {
-      const result = await pool.query("UPDATE drivers SET vehicle_number=$2,rc_front=$3,rc_back=$4,number_plate_photo=$5,dl_front=$6,dl_back=$7,selfie_photo=$8,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
-        [req.driverId,vehicleNumber,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
+      const current=await pool.query("SELECT kyc_status FROM drivers WHERE id=$1",[req.driverId]);
+      if(!current.rowCount)return res.status(404).json({error:"Driver account नहीं मिला।"});
+      if(current.rows[0].kyc_status==="approved")return res.status(409).json({error:"Verified KYC documents Captain खुद edit नहीं कर सकता। Admin से re-verification request करें।"});
+      const result = await pool.query("UPDATE drivers SET vehicle_number=$2,aadhaar_front=$3,aadhaar_back=$4,rc_front=$5,rc_back=$6,number_plate_photo=$7,dl_front=$8,dl_back=$9,selfie_photo=$10,kyc_status='pending',kyc_note=NULL,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 RETURNING id,kyc_status",
+        [req.driverId,vehicleNumber,docs.aadhaar_front,docs.aadhaar_back,docs.rc_front,docs.rc_back,docs.number_plate_photo,docs.dl_front,docs.dl_back,docs.selfie_photo]);
       if (!result.rowCount) return res.status(404).json({error:"Driver account नहीं मिला।"});
       return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
     }
     const driver=await getDriver(req.driverId);
     if(!driver)return res.status(404).json({error:"Driver account नहीं मिला।"});
+    if(driver.kyc_status==="approved")return res.status(409).json({error:"Verified KYC documents Captain खुद edit नहीं कर सकता। Admin से re-verification request करें।"});
     Object.assign(driver,docs,{vehicle_number:vehicleNumber,kyc_status:"pending",kyc_note:null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
     return res.json({ok:true,kyc_status:"pending",message:"Documents जमा हो गए हैं। Admin verification के बाद ही Online हो पाएँगे।"});
   } catch(error) {
@@ -933,13 +1197,13 @@ app.patch("/api/admin/drivers/:id/kyc", requireAdmin, async (req,res) => {
     const note=String(req.body?.note||"").trim().slice(0,500);
     if(!/^[0-9]+$/.test(id)||!["approved","rejected"].includes(status)) return res.status(400).json({error:"Invalid KYC decision"});
     if(pool){
-      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND ($2='rejected' OR (rc_front IS NOT NULL AND rc_back IS NOT NULL AND number_plate_photo IS NOT NULL AND dl_front IS NOT NULL AND dl_back IS NOT NULL AND selfie_photo IS NOT NULL)) RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
+      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND ($2='rejected' OR (aadhaar_front IS NOT NULL AND aadhaar_back IS NOT NULL AND rc_front IS NOT NULL AND rc_back IS NOT NULL AND number_plate_photo IS NOT NULL AND dl_front IS NOT NULL AND dl_back IS NOT NULL AND selfie_photo IS NOT NULL)) RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
       if(!result.rowCount)return res.status(404).json({error:"Driver not found"});
       return res.json({ok:true,driver:result.rows[0]});
     }
     const driver=await getDriver(id);
     if(!driver)return res.status(404).json({error:"Driver not found"});
-    if(status==="approved"&&["rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(key=>!driver[key]))return res.status(409).json({error:"सभी KYC documents upload होने के बाद ही approve कर सकते हैं।"});
+    if(status==="approved"&&["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(key=>!driver[key]))return res.status(409).json({error:"सभी KYC documents upload होने के बाद ही approve कर सकते हैं।"});
     Object.assign(driver,{kyc_status:status,kyc_note:note||null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
     return res.json({ok:true,driver:{id:driver.id,kyc_status:status,kyc_note:driver.kyc_note}});
   }catch(error){console.error(error);res.status(500).json({error:"KYC status update failed"});}
@@ -1159,6 +1423,53 @@ app.patch(
 
       let ride;
 
+      // Completing a ride requires a fresh GPS fix within 200 metres of the saved drop pin.
+      if (newStatus === "completed") {
+        let current;
+        if (pool) {
+          const check = await pool.query(
+            `SELECT dropoff_latitude,dropoff_longitude,driver_latitude,driver_longitude,
+                    driver_location_updated_at
+             FROM rides WHERE id=$1 AND driver_id=$2 AND status='started'`,
+            [rideId, req.driverId]
+          );
+          current = check.rows[0];
+        } else {
+          current = memoryRides.find(r =>
+            String(r.id) === rideId &&
+            String(r.driver_id) === req.driverId &&
+            r.status === "started"
+          );
+        }
+
+        if (!current ||
+            current.dropoff_latitude == null || current.dropoff_longitude == null ||
+            current.driver_latitude == null || current.driver_longitude == null ||
+            !current.driver_location_updated_at) {
+          return res.status(409).json({
+            error: "Ride Complete करने से पहले Drop Location पर GPS update जरूरी है।"
+          });
+        }
+
+        const gpsAgeMs = Date.now() - new Date(current.driver_location_updated_at).getTime();
+        if (!Number.isFinite(gpsAgeMs) || gpsAgeMs < 0 || gpsAgeMs > 30000) {
+          return res.status(409).json({
+            error: "आपकी Live GPS Location पुरानी है। GPS चालू करके दोबारा कोशिश करें।"
+          });
+        }
+
+        const distanceToDrop = distanceMeters(
+          Number(current.driver_latitude), Number(current.driver_longitude),
+          Number(current.dropoff_latitude), Number(current.dropoff_longitude)
+        );
+        if (!Number.isFinite(distanceToDrop) || distanceToDrop > 200) {
+          return res.status(409).json({
+            error: "Ride अभी Complete नहीं हो सकती। Drop Location से लगभग " +
+              Math.ceil(distanceToDrop) + " मीटर दूर हैं। Drop पर पहुँचकर Complete करें।"
+          });
+        }
+      }
+
       if (pool) {
         const previousStatus = Object.keys(transitions).find(
           key => transitions[key] === newStatus
@@ -1371,6 +1682,7 @@ app.patch(
       const rideId = req.params.id;
       const latitude = Number(req.body?.latitude);
       const longitude = Number(req.body?.longitude);
+      const positionTimestamp = Number(req.body?.position_timestamp);
 
       if (!/^[0-9]+$/.test(rideId)) {
         return res.status(400).json({
@@ -1382,7 +1694,10 @@ app.patch(
         !Number.isFinite(latitude) ||
         !Number.isFinite(longitude) ||
         latitude < -90 || latitude > 90 ||
-        longitude < -180 || longitude > 180
+        longitude < -180 || longitude > 180 ||
+        !Number.isFinite(positionTimestamp) ||
+        Date.now() - positionTimestamp < 0 ||
+        Date.now() - positionTimestamp > 20000
       ) {
         return res.status(400).json({
           error: "Invalid GPS coordinates"
@@ -1510,6 +1825,9 @@ app.post("/api/rides", async (req, res) => {
     const isFragile = req.body?.is_fragile === true;
     const deliveryStops = Array.isArray(req.body?.delivery_stops) ? req.body.delivery_stops.map(x => String(x || "").trim()).filter(Boolean).slice(0, 5) : [];
     if (!["ride", "parcel"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
+    const activeSettings=await readAppSettings();
+    if(serviceType==="ride"&&!activeSettings.bike_enabled)return res.status(403).json({error:"Bike Taxi service फिलहाल बंद है।"});
+    if(serviceType==="parcel"&&!activeSettings.parcel_enabled)return res.status(403).json({error:"Parcel service फिलहाल बंद है।"});
     if (serviceType === "parcel") {
       if (!["documents", "food", "electronics", "fragile", "general", "other"].includes(packageCategory)) return res.status(400).json({ error: "Parcel category चुनें" });
       if (packageWeight !== null && (!Number.isFinite(packageWeight) || packageWeight <= 0 || packageWeight > 25)) return res.status(400).json({ error: "Bike parcel का वजन 25 KG तक होना चाहिए" });
@@ -1579,7 +1897,7 @@ app.post("/api/rides", async (req, res) => {
     const distanceMeters = routeData?.routes?.[0]?.distance;
     if (routeData.code !== "Ok" || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return res.status(400).json({ error: "इस Pickup और Drop के बीच सड़क का Route नहीं मिला।" });
     const routeDistanceKm = distanceMeters / 1000;
-    const calculatedFare = 15 + Math.max(0, Math.ceil(routeDistanceKm) - 1) * 5;
+    const calculatedFare = Number(activeSettings.base_fare ?? 99) + Math.max(0, Math.ceil(routeDistanceKm) - 1) * Number(activeSettings.per_km_fare ?? 5);
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
     let ride;

@@ -107,12 +107,43 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .auth-message{font-size:12px;line-height:1.5;margin-top:12px;min-height:18px}
 .auth-message.error{color:#b42318}.auth-message.success{color:#16834a}
 .auth-foot{text-align:center;color:#8a96a8;font-size:10px;margin-top:17px}
+.customer-list{display:grid;gap:10px;margin-top:12px}
+.customer-ride-item,.wallet-item{border:1px solid #e5eaf2;border-radius:14px;padding:13px;background:#fff}
+.customer-ride-item h3{font-size:14px;margin:0 0 7px}
+.customer-ride-item p,.wallet-item p{font-size:12px;line-height:1.6;color:#53627a;margin:4px 0}
+.customer-ride-actions{display:flex;gap:8px;margin-top:10px}
+.customer-ride-actions button{flex:1}
+.wallet-summary{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.wallet-stat{padding:13px;border:1px solid #e5eaf2;border-radius:13px;background:#f8fbff}
+.wallet-stat small{display:block;font-size:11px;color:#64748b}
+.wallet-stat strong{display:block;font-size:19px;color:#1455d9;margin-top:5px}
+.empty-state{padding:18px;text-align:center;border:1px dashed #cbd5e1;border-radius:13px;color:#64748b;font-size:12px;line-height:1.6}
 #appShell.hidden{display:none}
+.permission-backdrop{position:fixed;inset:0;background:#07152bd9;z-index:9999;display:grid;place-items:center;padding:20px}
+.permission-card{width:min(100%,420px);background:#fff;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0005;color:#17243b}
+.permission-card h2{margin:0 0 9px;font-size:21px}
+.permission-card p{font-size:14px;line-height:1.55;color:#53627a}
+.permission-card .permission-actions{display:flex;gap:10px;margin-top:18px}
+.permission-card button{flex:1;padding:13px;border:0;border-radius:12px;font-weight:800;cursor:pointer}
+.permission-primary{background:#1455d9;color:#fff}
+.permission-secondary{background:#eef2f8;color:#26364d}
 
 </style>
 </head>
 <body>
 
+<div id="locationPermissionIntro" class="permission-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="locationPermissionTitle">
+ <div class="permission-card">
+  <div style="font-size:30px">📍</div>
+  <h2 id="locationPermissionTitle">Pickup Location की अनुमति</h2>
+  <p>Sirsa Ride को आपकी Location केवल Pickup पता अपने-आप भरने और चलती Ride के दौरान Captain की Live Location दिखाने के लिए चाहिए। Location की अनुमति देने से पहले Android / Browser आपसे पूछेगा।</p>
+  <p>आप अनुमति नहीं देना चाहते तो Map पर Pickup Pin खुद चुन सकते हैं। Microphone, Camera या Photos की अनुमति अभी नहीं माँगी जाएगी—इनकी जरूरत होने पर ही पूछेंगे।</p>
+  <div class="permission-actions">
+   <button type="button" class="permission-secondary" id="locationPermissionLater">अभी नहीं</button>
+   <button type="button" class="permission-primary" id="locationPermissionContinue">आगे बढ़ें</button>
+  </div>
+ </div>
+</div>
 <section id="authScreen" class="auth-screen">
  <div class="auth-card">
   <div class="auth-brand">🏍️ SIRSA RIDE</div>
@@ -151,8 +182,11 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
  <div class="home-menu">
   <button type="button" class="home-option" data-open="booking">🏍️<span><b>Bike Taxi बुक करें</b><small>अपनी मंजिल तक सफर बुक करें</small></span><i>›</i></button>
   <button type="button" class="home-option" data-open="parcel">📦<span><b>Parcel Delivery</b><small>अपना Parcel भेजें</small></span><i>›</i></button>
-  <button type="button" class="home-option" data-open="tracking">📍<span><b>My Rides / Track Booking</b><small>अपनी Booking का Status देखें</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="rides">🧾<span><b>My Rides</b><small>सभी Booking और उनका Status</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="wallet">💳<span><b>My Wallet & Payments</b><small>Payment और Refund Status</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="tracking">📍<span><b>Track Booking</b><small>Booking ID से Live Status देखें</small></span><i>›</i></button>
   <button type="button" class="home-option" data-open="profile">👤<span><b>My Profile</b><small>अपनी जानकारी देखें</small></span><i>›</i></button>
+  <button type="button" class="home-option" data-open="support">🛟<span><b>Help & Support</b><small>Booking से जुड़ी शिकायत दर्ज करें</small></span><i>›</i></button>
   <a class="home-option" href="/driver.html">🤝<span><b>Captain Login</b><small>Captain Dashboard खोलें</small></span><i>›</i></a>
  </div>
  <button type="button" id="customerLogout" class="home-logout">Logout</button>
@@ -236,9 +270,9 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    </div>
 
    <div class="fare">
-    <span>अनुमानित किराया</span>    <strong id="farePreview">₹15 से</strong>
+    <span>अनुमानित किराया</span>    <strong id="farePreview">₹99 से</strong>
    </div>
-   <p class="muted">पहला 1 KM ₹15, उसके बाद हर शुरू हुए KM पर ₹5। किराया सड़क के Route Distance से तय होगा।</p>
+   <p class="muted">Base fare और उसके बाद प्रति KM का किराया Admin Settings के अनुसार। अंतिम किराया सड़क की दूरी से तय होगा।</p>
 
    <button class="primary" id="bookBtn" type="submit">🏍️ बाइक बुक करें</button>
   </form>
@@ -261,6 +295,37 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   </div>
  </div>
 
+ <div class="card hidden" id="ridesCard">
+  <h2>🧾 My Rides</h2>
+  <p class="section-sub">इस डिवाइस से की गई Bookings और उनका मौजूदा Status।</p>
+  <div class="payment-choice" id="rideFilter">
+   <button type="button" data-ride-filter="all">All</button><button type="button" data-ride-filter="ongoing">Ongoing</button><button type="button" data-ride-filter="completed">Completed</button><button type="button" data-ride-filter="cancelled">Cancelled</button>
+  </div>
+  <div id="customerRideList" class="customer-list"><div class="empty-state">आपकी Bookings यहाँ दिखाई देंगी।</div></div>
+ </div>
+ <div class="card hidden" id="walletCard">
+  <h2>💳 My Wallet & Payments</h2>
+  <p class="section-sub">आपकी Sirsa Ride Bookings के payment records। यह withdrawable wallet balance नहीं है।</p>
+  <div class="wallet-summary">
+   <div class="wallet-stat"><small>Completed Rides</small><strong id="walletCompleted">0</strong></div>
+   <div class="wallet-stat"><small>Paid Amount</small><strong id="walletPaid">₹0</strong></div>
+  </div>
+  <h3 style="font-size:14px;margin:16px 0 8px">Transaction History</h3>
+  <div id="customerWalletList" class="customer-list"><div class="empty-state">Payment records लोड हो रहे हैं।</div></div>
+ </div>
+ <div class="card hidden" id="supportCard">
+  <h2>🛟 Help & Support</h2><p class="section-sub">अपनी Booking चुनें और समस्या दर्ज करें। शिकायत सीधे Admin Support में जाएगी।</p>
+  <form id="supportForm">
+   <label>Booking ID</label><input id="supportRideId" inputmode="numeric" placeholder="अपनी Booking ID लिखें" required>
+   <label>समस्या की श्रेणी</label><select id="supportCategory" style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fbfcff">
+    <option value="captain">Captain / Ride</option><option value="payment">Payment / Refund</option><option value="safety">Safety Concern</option><option value="parcel">Parcel Delivery</option><option value="other">Other</option>
+   </select>
+   <label>समस्या का विवरण</label><textarea id="supportMessage" rows="4" maxlength="1500" required placeholder="कृपया अपनी समस्या विस्तार से लिखें..." style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;font:inherit"></textarea>
+   <button class="primary" id="supportSubmit" type="submit">शिकायत दर्ज करें</button>
+  </form>
+  <div id="supportNotice" class="muted" aria-live="polite"></div><h3 style="font-size:14px;margin:18px 0 8px">मेरी शिकायतें</h3>
+  <div id="customerSupportList" class="customer-list"><div class="empty-state">Booking ID डालकर शिकायतें देखें।</div></div>
+ </div>
  <div class="card hidden" id="captainCard">
   <h2>🤝 Sirsa Ride Captain</h2>
   <a class="driver-link" href="/driver.html"><span>Captain Login / Driver Dashboard</span><span>›</span></a>
@@ -366,6 +431,7 @@ function setDropoffPoint(lat,lng,reverse=true){
  if(reverse)reverseGeocodeDropoff(lat,lng);
  else{
   $("dropoffInfo").textContent="✅ Drop चुना गया: "+$("dropoff").value;
+  loadPublicAppSettings();
   updateFarePreview();
  }
 }
@@ -415,7 +481,10 @@ async function reverseGeocodeDropoff(lat,lng){
  $("dropoffInfo").textContent="✅ Drop चुना गया: "+$("dropoff").value;updateFarePreview();
 }
 function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
-async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="₹15 से";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const fare=15+Math.max(0,Math.ceil(km)-1)*5;$("farePreview").textContent="₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
+let publicAppSettings={bike_enabled:true,parcel_enabled:true,base_fare:99,per_km_fare:5,service_areas:["Sirsa","Ellenabad"]};
+async function loadPublicAppSettings(){try{const r=await fetch("/api/public/settings");if(r.ok)publicAppSettings={...publicAppSettings,...await r.json()};}catch(e){}updateServiceAvailability();updateFarePreview();}
+function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}if($("farePreview"))$("farePreview").textContent="₹"+Number(publicAppSettings.base_fare||0)+" से";}
+async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="₹"+Number(publicAppSettings.base_fare??99)+" से";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const fare=Number(publicAppSettings.base_fare??99)+Math.max(0,Math.ceil(km)-1)*Number(publicAppSettings.per_km_fare??5);$("farePreview").textContent="₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
 
 let nearbyPickupRequest=0;
 function nearbyCategory(tags){
@@ -538,6 +607,13 @@ function selectPickup(lat,lng){
 }
 
 function requestPickupGPS(auto=false){
+ let locationExplained=false;
+ try{locationExplained=localStorage.getItem("sirsaLocationPermissionExplained")==="yes";}catch(e){}
+ if(!locationExplained){
+  window.sirsaPendingGpsAuto=Boolean(auto);
+  $("locationPermissionIntro").classList.remove("hidden");
+  return;
+ }
  if(!navigator.geolocation){
   $("pickupInfo").textContent="आपके Browser में GPS उपलब्ध नहीं है।";
   $("pickupAutoLabel").textContent="GPS उपलब्ध नहीं — Pickup बदलें पर टैप करें।";
@@ -567,6 +643,21 @@ function requestPickupGPS(auto=false){
   {enableHighAccuracy:true,timeout:15000,maximumAge:0}
  );
 }
+$("locationPermissionContinue").addEventListener("click",()=>{
+ try{localStorage.setItem("sirsaLocationPermissionExplained","yes");}catch(e){}
+ $("locationPermissionIntro").classList.add("hidden");
+ requestPickupGPS(Boolean(window.sirsaPendingGpsAuto));
+ window.sirsaPendingGpsAuto=false;
+});
+$("locationPermissionLater").addEventListener("click",()=>{
+ $("locationPermissionIntro").classList.add("hidden");
+ $("pickupAdvancedControls").classList.remove("hidden");
+ $("pickupMapPanel").classList.remove("hidden");
+ $("pickupAutoLabel").textContent="आप Map पर Pin लगाकर Pickup Location चुन सकते हैं।";
+ setupPickupMap();
+ setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),150);
+ window.sirsaPendingGpsAuto=false;
+});
 $("currentLocationBtn").addEventListener("click",()=>requestPickupGPS(false));
 $("changePickupBtn").addEventListener("click",()=>{
  $("pickupAdvancedControls").classList.toggle("hidden");
@@ -930,20 +1021,87 @@ $("customerName").addEventListener("blur",saveCustomerProfile);
 $("customerPhone").addEventListener("blur",saveCustomerProfile);
 loadCustomerProfile();
 
+/* CUSTOMER RIDE HISTORY & PAYMENT LEDGER — booking tokens stay on this device */
+const CUSTOMER_RIDES_KEY="sirsaCustomerRideIds";
+let customerRideFilter="all";
+function getCustomerRideIds(){
+ try{const ids=JSON.parse(localStorage.getItem(CUSTOMER_RIDES_KEY)||"[]").map(String);const last=localStorage.getItem("sirsaLastBookingId");if(last)ids.push(String(last));return [...new Set(ids.filter(x=>/^\d+$/.test(x)))].slice(-50).reverse();}
+ catch(e){return [];}
+}
+function rememberCustomerRide(id){
+ const ids=getCustomerRideIds().filter(x=>x!==String(id));
+ ids.unshift(String(id));
+ localStorage.setItem(CUSTOMER_RIDES_KEY,JSON.stringify(ids.slice(0,50)));
+}
+async function fetchCustomerRide(id){
+ const token=localStorage.getItem("sirsaBookingToken:"+id)||"";
+ if(!token)return null;
+ const response=await fetch("/api/rides/"+encodeURIComponent(id)+"/tracking",{cache:"no-store",headers:{"x-booking-token":token}});
+ if(!response.ok)return null;
+ const data=await response.json();return data.ride||data;
+}
+function customerRideCard(ride){
+ const date=ride.created_at?new Date(ride.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Date unavailable";
+ return '<article class="customer-ride-item"><h3>Booking #'+escapeHTML(ride.id)+' <span class="status">'+escapeHTML(statusInfo(ride.status))+'</span></h3><p>🗓️ '+escapeHTML(date)+'<br>📍 '+escapeHTML(ride.pickup)+'<br>🏁 '+escapeHTML(ride.dropoff)+'<br>🤝 Captain: '+escapeHTML(ride.driver_name||"अभी Assign नहीं हुए")+'<br>💰 Fare: ₹'+Number(ride.fare||0)+'</p><div class="customer-ride-actions"><button class="secondary" type="button" data-track-ride="'+escapeHTML(ride.id)+'">Track Details</button></div></article>';
+}
+async function loadCustomerRides(filter){
+ customerRideFilter=filter||customerRideFilter;
+ const box=$("customerRideList");box.innerHTML='<div class="empty-state">Bookings लोड हो रही हैं...</div>';
+ const rides=(await Promise.all(getCustomerRideIds().map(fetchCustomerRide))).filter(Boolean);
+ const selected=rides.filter(r=>customerRideFilter==="all"||(customerRideFilter==="ongoing"?["requested","accepted","started"].includes(r.status):r.status===customerRideFilter));
+ box.innerHTML=selected.length?selected.map(customerRideCard).join(""):'<div class="empty-state">इस श्रेणी में कोई Booking नहीं मिली। नई Ride बुक करने के बाद यहाँ दिखाई देगी।</div>';
+ box.querySelectorAll("[data-track-ride]").forEach(btn=>btn.addEventListener("click",()=>{trackedRideId=String(btn.dataset.trackRide);$("trackId").value=trackedRideId;openCustomerSection("tracking");}));
+}
+async function loadCustomerWallet(){
+ const box=$("customerWalletList");box.innerHTML='<div class="empty-state">Payment records लोड हो रहे हैं...</div>';
+ const rides=(await Promise.all(getCustomerRideIds().map(fetchCustomerRide))).filter(Boolean);
+ const completed=rides.filter(r=>r.status==="completed");
+ const paid=completed.filter(r=>r.payment_status==="paid"||r.payment_status==="cash_collected_customer_confirmed").reduce((sum,r)=>sum+Number(r.fare||0),0);
+ $("walletCompleted").textContent=String(completed.length);$("walletPaid").textContent="₹"+paid.toFixed(0);
+ box.innerHTML=completed.length?completed.map(r=>'<article class="wallet-item"><b>Booking #'+escapeHTML(r.id)+'</b><p>'+escapeHTML(r.created_at?new Date(r.created_at).toLocaleDateString("en-IN"):"Date unavailable")+' · ₹'+Number(r.fare||0)+'<br>Method: '+escapeHTML((r.payment_method||"Not selected").toUpperCase())+'<br>Status: '+escapeHTML(r.payment_status==="paid"?"Paid":r.payment_status==="cash_collected_customer_confirmed"?"Cash paid (confirmed)":r.payment_status||"Unpaid")+'</p></article>').join(""):'<div class="empty-state">अभी कोई पूरी हुई Ride या payment record उपलब्ध नहीं है।</div>';
+}
+document.querySelectorAll("[data-ride-filter]").forEach(btn=>btn.addEventListener("click",()=>loadCustomerRides(btn.dataset.rideFilter)));
+
+
+async function loadCustomerSupport(){
+ const id=$("supportRideId").value.trim(),box=$("customerSupportList");
+ if(!/^\d+$/.test(id)){box.innerHTML='<div class="empty-state">अपनी Booking ID डालें।</div>';return;}
+ const token=localStorage.getItem("sirsaBookingToken:"+id)||"";
+ if(!token){box.innerHTML='<div class="empty-state">इस डिवाइस पर इस Booking का secure access token नहीं मिला। उसी डिवाइस से Booking खोलें।</div>';return;}
+ try{
+  const response=await fetch("/api/rides/"+encodeURIComponent(id)+"/support",{headers:{"x-booking-token":token},cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Complaints load नहीं हुईं।");
+  box.innerHTML=data.length?data.map(t=>'<article class="wallet-item"><b>Ticket #'+escapeHTML(t.id)+' · '+escapeHTML(t.category)+'</b><p>'+escapeHTML(t.message)+'<br>Status: '+escapeHTML(({open:"Open",in_progress:"In Progress",resolved:"Resolved"})[t.status]||t.status)+'<br>'+escapeHTML(t.admin_note||"Admin reply अभी नहीं है")+'</p></article>').join(""):'<div class="empty-state">इस Booking पर अभी कोई शिकायत नहीं है।</div>';
+ }catch(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';}
+}
+$("supportForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const id=$("supportRideId").value.trim(),token=localStorage.getItem("sirsaBookingToken:"+id)||"",button=$("supportSubmit"),notice=$("supportNotice");
+ if(!/^\d+$/.test(id)||!token){notice.textContent="इस Booking का valid access token इस device पर उपलब्ध नहीं है।";return;}
+ button.disabled=true;notice.textContent="शिकायत दर्ज हो रही है...";
+ try{
+  const response=await fetch("/api/rides/"+encodeURIComponent(id)+"/support",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":token},body:JSON.stringify({category:$("supportCategory").value,message:$("supportMessage").value.trim()})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Complaint submit नहीं हुई।");
+  notice.textContent="शिकायत दर्ज हो गई। Ticket ID: #"+data.ticket.id;$("supportMessage").value="";await loadCustomerSupport();
+ }catch(error){notice.textContent=error.message;}
+ finally{button.disabled=false;}
+});
+$("supportRideId").addEventListener("change",loadCustomerSupport);
+
 /* CUSTOMER ENTRY — device-local profile until server OTP login is enabled */
 function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,"").slice(-10);}
 function showCustomerHome(){
  $("customerHome").classList.remove("hidden");
  $("sectionNav").classList.add("hidden");
- $("bookingCard").classList.add("hidden");$("trackingCard").classList.add("hidden");$("profileCard").classList.add("hidden");$("captainCard").classList.add("hidden");
+ $("bookingCard").classList.add("hidden");$("trackingCard").classList.add("hidden");$("ridesCard").classList.add("hidden");$("walletCard").classList.add("hidden");$("profileCard").classList.add("hidden");$("supportCard").classList.add("hidden");$("captainCard").classList.add("hidden");
  $("homeCustomerName").textContent=($("customerName").value.trim().split(/\s+/)[0]||"Customer");
 }
 function openCustomerSection(section){
  $("customerHome").classList.add("hidden");$("sectionNav").classList.remove("hidden");
  $("bookingCard").classList.toggle("hidden",!["booking","parcel"].includes(section));
- $("trackingCard").classList.toggle("hidden",section!=="tracking");
- $("profileCard").classList.toggle("hidden",section!=="profile");$("captainCard").classList.toggle("hidden",section!=="captain");
- $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"My Rides / Tracking",profile:"My Profile",captain:"Captain"}[section]||"Sirsa Ride");
+ $("trackingCard").classList.toggle("hidden",section!=="tracking");$("ridesCard").classList.toggle("hidden",section!=="rides");$("walletCard").classList.toggle("hidden",section!=="wallet");
+ $("profileCard").classList.toggle("hidden",section!=="profile");$("supportCard").classList.toggle("hidden",section!=="support");$("captainCard").classList.toggle("hidden",section!=="captain");
+ $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"Track Booking",rides:"My Rides",wallet:"My Wallet & Payments",profile:"My Profile",support:"Help & Support",captain:"Captain"}[section]||"Sirsa Ride");
  if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
  if(section==="booking"){
   $("pickupAdvancedControls").classList.remove("hidden");
@@ -954,7 +1112,7 @@ function openCustomerSection(section){
   if(!pickupCoords)requestPickupGPS(false);
  }
  if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
- if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}
+ if(section==="support"&&trackedRideId){$("supportRideId").value=trackedRideId;loadCustomerSupport();}if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
  window.scrollTo({top:0,behavior:"instant"});
 }
 document.querySelectorAll("[data-open]").forEach(button=>button.addEventListener("click",()=>openCustomerSection(button.dataset.open)));
@@ -1075,6 +1233,7 @@ $("bookingForm").addEventListener("submit",async event=>{
   if(!response.ok)throw new Error(data.error||"Booking Failed");
 
   trackedRideId=String(data.id);
+  rememberCustomerRide(trackedRideId);
 
   if(data.customer_access_token){
    localStorage.setItem("sirsaBookingToken:"+trackedRideId,data.customer_access_token);
@@ -1090,7 +1249,9 @@ $("trackId").value=trackedRideId;
   $("notice").innerHTML=
    `🎉 Booking सफल! आपकी Booking ID <b>#${escapeHTML(data.id)}</b> है।`;
 
-  startTrackingPolling();
+  // Open the tracking screen immediately after booking so the customer
+  // can see driver assignment and status changes without navigating manually.
+  openCustomerSection("tracking");
   $("trackingResult").scrollIntoView({behavior:"smooth",block:"center"});
 
  }catch(error){
@@ -1114,11 +1275,13 @@ $("trackBtn").addEventListener("click",()=>{
  }
 
  trackedRideId=id;
+ rememberCustomerRide(id);
  localStorage.setItem("sirsaLastBookingId",id);
  startTrackingPolling();
 });
 
 $("trackId").value=trackedRideId;
+loadPublicAppSettings();
 
 /* Tracking loads only when the customer opens My Rides / Tracking. */
 </script>

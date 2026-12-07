@@ -36,6 +36,11 @@ footer{text-align:center;padding:20px;color:#64748b}
 .gps{background:#ecfdf5;color:#166534;padding:12px;border-radius:8px;margin-top:10px}
 .gps.error{background:#fee2e2;color:#991b1b}
 .ride-map{height:250px;width:100%;border-radius:10px;margin:12px 0;background:#e2e8f0;border:1px solid #cbd5e1}.map-actions{display:flex;gap:8px;flex-wrap:wrap}.map-actions a{display:inline-block;margin:5px 5px 5px 0;padding:10px 13px;border-radius:8px;background:#0759c7;color:#fff;text-decoration:none;font-weight:bold;font-size:13px}
+.captain-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:9px;background:#fff;border:1px solid #e2e8f0;border-radius:13px;margin:0 0 14px}
+.captain-nav button{margin:0;padding:11px 5px;background:#eff6ff;color:#0759c7;font-size:12px}
+.captain-nav button.active{background:#0759c7;color:#fff}
+.captain-panel.hidden{display:none}
+.profile-line{padding:11px 0;border-bottom:1px solid #e2e8f0;font-size:14px}.profile-line:last-child{border-bottom:0}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
@@ -70,8 +75,10 @@ footer{text-align:center;padding:20px;color:#64748b}
 <button type="button" id="kycLogoutButton" class="red">Logout</button>
 <label>Bike Registration Number *</label><input id="kycVehicleNumber" type="text" placeholder="जैसे HR24AB1234" required maxlength="15">
 <p id="kycStatus" class="message">Verification status: Pending</p>
-<p>Ride लेने से पहले सभी दस्तावेज़ साफ फोटो में अपलोड करना अनिवार्य है। RC के आगे-पीछे, बाइक नंबर प्लेट, Driving Licence के आगे-पीछे और अपनी Selfie दें।</p>
+<p>Ride लेने से पहले सभी दस्तावेज़ साफ फोटो में अपलोड करना अनिवार्य है। Aadhaar के आगे-पीछे, RC के आगे-पीछे, बाइक नंबर प्लेट, Driving Licence के आगे-पीछे और अपनी Selfie दें।</p>
 <form id="kycForm">
+<label>Aadhaar Card – Front *</label><input id="kycAadhaarFront" type="file" accept="image/*" required>
+<label>Aadhaar Card – Back *</label><input id="kycAadhaarBack" type="file" accept="image/*" required>
 <label>RC की फोटो – Front *</label><input id="kycRcFront" type="file" accept="image/*" required>
 <label>RC की फोटो – Back *</label><input id="kycRcBack" type="file" accept="image/*" required>
 <label>Bike Number Plate की साफ फोटो *</label><input id="kycPlate" type="file" accept="image/*" capture="environment" required>
@@ -80,9 +87,9 @@ footer{text-align:center;padding:20px;color:#64748b}
 <label>Captain की Selfie *</label><input id="kycSelfie" type="file" accept="image/*" capture="user" required>
 <button type="submit" id="kycSubmit" class="green">📤 Documents Submit करें</button>
 </form>
-<p class="small-text">फोटो सिर्फ Sirsa Ride Admin verification के लिए होंगी। हर फोटो 8 MB से कम चुनें।</p>
+<p class="small-text">फोटो सिर्फ Sirsa Ride Admin verification के लिए होंगी। हर फोटो लगभग 1.8 MB से कम चुनें।</p>
 </div>
-<div id="operationsSection"><div class="card">
+<div id="operationsSection"><div class="card captain-panel" id="captainHomePanel" data-captain-panel="home">
 <div class="top">
 <div>
 <h3 id="driverName">Driver Dashboard</h3>
@@ -96,8 +103,14 @@ footer{text-align:center;padding:20px;color:#64748b}
 <button id="soundButton" class="grey" type="button" aria-pressed="false">🔔 Booking Sound: OFF</button>
 <p class="small-text">नई Ride या Parcel request आने पर तेज़ आवाज़ में लगातार alert बजेगा, जब तक आप request खोलकर जवाब नहीं देते।</p>
 </div>
+<nav class="captain-nav" aria-label="Captain App Navigation">
+ <button type="button" data-captain-view="home" class="active">🏠 Home</button>
+ <button type="button" data-captain-view="rides">🏍️ Rides</button>
+ <button type="button" data-captain-view="wallet">💰 Wallet</button>
+ <button type="button" data-captain-view="profile">👤 Profile</button>
+</nav>
 
-<div class="card">
+<div class="card captain-panel hidden" id="captainWalletPanel" data-captain-panel="wallet">
 <h3>💰 Captain Wallet & कमाई</h3>
 <div class="stats">
 <div class="stat">पूरी हुई राइड<strong id="completedCount">0</strong></div>
@@ -108,7 +121,7 @@ footer{text-align:center;padding:20px;color:#64748b}
 
 </div>
 
-<div class="card">
+<div class="card captain-panel hidden" data-captain-panel="wallet">
 <h3>🏦 पैसे निकालें (UPI)</h3>
 <form id="withdrawForm">
 <label>UPI ID</label>
@@ -121,18 +134,29 @@ footer{text-align:center;padding:20px;color:#64748b}
 <p class="small-text">Request Admin को जाएगी। भुगतान UPI से करने के बाद Admin इसे Paid mark करेगा। Gateway अभी connect नहीं है, इसलिए यह automatic transfer नहीं है।</p>
 </div>
 
-<div class="card">
+<div class="card captain-panel hidden" data-captain-panel="wallet">
 <h3>📜 Withdrawal History</h3>
 <div id="withdrawalHistory">अभी कोई Withdrawal नहीं।</div>
 </div>
 
-<div class="card">
+<div class="card captain-panel hidden" data-captain-panel="rides">
 <div class="top">
 <h3>📋 मेरी Bookings</h3>
 <button class="grey" id="refreshButton">Refresh ↻</button>
 </div>
 <div id="ridesMessage"></div>
+<div class="payment-choice" id="captainRideFilters">
+ <button type="button" data-captain-ride-filter="all">All</button>
+ <button type="button" data-captain-ride-filter="requested">New Requests</button>
+ <button type="button" data-captain-ride-filter="ongoing">Ongoing</button>
+ <button type="button" data-captain-ride-filter="history">History</button>
+</div>
 <div id="ridesList">Loading...</div>
+</div>
+<div class="card captain-panel hidden" data-captain-panel="profile" id="captainProfilePanel">
+ <h3>👤 Captain Profile</h3>
+ <div id="captainProfileDetails"></div>
+ <p class="small-text">Verified KYC details में बदलाव के लिए Admin verification जरूरी है।</p>
 </div>
 
 </div>
@@ -145,11 +169,15 @@ footer{text-align:center;padding:20px;color:#64748b}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+function escapeHTML(value){
+  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
 
 let activeRideIds = [];
 let acceptedRideIds = [];
 let isOnline = false;
 let gpsWatchId = null;
+let gpsRefreshTimer = null;
 let lastGpsSent = 0;
 let latestPosition = null;
 let gpsSending = false;
@@ -159,6 +187,7 @@ let bookingAlertTimer = null;
 let lastRequestedBookingIds = new Set();
 let soundEnabled = false;
 let audioUnlocked = false;
+let captainRideFilter = "all";
 
 function unlockBookingAudio(){
   try{
@@ -227,6 +256,17 @@ function gpsMessage(text,error=false){
   $("gpsMessage").className="gps"+(error?" error":"");
 }
 
+function showCaptainView(view){
+  document.querySelectorAll("[data-captain-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.captainPanel!==view));
+  document.querySelectorAll("[data-captain-view]").forEach(button=>button.classList.toggle("active",button.dataset.captainView===view));
+}
+document.querySelectorAll("[data-captain-view]").forEach(button=>button.addEventListener("click",()=>showCaptainView(button.dataset.captainView)));
+
+document.querySelectorAll("[data-captain-ride-filter]").forEach(button=>button.addEventListener("click",()=>{
+  captainRideFilter=button.dataset.captainRideFilter;
+  loadRides();
+}));
+
 function showDashboard(driver){
   const verified=driver.kyc_status==="approved";
   $("kycVehicleNumber").value=driver.vehicle_number||"";
@@ -243,6 +283,14 @@ function showDashboard(driver){
   $("dashboard").classList.remove("hidden");
   $("driverName").textContent="🚕 "+(driver.name || "Driver Dashboard");
   $("driverPhone").textContent=driver.phone || "";
+  $("captainProfileDetails").innerHTML=
+    '<div class="profile-line"><b>Captain Name:</b> '+escapeHTML(driver.name||"—")+'</div>'+
+    '<div class="profile-line"><b>Mobile:</b> '+escapeHTML(driver.phone||"—")+'</div>'+
+    '<div class="profile-line"><b>Bike Number:</b> '+escapeHTML(driver.vehicle_number||"—")+'</div>'+
+    '<div class="profile-line"><b>Vehicle Type:</b> '+escapeHTML(driver.vehicle_type||"Bike")+'</div>'+
+    '<div class="profile-line"><b>KYC Status:</b> '+escapeHTML(driver.kyc_status||"Pending")+'</div>'+
+    '<div class="profile-line"><b>Account Status:</b> '+escapeHTML(driver.status||"Active")+'</div>';
+  showCaptainView("home");
   loadDashboard();
 
   if(driver.is_online===true){
@@ -319,6 +367,11 @@ async function loadRides(){
     acceptedRideIds=rides.filter(ride=>ride.status==="accepted").map(ride=>String(ride.id));
 
     rides.forEach(ride=>{
+      const matches=captainRideFilter==="all"||
+        (captainRideFilter==="requested"&&ride.status==="requested")||
+        (captainRideFilter==="ongoing"&&["accepted","started"].includes(ride.status))||
+        (captainRideFilter==="history"&&["completed","cancelled"].includes(ride.status));
+      if(!matches)return;
       const card=document.createElement("div");
       card.className="ride";
 
@@ -329,7 +382,6 @@ async function loadRides(){
       const fields=[
         ["Service",ride.service_type==="parcel"?"📦 PARCEL DELIVERY":"🏍️ BIKE TAXI"],
         ["Customer",ride.customer_name],
-        ["Customer Mobile",ride.customer_phone||"—"],
         ["Pickup",ride.pickup],
         ["Drop",ride.dropoff],
         ["Fare","₹"+ride.fare],
@@ -354,7 +406,7 @@ async function loadRides(){
         card.appendChild(p);
       });
 
-      if(ride.customer_phone){
+      if(ride.customer_phone && ["requested","accepted","started"].includes(ride.status)){
         const phone=String(ride.customer_phone).replace(/[^+0-9]/g,"");
         if(/^\+?\d{10,15}$/.test(phone)){
           const callButton=document.createElement("a");
@@ -436,6 +488,7 @@ async function loadRides(){
       addRideMap(card,ride);
     });
 
+    if(!$("ridesList").children.length)$("ridesList").textContent="इस Filter में कोई Ride नहीं है।";
     syncGps(startedIds);
 
   }catch(error){
@@ -495,9 +548,10 @@ function updateOfferCountdowns(){
 
 function syncGps(ids){
   activeRideIds=ids.map(String);
+  if(activeRideIds.length===0&&gpsRefreshTimer!==null){clearInterval(gpsRefreshTimer);gpsRefreshTimer=null;}
   if(!isOnline&&activeRideIds.length===0){stopGps();return;}
   if(!navigator.geolocation){gpsMessage("इस मोबाइल ब्राउज़र में GPS उपलब्ध नहीं है۔",true);return;}
-  if(gpsWatchId!==null)return;
+  if(gpsWatchId===null){
   gpsMessage("📍 GPS चालू किया जा रहा है। Location permission दें...");
   gpsWatchId=navigator.geolocation.watchPosition(position=>{
     latestPosition=position;sendGpsLocation();if(isOnline)sendAvailability(true);
@@ -507,7 +561,18 @@ function syncGps(ids){
     if(error.code===2)msg="GPS Location उपलब्ध नहीं है।";
     if(error.code===3)msg="GPS Timeout. दोबारा कोशिश करें।";
     gpsMessage("⚠️ "+msg,true);
-  },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  }
+  if(activeRideIds.length>0 && gpsRefreshTimer===null){
+    gpsRefreshTimer=setInterval(()=>{
+      if(!activeRideIds.length || !navigator.geolocation || document.visibilityState==="hidden")return;
+      navigator.geolocation.getCurrentPosition(position=>{
+        latestPosition=position;
+        sendGpsLocation();
+      },error=>gpsMessage("⚠️ Live GPS refresh नहीं हो पाया: "+error.message,true),
+      {enableHighAccuracy:true,maximumAge:0,timeout:12000});
+    },5000);
+  }
 }
 async function sendAvailability(online){
   if(online&&!latestPosition)return;
@@ -566,7 +631,7 @@ async function sendGpsLocation(){
     for(const id of activeRideIds){
       await api("/api/driver/rides/"+encodeURIComponent(id)+"/location",{
         method:"PATCH",
-        body:JSON.stringify({latitude,longitude})
+        body:JSON.stringify({latitude,longitude,position_timestamp:latestPosition.timestamp})
       });
     }
 
@@ -584,6 +649,7 @@ function stopGps(){
     navigator.geolocation.clearWatch(gpsWatchId);
   }
   gpsWatchId=null;
+  if(gpsRefreshTimer!==null){clearInterval(gpsRefreshTimer);gpsRefreshTimer=null;}
   latestPosition=null;
   lastGpsSent=0;
 }
@@ -756,7 +822,7 @@ async function imageAsDataUrl(file){
 $("kycForm").addEventListener("submit",async event=>{
   event.preventDefault();const button=$("kycSubmit");button.disabled=true;button.textContent="Uploading...";
   try{
-    const ids={rc_front:"kycRcFront",rc_back:"kycRcBack",number_plate_photo:"kycPlate",dl_front:"kycDlFront",dl_back:"kycDlBack",selfie_photo:"kycSelfie"};
+    const ids={aadhaar_front:"kycAadhaarFront",aadhaar_back:"kycAadhaarBack",rc_front:"kycRcFront",rc_back:"kycRcBack",number_plate_photo:"kycPlate",dl_front:"kycDlFront",dl_back:"kycDlBack",selfie_photo:"kycSelfie"};
     const docs={vehicle_number:$("kycVehicleNumber").value.trim().toUpperCase()};for(const [key,id] of Object.entries(ids))docs[key]=await imageAsDataUrl($(id).files[0]);
     const result=await api("/api/driver/kyc",{method:"POST",body:JSON.stringify(docs)});
     $("kycStatus").textContent="⏳ "+result.message;$("kycStatus").className="message";
