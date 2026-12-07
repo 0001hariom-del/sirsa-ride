@@ -136,21 +136,23 @@ function requireAdmin(req, res, next) {
   }
 }
 
-function requireDriver(req, res, next) {
-  if (!sessionSecret) {
-    return res.status(503).json({
-      error: "Driver login is not configured"
-    });
-  }
-
+async function requireDriver(req, res, next) {
+  if (!sessionSecret) return res.status(503).json({ error: "Driver login is not configured" });
   try {
     const data = readSession(req, DRIVER_COOKIE, "driver");
+    const driver = await getDriver(String(data.driverId));
+    if (!driver || driver.status !== "active") {
+      clearCookie(res, DRIVER_COOKIE);
+      return res.status(403).json({
+        error: driver?.status === "cancelled"
+          ? "Captain ID permanently cancelled. Admin से संपर्क करें।"
+          : "Captain ID suspended. Admin से संपर्क करें।"
+      });
+    }
     req.driverId = String(data.driverId);
     next();
   } catch {
-    res.status(401).json({
-      error: "Driver login required"
-    });
+    res.status(401).json({ error: "Driver login required" });
   }
 }
 
@@ -356,8 +358,6 @@ async function allDrivers() {
   return memoryDrivers.map(({ pin_hash, pin_salt, ...driver }) => driver);
 }
 
-function indiaDateKey(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
-function dailyVerified(driver){return driver?.daily_selfie_date===indiaDateKey()&&driver?.daily_verification_status==="approved";}
 async function getDriver(id) {
   if (pool) { const result=await pool.query("SELECT * FROM drivers WHERE id=$1",[id]); return result.rows[0]; }
   return memoryDrivers.find(d=>String(d.id)===String(id));
@@ -693,10 +693,14 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
     }
 
     if (status !== undefined) {
-      if (!["active", "inactive"].includes(status)) {
-        return res.status(400).json({ error: "Invalid driver status" });
-      }
+      if (!["active", "inactive", "cancelled"].includes(status)) return res.status(400).json({ error: "Invalid driver status" });
       updates.status = status;
+      if (status !== "active") {
+        updates.is_online = false;
+        updates.latitude = null;
+        updates.longitude = null;
+        updates.location_updated_at = null;
+      }
     }
 
     if (pin !== undefined) {
@@ -800,16 +804,9 @@ app.post("/api/driver/login", async (req, res) => {
       driver = memoryDrivers.find(d => d.phone === phone);
     }
 
-    if (
-      !driver ||
-      driver.status !== "active" ||
-      !driver.pin_hash ||
-      !driver.pin_salt
-    ) {
-      return res.status(401).json({
-        error: "Invalid login details or PIN not configured"
-      });
-    }
+    if (!driver || !driver.pin_hash || !driver.pin_salt) return res.status(401).json({ error: "Invalid login details or PIN not configured" });
+    if (driver.status === "cancelled") return res.status(403).json({ error: "Captain ID permanently cancelled. Admin से संपर्क करें।" });
+    if (driver.status !== "active") return res.status(403).json({ error: "Captain ID suspended. Admin से संपर्क करें।" });
 
     const submittedHash = hashPin(pin, driver.pin_salt);
 
@@ -841,9 +838,6 @@ app.post("/api/driver/login", async (req, res) => {
         is_online: driver.is_online === true,
         kyc_status: driver.kyc_status || "pending",
         kyc_note: driver.kyc_note || "",
-        daily_selfie_date: driver.daily_selfie_date || null,
-        daily_verification_status: driver.daily_verification_status || null,
-        daily_verified_today: dailyVerified(driver)
       }
     });
   } catch (error) {
@@ -880,9 +874,6 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
         is_online: driver.is_online === true,
         kyc_status: driver.kyc_status || "pending",
         kyc_note: driver.kyc_note || "",
-        daily_selfie_date: driver.daily_selfie_date || null,
-        daily_verification_status: driver.daily_verification_status || null,
-        daily_verified_today: dailyVerified(driver)
       }
     });
   } catch (error) {
@@ -936,36 +927,6 @@ app.post("/api/driver/kyc", requireDriver, async (req, res) => {
 });
 
 
-app.post("/api/driver/daily-selfie",requireDriver,async(req,res)=>{
-  try{
-    const photo=req.body?.selfie;
-    if(!validKycImage(photo))return res.status(400).json({error:"Camera से साफ selfie upload करें।"});
-    const today=indiaDateKey();
-    if(pool){
-      await pool.query("UPDATE drivers SET daily_selfie=$2,daily_selfie_date=$3,daily_verification_status='pending',is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1",[req.driverId,photo,today]);
-    }else{
-      const driver=await getDriver(req.driverId);if(!driver)return res.status(404).json({error:"Driver not found"});
-      Object.assign(driver,{daily_selfie:photo,daily_selfie_date:today,daily_verification_status:"pending",is_online:false,latitude:null,longitude:null,location_updated_at:null});
-    }
-    res.json({ok:true,message:"आज की Selfie जमा हो गई। Admin approval के बाद Online हो पाएँगे।",daily_verification_status:"pending"});
-  }catch(error){console.error(error);res.status(500).json({error:"Daily selfie save नहीं हो सकी।"});}
-});
-app.patch("/api/admin/drivers/:id/daily-verification",requireAdmin,async(req,res)=>{
-  try{
-    const id=String(req.params.id||""),status=String(req.body?.status||"");
-    if(!/^[0-9]+$/.test(id)||!["approved","rejected"].includes(status))return res.status(400).json({error:"Invalid verification decision"});
-    const today=indiaDateKey();
-    if(pool){
-      const result=await pool.query("UPDATE drivers SET daily_verification_status=$2,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND daily_selfie_date=$3 AND daily_selfie IS NOT NULL RETURNING id,daily_verification_status,daily_selfie_date",[id,status,today]);
-      if(!result.rowCount)return res.status(409).json({error:"आज की selfie जमा नहीं हुई या तारीख बदल गई है।"});
-      return res.json({ok:true,driver:result.rows[0]});
-    }
-    const driver=await getDriver(id);if(!driver)return res.status(404).json({error:"Driver not found"});
-    if(driver.daily_selfie_date!==today||!driver.daily_selfie)return res.status(409).json({error:"आज की selfie जमा नहीं हुई या तारीख बदल गई है।"});
-    Object.assign(driver,{daily_verification_status:status,is_online:false,latitude:null,longitude:null,location_updated_at:null});
-    res.json({ok:true,driver:{id:driver.id,daily_verification_status:status,daily_selfie_date:today}});
-  }catch(error){console.error(error);res.status(500).json({error:"Daily verification update failed"});}
-});
 app.patch("/api/admin/drivers/:id/kyc", requireAdmin, async (req,res) => {
   try {
     const id=String(req.params.id||""), status=String(req.body?.status||"");
@@ -1001,9 +962,6 @@ app.post("/api/driver/availability",requireDriver,async(req,res)=>{
       return res.status(403).json({error:"KYC verification pending. RC, Number Plate और Driving Licence documents upload करें और Admin approval का इंतज़ार करें।"});
     }
 
-    if(online && !dailyVerified(driverForKyc)){
-      return res.status(403).json({error:"आज की Live Selfie Admin से verify करवाएँ, तभी Online हो पाएँगे।"});
-    }
 
     if(pool){
       const result=await pool.query(
