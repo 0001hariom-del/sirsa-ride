@@ -349,7 +349,7 @@ async function allDrivers() {
       `SELECT id, name, phone, vehicle_type,
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
        number_plate_photo, dl_front, dl_back, selfie_photo,
-       daily_selfie, daily_selfie_date, daily_verification_status, created_at
+       daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
        FROM drivers ORDER BY created_at DESC`
     );
     return result.rows;
