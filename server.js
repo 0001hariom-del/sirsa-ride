@@ -661,6 +661,29 @@ app.get("/api/admin/captain-stats", requireAdmin, async (_req,res) => {
   }
 });
 
+app.get("/api/admin/captains/:id/rides", requireAdmin, async (req,res) => {
+  const id=String(req.params.id||"");
+  if(!/^[0-9]+$/.test(id)) return res.status(400).json({error:"Invalid Captain ID"});
+  try {
+    if(pool) {
+      const result=await pool.query(
+        `SELECT id,customer_name,customer_phone,pickup,dropoff,
+          pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
+          driver_latitude,driver_longitude,driver_location_updated_at,
+          route_distance_km,driver_name,driver_id,status,fare,payment_status,
+          created_at,started_at,completed_at,cancelled_at,service_type
+         FROM rides WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 500`,
+        [id]
+      );
+      return res.json(result.rows);
+    }
+    return res.json(memoryRides.filter(r=>String(r.driver_id)===id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)));
+  } catch(error) {
+    console.error(error);
+    res.status(500).json({error:"Could not load Captain ride details"});
+  }
+});
+
 app.get("/api/admin/withdrawals", requireAdmin, async (_req,res) => {
   try {
     if(pool) {
