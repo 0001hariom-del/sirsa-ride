@@ -403,6 +403,7 @@ const SIRSA_CORRIDOR_CENTER = [29.49,74.84];
 const SIRSA_CORRIDOR_BOUNDS = [[29.30,74.55],[29.68,75.15]];
 function isSirsaCorridor(lat,lng){return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=29.30&&lat<=29.68&&lng>=74.55&&lng<=75.15;}
 
+let homeMapInstance = null;
 let pickupMap = null;
 let pickupMarker = null;
 let pickupCoords = null;
