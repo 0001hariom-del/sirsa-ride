@@ -450,7 +450,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
  <div style="display:flex;gap:8px"><div style="flex:1"><small>Wallet Balance</small><h2 id="referralWalletBalance">₹0</h2></div><div style="flex:1"><small>Total Earned</small><h2 id="referralTotalEarned">₹0</h2></div></div>
  <label for="applyReferralCode">Friend का Referral Code</label><input id="applyReferralCode" maxlength="14" placeholder="Referral Code दर्ज करें">
  <button type="button" class="primary" id="applyReferralBtn">Apply Referral Code</button>
- <p class="muted">₹50 केवल Sirsa Ride booking में इस्तेमाल होगा। Cash withdrawal नहीं। Referral claim एक बार ही लागू होगा।</p>
+ <p class="muted">₹50 Sirsa Ride booking credit है। Cash withdrawal नहीं। Booking redemption सुविधा अभी अगले integration चरण में है; referral claim एक बार ही लागू होगा।</p>
  <div id="referralCustomerHistory" class="customer-list"></div><p id="referralCustomerNotice" class="muted" aria-live="polite"></p>
 </div>
  <div class="profile-notice" id="profileNotice" aria-live="polite"></div>
@@ -1311,7 +1311,7 @@ async function loadCustomerReferrals(){
   $("referralWalletBalance").textContent="₹"+Number(data.balance||0);
   $("referralTotalEarned").textContent="₹"+Number(data.earned||0);
   $("referralCustomerHistory").innerHTML=data.referrals?.length?data.referrals.map(x=>'<article class="wallet-item"><b>'+escapeHTML(x.referred_phone)+'</b><p>Status: '+escapeHTML(x.status)+' · Reward: ₹'+Number(x.reward_amount||50)+(x.rewarded_at?' · Credited: '+escapeHTML(new Date(x.rewarded_at).toLocaleDateString("en-IN")):'')+'</p></article>').join(""):'<div class="empty-state">अभी कोई referral नहीं। अपना code share करें।</div>';
-  notice.textContent="₹50 केवल आपकी booking wallet में उपयोग होगा। Withdrawal उपलब्ध नहीं है।";
+  notice.textContent="₹50 reward आपकी booking wallet के लिए है; booking में इस्तेमाल करने का विकल्प अगले wallet-integration चरण में आएगा। Withdrawal उपलब्ध नहीं है।";
  }catch(error){notice.textContent=error.message;}
 }
 $("copyReferralCode").addEventListener("click",()=>{const code=$("customerReferralCode").textContent;if(code&&code!=="—")navigator.clipboard?.writeText(code).then(()=>$("referralCustomerNotice").textContent="Referral code copy हो गया।");});
