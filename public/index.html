@@ -303,6 +303,26 @@ body{background:#edf2f8}
 #bookingCard .fare strong{font-size:23px!important;color:#145bd7!important}
 #bookingCard #bookBtn{display:block!important;width:100%!important;margin-top:13px!important;padding:16px!important;border:0!important;border-radius:13px!important;background:linear-gradient(110deg,#123b83,#176be5)!important;font-size:15px!important;box-shadow:0 6px 16px rgba(23,107,229,.2)!important;position:static!important}
 
+
+/* CINEMATIC UFO-TO-BIKE BOOKING INTRO */
+.ride-launch{position:relative;isolation:isolate;overflow:hidden;height:218px;margin:0 -1px 14px;border-radius:19px;background:radial-gradient(ellipse at 50% 75%,#123c73 0%,#071a35 42%,#030914 100%);color:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 12px 17px;box-shadow:inset 0 0 35px #1679ff25}
+.ride-launch:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 15%,#4b9cff0b 48%,transparent 80%);z-index:-1}
+.launch-stars{position:absolute;inset:0;background-image:radial-gradient(#d9edff 1px,transparent 1.5px),radial-gradient(#5eabff 1px,transparent 1.5px);background-size:53px 47px,79px 71px;background-position:7px 8px,24px 21px;opacity:.45;animation:star-drift 8s linear infinite}
+.ufo-craft{position:absolute;top:20px;left:50%;width:74px;height:24px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(180deg,#e9f7ff,#7ca9d8 48%,#193f70 53%,#07152a);box-shadow:0 0 12px #9bd8ff,0 0 27px #318dff;animation:ufo-hover 2.8s ease-in-out infinite}
+.ufo-craft:before{content:"";position:absolute;left:22px;top:-11px;width:30px;height:18px;border-radius:50% 50% 35% 35%;background:linear-gradient(#d9f3ff,#528ac0);box-shadow:0 0 12px #8ed6ff}
+.ufo-craft span{position:absolute;left:9px;right:9px;bottom:4px;height:3px;border-radius:50%;background:#dff7ff;box-shadow:0 0 8px 3px #52baff}
+.ufo-light{position:absolute;top:44px;left:50%;width:150px;height:132px;transform:translateX(-50%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);background:linear-gradient(180deg,#a8e8ff66,#3d9bff25 65%,transparent);filter:blur(5px);transform-origin:top;animation:beam-pulse 2.8s ease-in-out infinite}
+.launch-bike{position:absolute;top:83px;left:50%;font-size:61px;line-height:1;transform:translateX(-50%) perspective(300px) rotateX(8deg);filter:drop-shadow(0 8px 5px #0009) drop-shadow(0 0 13px #59baff);animation:bike-arrive 2.8s cubic-bezier(.2,.7,.25,1) both infinite}
+.launch-title{position:relative;z-index:2;font-size:19px;line-height:1.05;font-weight:950;letter-spacing:1.8px;text-shadow:0 2px 14px #59baff99}
+.launch-title em{font-style:normal;color:#8fd8ff}
+.launch-caption{position:relative;z-index:2;margin-top:7px;font-size:8px;letter-spacing:2px;color:#c4dcf6;font-weight:800}
+@keyframes ufo-hover{0%,100%{margin-top:0}50%{margin-top:7px}}
+@keyframes beam-pulse{0%,100%{opacity:.5;transform:translateX(-50%) scaleX(.8)}50%{opacity:1;transform:translateX(-50%) scaleX(1.08)}}
+@keyframes bike-arrive{0%{opacity:0;top:49px;transform:translateX(-50%) scale(.45) perspective(300px) rotateX(22deg)}40%{opacity:1;top:91px;transform:translateX(-50%) scale(1.04) perspective(300px) rotateX(8deg)}65%,100%{opacity:1;top:83px;transform:translateX(-50%) scale(1) perspective(300px) rotateX(8deg)}}
+@keyframes star-drift{from{background-position:7px 8px,24px 21px}to{background-position:7px 55px,24px 92px}}
+@media(prefers-reduced-motion:reduce){.launch-stars,.ufo-craft,.ufo-light,.launch-bike{animation:none}}
+@media(max-width:380px){.ride-launch{height:202px}.launch-title{font-size:17px}}
+
 </style>
 <link rel="stylesheet" href="/theme.css">
 </head>
@@ -393,6 +413,14 @@ body{background:#edf2f8}
 
  <div class="card hidden" id="bookingCard">
   <div class="booking-screen-head"><div><strong>🏍️ SIRSA RIDE</strong><small>अपनी सवारी • अपना शहर • अपना ऐप</small></div><div class="booking-mark">📍</div></div>
+  <section class="ride-launch" aria-label="Sirsa Ride welcome animation">
+   <div class="launch-stars"></div>
+   <div class="ufo-light"></div>
+   <div class="ufo-craft"><span></span></div>
+   <div class="launch-bike" aria-hidden="true">🏍️</div>
+   <div class="launch-title">ARE YOU READY<br><em>FOR RIDE?</em></div>
+   <div class="launch-caption">YOUR CITY. YOUR RIDE. SIRSA RIDE.</div>
+  </section>
   <h2>Bike Taxi बुक करें</h2>
   <p class="section-sub">Pickup और Drop लिखें — Sirsa से Ellenabad तक।</p>
 
