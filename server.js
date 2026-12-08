@@ -1207,12 +1207,35 @@ async function fetchMapSearch(query,lat,lon){
  return results.slice(0,20);
 }
 async function fetchMapReverse(lat,lon){
- if(process.env.GEOAPIFY_API_KEY){try{const url="https://api.geoapify.com/v1/geocode/reverse?lat="+lat+"&lon="+lon+"&format=json&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Geoapify reverse "+r.status);const d=await r.json(),p=d.results?.[0];if(!p)throw new Error("No address found");return {lat,lon,place_name:p.name||p.address_line1||"",complete_address:p.formatted||"",source:"Geoapify",accuracy_m:null};}
- const url="https://photon.komoot.io/reverse?lat="+lat+"&lon="+lon+"&lang=en";const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Photon reverse "+r.status);const d=await r.json(),p=d.features?.[0]?.properties;if(!p)throw new Error("No address found");const address=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ");if(!address)throw new Error("No address found");return {lat,lon,place_name:p.name||p.street||"",complete_address:address,source:"OpenStreetMap",accuracy_m:null};
+ if(process.env.GEOAPIFY_API_KEY){
+  try{
+   const url="https://api.geoapify.com/v1/geocode/reverse?lat="+lat+"&lon="+lon+"&format=json&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+   const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Geoapify reverse "+r.status);
+   const d=await r.json(),p=d.results?.[0];if(!p)throw new Error("No address found");
+   return {lat,lon,place_name:p.name||p.address_line1||"",complete_address:p.formatted||"",source:"Geoapify",accuracy_m:null};
+  }catch(error){console.warn("Geoapify reverse fallback to Photon:",error.message);}
+ }
+ const url="https://photon.komoot.io/reverse?lat="+lat+"&lon="+lon+"&lang=en";
+ const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Photon reverse "+r.status);
+ const d=await r.json(),p=d.features?.[0]?.properties;if(!p)throw new Error("No address found");
+ const address=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
+ if(!address)throw new Error("No address found");
+ return {lat,lon,place_name:p.name||p.street||"",complete_address:address,source:"OpenStreetMap",accuracy_m:null};
 }
 async function fetchRoadRoute(fromLat,fromLon,toLat,toLon){
- if(process.env.GEOAPIFY_API_KEY){try{const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode=drive&type=short&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Geoapify routing "+r.status);const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No drivable route");return {distance_m:distance,duration_s:Number(f.properties.time)||null,geometry:f.geometry,source:"Geoapify"};}
- const url="https://router.project-osrm.org/route/v1/driving/"+fromLon+","+fromLat+";"+toLon+","+toLat+"?alternatives=true&overview=full&geometries=geojson&steps=false";const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("OSRM routing "+r.status);const d=await r.json(),routes=(d.routes||[]).filter(x=>Number.isFinite(Number(x.distance))&&x.distance>0).sort((a,b)=>a.distance-b.distance);if(d.code!=="Ok"||!routes.length)throw new Error("No drivable route");const x=routes[0];return {distance_m:Number(x.distance),duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"};
+ if(process.env.GEOAPIFY_API_KEY){
+  try{
+   const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode=drive&type=short&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+   const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Geoapify routing "+r.status);
+   const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No drivable route");
+   return {distance_m:distance,duration_s:Number(f.properties.time)||null,geometry:f.geometry,source:"Geoapify"};
+  }catch(error){console.warn("Geoapify route fallback to OSRM:",error.message);}
+ }
+ const url="https://router.project-osrm.org/route/v1/driving/"+fromLon+","+fromLat+";"+toLon+","+toLat+"?alternatives=true&overview=full&geometries=geojson&steps=false";
+ const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("OSRM routing "+r.status);
+ const d=await r.json(),routes=(d.routes||[]).filter(x=>Number.isFinite(Number(x.distance))&&x.distance>0).sort((a,b)=>a.distance-b.distance);
+ if(d.code!=="Ok"||!routes.length)throw new Error("No drivable route");
+ const x=routes[0];return {distance_m:Number(x.distance),duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"};
 }
 app.get("/api/maps/search",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapSearchRateLimits,ip,45))return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});
