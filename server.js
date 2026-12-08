@@ -1279,6 +1279,7 @@ app.post("/api/maps/selections",async(req,res)=>{
  catch(error){console.error("Location selection save error:",error);return res.status(500).json({error:"Location history save नहीं हो पाई।"});}
 });
 app.get("/api/maps/route",async(req,res)=>{
+ const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Route search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
  const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});
  try{const route=await fetchRoadRoute(a[0],a[1],b[0],b[1]);return res.json({ok:true,...route,distance_km:route.distance_m/1000});}catch(error){console.error("Map route error:",error);return res.status(502).json({error:"इन दोनों जगहों के बीच सड़क का route नहीं मिल पाया।"});}
 });
