@@ -31,6 +31,7 @@ const memoryRideRatings = new Map();
 
 const loginAttempts = new Map();
 const bookingRateLimits = new Map();
+const mapSearchRateLimits = new Map();
 
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "18mb", verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
@@ -1140,6 +1141,10 @@ app.get("/api/public/settings",async(_req,res)=>{
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
 });
 app.get("/api/maps/search",async(req,res)=>{
+  const ip=req.ip||req.socket.remoteAddress||"unknown";
+  const now=Date.now(),entry=mapSearchRateLimits.get(ip);
+  if(!entry||now-entry.started>=60000)mapSearchRateLimits.set(ip,{started:now,count:1});
+  else{entry.count++;if(entry.count>45)return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});}
   const query=String(req.query.q||"").trim().replace(/\s+/g," ");
   if(query.length<2||query.length>80)return res.status(400).json({error:"Search text 2 से 80 characters का होना चाहिए।"});
   const lat=Number(req.query.lat),lon=Number(req.query.lon);
