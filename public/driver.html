@@ -801,12 +801,18 @@ async function updateStatus(id,status,button){
 }
 
 async function loadEarnings(){
-  try{
-    const [data,withdrawals,deposits]=await Promise.all([
-      api("/api/driver/earnings"),
-      api("/api/driver/withdrawals"),
-      api("/api/driver/cash-deposits")
-    ]);
+  const host=$("earningsMessage");
+  if(host)host.innerHTML="";
+  const results=await Promise.allSettled([
+    api("/api/driver/earnings"),
+    api("/api/driver/withdrawals"),
+    api("/api/driver/cash-deposits")
+  ]);
+  const errors=[];
+  const [earningsResult,withdrawalsResult,depositsResult]=results;
+
+  if(earningsResult.status==="fulfilled"){
+    const data=earningsResult.value;
     $("todayEarnings").textContent="₹"+Number(data.today_earnings ?? 0).toLocaleString("en-IN");
     $("monthEarnings").textContent="₹"+Number(data.month_earnings ?? 0).toLocaleString("en-IN");
     $("completedCount").textContent=data.completed_rides ?? 0;
@@ -814,13 +820,29 @@ async function loadEarnings(){
     $("availableBalance").textContent="₹"+Number(data.available_balance ?? 0).toLocaleString("en-IN");
     $("pendingWithdrawal").textContent="₹"+Number(data.pending_withdrawal ?? 0).toLocaleString("en-IN");
     $("withdrawAmount").max=String(Math.max(0,Number(data.available_balance||0)));
-    if(withdrawals.length) $("withdrawUpi").value=withdrawals[0].upi_id;
+  }else{
+    console.error("Captain earnings summary load failed:",earningsResult.reason);
+    errors.push("Earnings summary");
+  }
+
+  if(withdrawalsResult.status==="fulfilled"){
+    const withdrawals=withdrawalsResult.value;
+    if(withdrawals.length)$("withdrawUpi").value=withdrawals[0].upi_id;
     renderWithdrawalHistory(withdrawals);
-    renderCashDepositHistory(deposits);
-  }catch(error){
-    console.error("Captain wallet load failed:",error);
-    const host=$("earningsMessage");
-    if(host)message(host,"Wallet details अभी load नहीं हुईं। Internet check करके Refresh करें। "+error.message,true);
+  }else{
+    console.error("Captain withdrawal history load failed:",withdrawalsResult.reason);
+    errors.push("Withdrawal history");
+  }
+
+  if(depositsResult.status==="fulfilled"){
+    renderCashDepositHistory(depositsResult.value);
+  }else{
+    console.error("Captain cash-deposit history load failed:",depositsResult.reason);
+    errors.push("Cash-deposit history");
+  }
+
+  if(errors.length&&host){
+    message(host,"कुछ Wallet जानकारी load नहीं हुई: "+errors.join(", ")+". बाकी उपलब्ध जानकारी दिखाई जा रही है। Refresh करके दोबारा कोशिश करें।",true);
   }
 }
 
