@@ -50,3 +50,37 @@ test('server keeps Geoapify key on backend and has Hindi transliteration fallbac
   assert.ok(server.includes('function transliterateHindiToLatin'));
   assert.ok(!customer.includes('GEOAPIFY_API_KEY'));
 });
+
+test('map search retries Photon when Geoapify is missing, empty or unavailable', () => {
+  assert.ok(server.includes('async function fetchMapSearch(query,lat,lon)'));
+  assert.ok(server.includes('https://api.geoapify.com/v1/geocode/autocomplete'));
+  assert.ok(server.includes('https://photon.komoot.io/api/'));
+  assert.ok(server.includes('Promise.allSettled(queries.map'));
+  assert.ok(server.includes('function transliterateHindiToLatin'));
+});
+
+test('map cache failures do not block live autocomplete', () => {
+  assert.ok(server.includes('Map search cache read skipped:'));
+  assert.ok(server.includes('Map search cache write skipped:'));
+  assert.ok(server.includes('Map Search सेवा से जवाब नहीं मिला।'));
+});
+
+test('customer autocomplete is debounced for pickup and drop', () => {
+  assert.match(customer, /pickupSearchTimer=setTimeout\(searchPickupText,500\)/);
+  assert.match(customer, /dropoffSearchTimer=setTimeout\(searchDropoffText,500\)/);
+});
+
+test('route distance and the approved per-kilometre rates are recalculated on the server', () => {
+  assert.ok(server.includes('selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude)'));
+  assert.ok(server.includes('Math.max(1, Math.ceil(routeDistanceKm)) * fareRate'));
+  assert.ok(server.includes('bike_per_km_fare ?? 10'));
+  assert.ok(server.includes('auto_per_km_fare ?? 12'));
+  assert.ok(customer.includes('Math.max(1,Math.ceil(km))'));
+});
+
+test('booking requires a confirmed drop and valid coordinates before creation', () => {
+  assert.ok(server.includes('req.body?.dropoff_confirmed!==true'));
+  assert.ok(server.includes('Pickup और Drop दोनों Map पर चुनना जरूरी है।'));
+  assert.ok(customer.includes('if(!dropoffConfirmed)'));
+});
+
