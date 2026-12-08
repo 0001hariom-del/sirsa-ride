@@ -506,6 +506,10 @@ body{background:#edf2f8}
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
    <p id="fareBreakdown" class="muted hidden" aria-hidden="true"></p>
+    <label id="referralWalletBookingOption" class="hidden" style="display:flex;align-items:center;gap:9px;margin:10px 0;padding:11px 12px;border:1px solid #cfe0fb;border-radius:12px;background:#f4f8ff;color:#18365f">
+     <input id="useReferralWallet" type="checkbox" style="width:auto;margin:0">
+     <span><b>🎁 Referral Wallet इस्तेमाल करें</b><small id="referralWalletBookingHint" style="display:block;color:#526781">Wallet balance लोड हो रहा है...</small></span>
+    </label>
 
    <div class="hidden" aria-hidden="true">
     <button type="button" id="changePickupBtn"></button>
@@ -632,6 +636,7 @@ let mapHasCentered = false;
 let trackingTimer = null;
 
 let trackedRideId = localStorage.getItem("sirsaLastBookingId") || "";
+let referralWalletAvailableBalance = 0;
 let sharedRideToken = new URLSearchParams(window.location.search).get("share") || "";
 
 function escapeHTML(value) {
@@ -1568,8 +1573,14 @@ async function loadCustomerReferrals(){
   $("customerReferralCode").textContent=data.referral_code;
   $("referralWalletBalance").textContent="₹"+Number(data.balance||0);
   $("referralTotalEarned").textContent="₹"+Number(data.earned||0);
+   referralWalletAvailableBalance=Math.max(0,Number(data.balance||0));
+   const walletOption=$("referralWalletBookingOption"),walletHint=$("referralWalletBookingHint");
+   if(walletOption&&referralWalletAvailableBalance>0){
+    walletOption.classList.remove("hidden");
+    walletHint.textContent="उपलब्ध ₹"+referralWalletAvailableBalance+" · केवल Bike Taxi · UPI शेष भुगतान";
+   }else if(walletOption){walletOption.classList.add("hidden");if(walletHint)walletHint.textContent="Wallet balance आने पर यहाँ विकल्प दिखेगा।";}
   $("referralCustomerHistory").innerHTML=data.referrals?.length?data.referrals.map(x=>'<article class="wallet-item"><b>'+escapeHTML(x.referred_phone)+'</b><p>Status: '+escapeHTML(x.status)+' · Reward: ₹'+Number(x.reward_amount||50)+(x.rewarded_at?' · Credited: '+escapeHTML(new Date(x.rewarded_at).toLocaleDateString("en-IN")):'')+'</p></article>').join(""):'<div class="empty-state">अभी कोई referral नहीं। अपना code share करें।</div>';
-  notice.textContent="₹50 reward आपकी booking wallet के लिए है; booking में इस्तेमाल करने का विकल्प अगले wallet-integration चरण में आएगा। Withdrawal उपलब्ध नहीं है।";
+  notice.textContent="Wallet credit Bike Taxi booking में इस्तेमाल किया जा सकता है। Wallet credit वाली booking का बचा हुआ भुगतान UPI से होगा; Cash withdrawal उपलब्ध नहीं है।";
  }catch(error){notice.textContent=error.message;}
 }
 $("copyReferralCode").addEventListener("click",()=>{const code=$("customerReferralCode").textContent;if(code&&code!=="—")navigator.clipboard?.writeText(code).then(()=>$("referralCustomerNotice").textContent="Referral code copy हो गया।");});
@@ -1843,7 +1854,8 @@ $("bookingForm").addEventListener("submit",async event=>{
     receiver_phone:$("serviceType").value==="parcel"?$("receiverPhone").value.trim():null,
     delivery_stops:$("serviceType").value==="parcel"?$("deliveryStops").value.split("\n").map(x=>x.trim()).filter(Boolean):[],
     delivery_instructions:$("serviceType").value==="parcel"?$("deliveryInstructions").value.trim():null,
-    is_fragile:$("serviceType").value==="parcel"&&$("fragileFlag").checked
+    is_fragile:$("serviceType").value==="parcel"&&$("fragileFlag").checked,
+     use_referral_wallet:$("serviceType").value==="ride"&&Boolean($("useReferralWallet")?.checked)
    })
   });
 
@@ -1852,6 +1864,11 @@ $("bookingForm").addEventListener("submit",async event=>{
   if(!response.ok)throw new Error(data.error||"Booking Failed");
 
   trackedRideId=String(data.id);
+   if(Number(data.wallet_credit_used||0)>0){
+    referralWalletAvailableBalance=Math.max(0,referralWalletAvailableBalance-Number(data.wallet_credit_used));
+    $("useReferralWallet").checked=false;
+    $("referralWalletBookingHint").textContent="इस Booking में ₹"+Number(data.wallet_credit_used)+" इस्तेमाल हुए।";
+   }
   rememberCustomerRide(trackedRideId);
 
   if(data.customer_access_token){
