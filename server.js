@@ -332,6 +332,10 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS is_fragile BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_phone TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS wallet_credit_used INTEGER NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS customer_payable INTEGER");
+  await pool.query("UPDATE rides SET customer_payable=fare WHERE customer_payable IS NULL");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS customer_wallet_one_redemption_per_ride ON customer_wallet_ledger(ride_id,entry_type)");
   await pool.query(`CREATE TABLE IF NOT EXISTS ride_ratings (
     ride_id BIGINT PRIMARY KEY REFERENCES rides(id) ON DELETE CASCADE,
     rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
