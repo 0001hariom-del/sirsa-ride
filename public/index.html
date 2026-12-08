@@ -250,7 +250,8 @@ body{background:#edf2f8}
 #bookingCard #toggleDropMapBtn{width:100%;margin-top:9px;padding:12px;border:1px dashed #9bb9e3;border-radius:13px;background:#f4f8ff;color:#185bb3;font-size:12px;font-weight:800}
 #bookingCard #dropMapPanel{margin-top:10px;padding:9px;border:1px solid #dce6f3;border-radius:15px;background:#f7faff}
 #bookingCard #dropMap{height:205px;border-radius:11px}
-#bookingCard #dropoffInfo{margin-top:8px;padding:9px 10px;border-radius:10px;background:#f4f8ff;line-height:1.45}#bookingCard #confirmDropLocationBtn{width:100%;margin-top:8px;padding:13px;border-radius:12px}#bookingCard #dropMap{height:260px;border-radius:11px}
+#bookingCard #dropoffInfo{margin-top:8px;padding:9px 10px;border-radius:10px;background:#f4f8ff;line-height:1.45}#bookingCard #confirmDropLocationBtn{width:100%;margin-top:8px;padding:13px;border-radius:12px}
+#bookingCard .map-data-attribution{margin-top:6px;color:#718096;font-size:9px;line-height:1.4}#bookingCard .map-data-attribution a{color:#386cae;text-decoration:underline}#bookingCard #dropMap{height:260px;border-radius:11px}
 #bookingCard .pickup-info{font-size:11px;color:#60718a}
 #bookingCard .vehicle{display:flex!important;margin-top:15px;padding:12px;border:1px solid #e0e8f3;border-radius:15px;background:#f8faff}
 #bookingCard .vehicle-icon{background:#e4efff;color:#1455b8}
@@ -604,7 +605,7 @@ body{background:var(--sr-paper);color:#172033}
    <input id="dropoff" maxlength="250" required autocomplete="off" placeholder="Drop खोजें — जैसे Ellenabad, Sirsa">
    <div id="dropSuggestions"></div>
    <button class="secondary map-toggle" type="button" id="toggleDropMapBtn">🗺️ Map पर Drop Pin चुनें</button>
-   <div id="dropMapPanel" class="hidden"><div id="dropMap"></div><div class="map-view-tools" id="dropMapTools"><button type="button" data-map-view="road" class="active">🗺️ Road</button><button type="button" data-map-view="satellite">🛰️ Satellite</button><button type="button" data-map-view="street">👁️ Street View</button><button type="button" data-map-view="traffic">🚦 Live Traffic</button></div></div><div class="pickup-info" id="dropoffInfo" role="status" aria-live="polite">अपनी Drop Location खोजें या Map पर pin रखें।</div><button class="primary hidden" type="button" id="confirmDropLocationBtn" disabled>✓ Confirm Drop Location</button>
+   <div id="dropMapPanel" class="hidden"><div id="dropMap"></div><div class="map-view-tools" id="dropMapTools"><button type="button" data-map-view="road" class="active">🗺️ Road</button><button type="button" data-map-view="satellite">🛰️ Satellite</button><button type="button" data-map-view="street">👁️ Street View</button><button type="button" data-map-view="traffic">🚦 Live Traffic</button></div></div><div class="pickup-info" id="dropoffInfo" role="status" aria-live="polite">अपनी Drop Location खोजें या Map पर pin रखें।</div><div class="map-data-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · Search by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> / Photon · Routes by OSRM / Geoapify</div><button class="primary hidden" type="button" id="confirmDropLocationBtn" disabled>✓ Confirm Drop Location</button>
    <div class="fare">
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
@@ -771,7 +772,7 @@ function statusInfo(status) {
 const SIRSA_SATELLITE_URL="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 function setupMapViewTools(mapInstance,toolsId,getPosition){
  const tools=$(toolsId); if(!tools||!mapInstance)return;
- const road=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"});
+ const road=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"});
  const satellite=L.tileLayer(SIRSA_SATELLITE_URL,{maxZoom:19,attribution:"Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics"});
  const traffic=L.tileLayer("/api/maps/traffic/{z}/{x}/{y}.png?style=relative0",{maxZoom:19,opacity:.88,attribution:"Traffic data © TomTom"});
  let trafficRefresh=null,trafficEnabled=false;
@@ -1037,7 +1038,7 @@ async function saveCustomerMapSelection(role,metadata,coords){
 async function reverseGeocode(lat,lng){
  $("pickupInfo").textContent="⏳ Pickup का पूरा पता खोज रहे हैं...";
  try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Address unavailable");
-  $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:(pickupPlaceMetadata?.source==="device_gps"?"device_gps+":"")+(d.source||"OpenStreetMap"),accuracy_m:pickupPlaceMetadata?.accuracy_m??null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address;saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);
+  $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:(pickupPlaceMetadata?.source==="device_gps"?"device_gps+":"")+(d.source||"OpenStreetMap"),accuracy_m:pickupPlaceMetadata?.accuracy_m??null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address+(pickupPlaceMetadata?.accuracy_m!=null?" · GPS accuracy लगभग ±"+Math.round(pickupPlaceMetadata.accuracy_m)+" m":"");saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);
   const areaName=d.complete_address||"Sirsa Haryana";loadNearbyPickupPlaces(lat,lng,areaName);
  }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Pickup coordinates मिलीं, लेकिन street address verify नहीं हुआ।";saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);}
 }
@@ -1082,10 +1083,9 @@ function requestPickupGPS(auto=false){
  // Fast first fix from network/coarse GPS or a recent cached fix.
  navigator.geolocation.getCurrentPosition(success,()=>{
   if(finished)return;
-  // If the quick fix fails, request a more accurate GPS fix, but don't keep
-  // the customer waiting indefinitely.
-  navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:true,timeout:9000,maximumAge:30000});
- },{enableHighAccuracy:false,timeout:4500,maximumAge:60000});
+  // Retry using high-accuracy GPS; coarse fixes are never labelled exact.
+  navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
+ },{enableHighAccuracy:true,timeout:9000,maximumAge:10000});
 }
 $("locationPermissionContinue").addEventListener("click",()=>{
  try{localStorage.setItem("sirsaLocationPermissionExplained","yes");}catch(e){}
