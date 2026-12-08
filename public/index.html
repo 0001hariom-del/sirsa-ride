@@ -1225,9 +1225,17 @@ async function showDriverLocation(latitude,longitude,targetLatitude,targetLongit
   mapHasCentered=true;
  }
 
- $("gpsStatus").textContent="🟢 Driver की Live Location मिल रही है।";
- if(Number.isFinite(Number(dropLatitude))&&Number.isFinite(Number(dropLongitude))){
-  const target=[Number(dropLatitude),Number(dropLongitude)];
+ const gpsTime=locationUpdatedAt?new Date(locationUpdatedAt).getTime():NaN;
+ const gpsAge=Number.isFinite(gpsTime)?Math.max(0,Date.now()-gpsTime):null;
+ if(gpsAge!==null&&gpsAge>30000){
+  $("gpsStatus").textContent="🟠 Captain की पिछली GPS Location "+Math.round(gpsAge/60000)+" मिनट पहले मिली थी। नई Location का इंतजार है।";
+ }else if(gpsAge!==null){
+  $("gpsStatus").textContent="🟢 Captain की GPS Location अभी अपडेट हुई है ("+Math.max(1,Math.round(gpsAge/1000))+" सेकंड पहले)।";
+ }else{
+  $("gpsStatus").textContent="📍 Captain की GPS Location मिल गई है; अपडेट समय उपलब्ध नहीं है।";
+ }
+ if(Number.isFinite(Number(targetLatitude))&&Number.isFinite(Number(targetLongitude))){
+  const target=[Number(targetLatitude),Number(targetLongitude)];
   const moved=!lastRouteRequestPosition||distanceKmForMap(lat,lng,lastRouteRequestPosition[0],lastRouteRequestPosition[1])>=0.15;
   if(moved){
    lastRouteRequestPosition=[lat,lng];
