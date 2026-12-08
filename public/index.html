@@ -488,7 +488,7 @@ body{background:#edf2f8}
    <div id="pickupSuggestions" class="hidden"></div>
    <div id="pickupAdvancedControls" class="hidden" aria-hidden="true">
     <button class="secondary map-toggle" type="button" id="togglePickupMapBtn">Map पर Pin चुनें</button>
-    <div id="pickupMapPanel" class="hidden"><div id="pickupMap"></div><div class="map-view-tools" id="pickupMapTools"><button type="button" data-map-view="road" class="active">🗺️ Road</button><button type="button" data-map-view="satellite">🛰️ Satellite</button><button type="button" data-map-view="street">👁️ Street View</button></div><div class="pickup-info" id="pickupNearbyPlaces"></div></div>
+    <div id="pickupMapPanel" class="hidden"><div id="pickupMap"></div><div class="map-view-tools" id="pickupMapTools"><button type="button" data-map-view="road" class="active">🗺️ Road</button><button type="button" data-map-view="satellite">🛰️ Satellite</button><button type="button" data-map-view="street">👁️ Street View</button><button type="button" data-map-view="traffic">🚦 Live Traffic</button></div><div class="pickup-info" id="pickupNearbyPlaces"></div></div>
    </div>
    <span id="pickupAutoLabel" class="hidden"></span>
    <label class="booking-field-label" for="dropoff">🏁 Drop Location</label>
@@ -657,11 +657,34 @@ function setupMapViewTools(mapInstance,toolsId,getPosition){
  const tools=$(toolsId); if(!tools||!mapInstance)return;
  const road=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"});
  const satellite=L.tileLayer(SIRSA_SATELLITE_URL,{maxZoom:19,attribution:"Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics"});
+ const traffic=L.tileLayer("/api/maps/traffic/{z}/{x}/{y}.png?style=relative0",{maxZoom:19,opacity:.88,attribution:"Traffic data © TomTom"});
+ let trafficRefresh=null,trafficEnabled=false;
  road.addTo(mapInstance);
+ const trafficButton=tools.querySelector("[data-map-view='traffic']");
+ if(trafficButton){
+  trafficButton.addEventListener("click",async()=>{
+   if(trafficEnabled){
+    mapInstance.removeLayer(traffic);trafficEnabled=false;trafficButton.classList.remove("active");
+    if(trafficRefresh){clearInterval(trafficRefresh);trafficRefresh=null;}
+    trafficButton.textContent="🚦 Live Traffic";return;
+   }
+   trafficButton.disabled=true;trafficButton.textContent="⏳ Checking...";
+   try{
+    const check=await fetch("/api/maps/traffic/status",{cache:"no-store"});
+    const config=await check.json();
+    if(!check.ok||!config.available)throw new Error(config.message||"Live Traffic API key configured नहीं है।");
+    traffic.addTo(mapInstance);trafficEnabled=true;trafficButton.classList.add("active");trafficButton.textContent="🚦 Traffic ON";
+    // Refresh traffic overlay periodically so congestion colours stay current.
+    trafficRefresh=setInterval(()=>{if(trafficEnabled)traffic.redraw();},180000);
+   }catch(error){alert(error.message||"Live Traffic अभी उपलब्ध नहीं है।");trafficButton.textContent="🚦 Live Traffic";}
+   finally{trafficButton.disabled=false;}
+  });
+ }
  tools.querySelectorAll("[data-map-view]").forEach(button=>{
+  if(button.dataset.mapView==="traffic")return;
   button.addEventListener("click",()=>{
    const view=button.dataset.mapView;
-   tools.querySelectorAll("[data-map-view]").forEach(b=>b.classList.toggle("active",b===button));
+   tools.querySelectorAll("[data-map-view]").forEach(b=>{if(b.dataset.mapView!=="traffic")b.classList.toggle("active",b===button);});
    if(view==="street"){
     const point=getPosition&&getPosition();
     if(!point||!Number.isFinite(Number(point.lat))||!Number.isFinite(Number(point.lng))){
