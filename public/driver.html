@@ -156,7 +156,7 @@ th{color:#64748b;background:#f8fafc;font-weight:850}
 <button type="button" id="kycLogoutButton" class="red">Logout</button>
 <label>Bike Registration Number *</label><input id="kycVehicleNumber" type="text" placeholder="जैसे HR24AB1234" required maxlength="15">
 <p id="kycStatus" class="message">Verification status: Pending</p>
-<p>Ride लेने से पहले सभी दस्तावेज़ साफ फोटो में अपलोड करना अनिवार्य है। Aadhaar के आगे-पीछे, RC के आगे-पीछे, बाइक नंबर प्लेट, Driving Licence के आगे-पीछे और अपनी Selfie दें।</p>
+<p>Ride लेने से पहले सभी दस्तावेज़ साफ फोटो में अपलोड करना अनिवार्य है। Aadhaar के आगे-पीछे, RC के आगे-पीछे, वाहन नंबर प्लेट, Driving Licence के आगे-पीछे और अपनी Selfie दें।</p>
 <form id="kycForm">
 <label>Aadhaar Card – Front *</label><input id="kycAadhaarFront" type="file" accept="image/*" required>
 <label>Aadhaar Card – Back *</label><input id="kycAadhaarBack" type="file" accept="image/*" required>
@@ -392,7 +392,7 @@ function showDashboard(driver){
   $("captainProfileDetails").innerHTML=
     '<div class="profile-line"><b>Captain Name:</b> '+escapeHTML(driver.name||"—")+'</div>'+
     '<div class="profile-line"><b>Mobile:</b> '+escapeHTML(driver.phone||"—")+'</div>'+
-    '<div class="profile-line"><b>Bike Number:</b> '+escapeHTML(driver.vehicle_number||"—")+'</div>'+
+    '<div class="profile-line"><b>Vehicle Number:</b> '+escapeHTML(driver.vehicle_number||"—")+'</div>'+
     '<div class="profile-line"><b>Vehicle Type:</b> '+escapeHTML(driver.vehicle_type||"Bike")+'</div>'+
     '<div class="profile-line"><b>KYC Status:</b> '+escapeHTML(driver.kyc_status||"Pending")+'</div>'+
     '<div class="profile-line"><b>Account Status:</b> '+escapeHTML(driver.status||"Active")+'</div>';
@@ -409,7 +409,7 @@ function showDashboard(driver){
         try{
           await sendAvailability(true);
           isOnline=true;
-          gpsMessage("🟢 आप Online हैं। Nearby Bike bookings मिलेंगी।");
+          gpsMessage("🟢 आप Online हैं। आपके वाहन के अनुसार Nearby bookings मिलेंगी।");
           syncGps(activeRideIds);
         }catch(error){
           isOnline=false;
@@ -720,7 +720,7 @@ async function goOnline(){
   gpsMessage("GPS permission का इंतज़ार है...");
   navigator.geolocation.getCurrentPosition(async position=>{
     latestPosition=position;
-    try{await sendAvailability(true);isOnline=true;$("onlineButton").disabled=true;$("offlineButton").disabled=false;gpsMessage("🟢 आप Online हैं। Nearby Bike bookings मिलेंगी।");syncGps(activeRideIds);}
+    try{await sendAvailability(true);isOnline=true;$("onlineButton").disabled=true;$("offlineButton").disabled=false;gpsMessage("🟢 आप Online हैं। आपके वाहन के अनुसार Nearby bookings मिलेंगी।");syncGps(activeRideIds);}
     catch(error){gpsMessage(error.message,true);}
   },error=>gpsMessage("GPS permission दें: "+error.message,true),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
