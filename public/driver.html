@@ -277,6 +277,14 @@ let soundEnabled = false;
 let audioUnlocked = false;
 let captainRideFilter = "all";
 let latestCaptainRides = [];
+let dashboardLoading = false;
+
+function vibrateBookingAlert(){
+  try{if("vibrate" in navigator)navigator.vibrate([320,120,320,120,520]);}catch(error){}
+}
+function stopBookingVibration(){
+  try{if("vibrate" in navigator)navigator.vibrate(0);}catch(error){}
+}
 
 function unlockBookingAudio(){
   try{
@@ -428,7 +436,10 @@ function showDashboard(driver){
 }
 
 async function loadDashboard(){
-  await Promise.all([loadRides(),loadEarnings()]);
+  if(dashboardLoading)return;
+  dashboardLoading=true;
+  try{await Promise.all([loadRides(),loadEarnings()]);}
+  finally{dashboardLoading=false;}
 }
 
 async function loadRides(){
@@ -440,9 +451,12 @@ async function loadRides(){
     updateCashDepositQr();
     const requestedNow=new Set(rides.filter(ride=>ride.status==="requested").map(ride=>String(ride.id)));
     const newRequest=[...requestedNow].some(id=>!lastRequestedBookingIds.has(id));
-    if(isOnline&&newRequest&&soundEnabled)startBookingAlert();
+    if(isOnline&&newRequest){
+      vibrateBookingAlert();
+      if(soundEnabled)startBookingAlert();
+    }
     lastRequestedBookingIds=requestedNow;
-    if(!requestedNow.size)stopBookingAlert();
+    if(!requestedNow.size){stopBookingAlert();stopBookingVibration();}
     $("ridesList").innerHTML="";
 
     if(!rides.length){
@@ -957,7 +971,10 @@ async function checkSession(){
 }
 
 checkSession();
-window.addEventListener("pagehide",stopGps);
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&!$("dashboard").classList.contains("hidden"))loadDashboard();
+});
+window.addEventListener("pagehide",()=>{stopGps();stopBookingAlert();stopBookingVibration();});
 </script>
 
 </body>
