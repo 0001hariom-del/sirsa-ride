@@ -5,6 +5,7 @@ const http = require("http");
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const path = require("path");
+const { selectNearestEligibleDriver } = require("./dispatch-utils");
 
 const app = express();
 const server = http.createServer(app);
@@ -486,11 +487,6 @@ async function getDriver(id) {
   if (pool) { const result=await pool.query("SELECT * FROM drivers WHERE id=$1",[id]); return result.rows[0]; }
   return memoryDrivers.find(d=>String(d.id)===String(id));
 }
-function distanceKm(aLat,aLng,bLat,bLng) {
-  const rad=v=>v*Math.PI/180,dLat=rad(bLat-aLat),dLng=rad(bLng-aLng);
-  const x=Math.sin(dLat/2)**2+Math.cos(rad(aLat))*Math.cos(rad(bLat))*Math.sin(dLng/2)**2;
-  return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
-}
 async function dispatchRideNow(rideId) {
   // A database advisory transaction lock serializes dispatch across every app instance,
   // not just requests handled by this Node.js process.
@@ -514,7 +510,9 @@ async function dispatchRideNow(rideId) {
       );
       const busy = new Set(busyRows.rows.map(row => String(row.driver_id)));
       const candidateRows = await client.query(
-        `SELECT id,name,latitude,longitude FROM drivers
+        `SELECT id,name,latitude,longitude,status,kyc_status,is_online,
+                location_updated_at,vehicle_type
+         FROM drivers
          WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
            AND latitude IS NOT NULL AND longitude IS NOT NULL
            AND location_updated_at>NOW()-INTERVAL '90 seconds'
@@ -522,18 +520,13 @@ async function dispatchRideNow(rideId) {
       );
       const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
         ? ride.dispatch_attempted_driver_ids.map(String) : [];
-      const eligible = candidateRows.rows
-        .filter(driver => !busy.has(String(driver.id)) && !tried.includes(String(driver.id)))
-        .map(driver => ({
-          ...driver,
-          distance: distanceKm(
-            Number(ride.pickup_latitude), Number(ride.pickup_longitude),
-            Number(driver.latitude), Number(driver.longitude)
-          )
-        }))
-        .filter(driver => Number.isFinite(driver.distance) && driver.distance <= 25)
-        .sort((a, b) => a.distance - b.distance);
-      const nearest = eligible[0];
+      const nearest = selectNearestEligibleDriver({
+        pickupLatitude: ride.pickup_latitude,
+        pickupLongitude: ride.pickup_longitude,
+        candidates: candidateRows.rows,
+        busyDriverIds: [...busy],
+        attemptedDriverIds: tried
+      });
       if (!nearest) {
         await client.query("COMMIT");
         return null;
@@ -567,26 +560,15 @@ async function dispatchRideNow(rideId) {
       new Date(r.offer_expires_at).getTime() > Date.now()) ||
      (r.status === 'completed' && !['paid','cash_deposit_verified'].includes(String(r.payment_status || 'unpaid'))))
   ).forEach(r => busy.add(String(r.driver_id)));
-  const candidates = memoryDrivers.filter(d =>
-    d.status === 'active' && d.kyc_status === 'approved' && d.is_online &&
-    d.latitude != null && d.longitude != null &&
-    Date.now() - new Date(d.location_updated_at || 0).getTime() < 90000 &&
-    String(d.vehicle_type).toLowerCase() === 'bike'
-  );
   const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
     ? ride.dispatch_attempted_driver_ids.map(String) : [];
-  const eligible = candidates
-    .filter(d => !busy.has(String(d.id)) && !tried.includes(String(d.id)))
-    .map(d => ({
-      ...d,
-      distance: distanceKm(
-        Number(ride.pickup_latitude), Number(ride.pickup_longitude),
-        Number(d.latitude), Number(d.longitude)
-      )
-    }))
-    .filter(d => Number.isFinite(d.distance) && d.distance <= 25)
-    .sort((a, b) => a.distance - b.distance);
-  const nearest = eligible[0];
+  const nearest = selectNearestEligibleDriver({
+    pickupLatitude: ride.pickup_latitude,
+    pickupLongitude: ride.pickup_longitude,
+    candidates: memoryDrivers,
+    busyDriverIds: [...busy],
+    attemptedDriverIds: tried
+  });
   if (!nearest) return null;
   ride = memoryRides.find(r =>
     String(r.id) === String(rideId) && r.status === 'requested' && !r.driver_id
