@@ -2414,8 +2414,8 @@ app.post("/api/rides", async (req, res) => {
     res.status(201).json({ ...ride, fare: calculatedFare, wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
     console.error(error);
-    res.status(500).json({
-      error: "Could not create booking"
+    res.status(error.status || 500).json({
+      error: error.message || "Could not create booking"
     });
   }
 });
