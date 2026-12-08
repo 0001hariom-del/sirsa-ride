@@ -1191,9 +1191,10 @@ function mapRateLimit(map,ip,max){const now=Date.now(),entry=map.get(ip);if(!ent
 async function fetchMapSearch(query,lat,lon){
  const key=String(query).toLowerCase()+"|"+Number(lat).toFixed(2)+"|"+Number(lon).toFixed(2);
  if(process.env.GEOAPIFY_API_KEY){
-  const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(query)+"&format=json&limit=10&filter=countrycode:in&bias=proximity:"+lon+","+lat+"&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
-  const response=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!response.ok)throw new Error("Geoapify search "+response.status);
-  const data=await response.json();return (data.results||[]).map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:p.formatted||[p.name,p.street,p.suburb,p.city,p.state].filter(Boolean).join(", "),name:p.name||p.address_line1||"",type:p.result_type||p.datasource?.raw?.amenity||p.datasource?.raw?.shop||"place",place_id:p.place_id||null,source:"Geoapify"})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
+  const latin=transliterateHindiToLatin(query),queries=[query];if(latin&&latin.toLowerCase()!==query.toLowerCase())queries.push(latin);
+  const request=async text=>{const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(text)+"&format=json&limit=10&filter=countrycode:in&bias=proximity:"+lon+","+lat+"&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const response=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!response.ok)throw new Error("Geoapify search "+response.status);return response.json();};
+  let data=await request(queries[0]);if(!(data.results||[]).length&&queries[1])data=await request(queries[1]);
+  return (data.results||[]).map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:p.formatted||[p.name,p.address_line1,p.street,p.suburb,p.city,p.state,p.postcode,p.country].filter(Boolean).join(", "),name:p.name||p.address_line1||"",type:p.result_type||p.datasource?.raw?.amenity||p.datasource?.raw?.shop||"place",place_id:p.place_id||null,source:"Geoapify"})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
  }
  const queries=[query];const latin=transliterateHindiToLatin(query);if(latin&&latin.toLowerCase()!==query.toLowerCase())queries.push(latin);
  const uniqueQueries=[...new Set(queries)].slice(0,2);
@@ -1202,7 +1203,7 @@ async function fetchMapSearch(query,lat,lon){
   const response=await fetch(url,{signal:AbortSignal.timeout(6500),headers:{Accept:"application/json"}});if(!response.ok)throw new Error("Photon search "+response.status);return response.json();
  }));
  const seen=new Set(),results=[];
- for(const data of batches)for(const feature of(data.features||[])){const p=feature.properties||{},coords=feature.geometry?.coordinates||[],x=Number(coords[0]),y=Number(coords[1]);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const id=y.toFixed(5)+","+x.toFixed(5);if(seen.has(id))continue;seen.add(id);const label=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.district,p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ")||p.name||"Location";results.push({lat:y,lon:x,display_name:label,name:p.name||"",type:p.osm_value||p.type||p.osm_key||"place",osm_id:p.osm_id||null,source:"OpenStreetMap"});}
+ for(const data of batches)for(const feature of(data.features||[])){const p=feature.properties||{},coords=feature.geometry?.coordinates||[],x=Number(coords[0]),y=Number(coords[1]);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const id=y.toFixed(5)+","+x.toFixed(5);if(seen.has(id))continue;seen.add(id);const label=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.district,p.state,p.postcode,p.country].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ")||p.name||"Location";results.push({lat:y,lon:x,display_name:label,name:p.name||"",type:p.osm_value||p.type||p.osm_key||"place",osm_id:p.osm_id||null,source:"OpenStreetMap"});}
  return results.slice(0,20);
 }
 async function fetchMapReverse(lat,lon){
