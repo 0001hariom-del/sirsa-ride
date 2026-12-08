@@ -869,7 +869,7 @@ async function geocodeAddress(query,seq,isPickup){
  const raw=String(query||"").trim();
  const currentSeq=()=>seq===(isPickup?pickupSearchSeq:dropoffSearchSeq);
  if(raw.length<2)return [];
- const normalized=raw.toLowerCase().replace(/\\s+/g," ").trim();
+ const normalized=raw.toLowerCase().replace(/\s+/g," ").trim();
  const cacheKey="sirsaMapSearch:v1:"+normalized;
  try{
   const cached=JSON.parse(localStorage.getItem(cacheKey)||"null");
@@ -920,7 +920,7 @@ async function geocodeAddress(query,seq,isPickup){
   }catch(error){console.warn("Map address fallback unavailable",error);}
  }
  if(!currentSeq())return null;
- const words=normalized.split(/[\\s,]+/).filter(w=>w.length>1&& !["haryana","india","sirsa","ellenabad"].includes(w));
+ const words=normalized.split(/[\s,]+/).filter(w=>w.length>1&& !["haryana","india","sirsa","ellenabad"].includes(w));
  const score=p=>{
   const name=String(p.display_name||"").toLowerCase();
   const coverage=words.reduce((n,w)=>n+(name.includes(w)?4:0),0);
