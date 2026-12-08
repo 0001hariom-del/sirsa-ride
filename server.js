@@ -2817,7 +2817,7 @@ app.post("/api/rides/:id/payment/verify", async (req, res) => {
     if (payment.status !== "captured") return res.status(409).json({ error: "Payment capture pending है। Razorpay status: " + payment.status });
     if (pool) {
       const updated = await pool.query(
-        "UPDATE rides SET payment_status='paid',razorpay_payment_id=$2 WHERE id=$1 AND razorpay_order_id=$3 AND payment_status='pending' RETURNING id",
+        "UPDATE rides SET payment_status='paid',razorpay_payment_id=$2,payment_verified_at=NOW() WHERE id=$1 AND razorpay_order_id=$3 AND payment_status='pending' RETURNING id",
         [rideId, paymentId, orderId]
       );
       if (!updated.rowCount) {
