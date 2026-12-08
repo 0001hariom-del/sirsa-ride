@@ -1294,7 +1294,7 @@ function renderTracking(ride){
   const paymentHeader='<b>💳 Ride Payment</b>';
   const paymentWrapStart='<div style="margin-top:16px;padding:14px;background:#f5f8ff;border-radius:12px">';
   if(ride.payment_status==="paid"){
-   const verifiedAt=ride.payment_verified_at?new Date(ride.payment_verified_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"Admin द्वारा verified";
+   const verifiedAt=ride.payment_verified_at?new Date(ride.payment_verified_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"Payment Gateway द्वारा verified";
    paymentHtml=paymentWrapStart+paymentHeader+'<div style="margin-top:10px;padding:12px;background:#fff;border:1px solid #cfe7d5;border-radius:10px"><b>✅ Payment Receipt</b><br>Booking ID: #'+escapeHTML(ride.id)+'<br>Ride Fare: <b>₹'+Number(ride.fare||0).toLocaleString("en-IN")+'</b>'+(Number(ride.wallet_credit_used||0)>0?'<br>Wallet Credit: <b>−₹'+Number(ride.wallet_credit_used)+'</b><br>Paid Amount: <b>₹'+Number(ride.customer_payable??ride.fare)+'</b>':'')+'<br>Mode: '+escapeHTML((ride.payment_method||"").toUpperCase())+'<br>Status: PAID<br>Verified: '+escapeHTML(verifiedAt)+(ride.payment_reference?'<br>UTR: '+escapeHTML(ride.payment_reference):"")+'</div></div>';
   }else if(ride.payment_status==="cash_collected_customer_confirmed"||ride.payment_status==="cash_deposit_pending"){
    paymentHtml=paymentWrapStart+paymentHeader+'<p>⏳ Captain को Cash दिया गया है। Sirsa Ride में जमा और Admin verification अभी बाकी है; इसे अभी Platform Paid नहीं माना जाएगा।</p></div>';
@@ -1305,7 +1305,7 @@ function renderTracking(ride){
   }else if(ride.payment_status==="pending"){
    paymentHtml=paymentWrapStart+paymentHeader+
     '<div class="payment-choice">'+
-    '</div><div class="payment-note">इस Booking पर पुरानी online payment प्रक्रिया Pending है। दोबारा भुगतान न करें; Admin से भुगतान की स्थिति की पुष्टि कराएँ।</div></div>';
+    '</div><div class="payment-note">आपका Online Payment Gateway पर process हो रहा है। दोबारा भुगतान न करें; पुष्टि मिलते ही Booking अपने-आप Paid हो जाएगी।</div></div>';
   }else{
    const payableAmount=Number(ride.customer_payable??ride.fare??0);
    const walletUsed=Number(ride.wallet_credit_used||0);
