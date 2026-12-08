@@ -2624,7 +2624,7 @@ async function getCustomerPaymentRide(rideId, tokenHash) {
 app.post("/api/rides/:id/payment/order", async (req, res) => {
   let claimedRide = null;
   let claimedInDatabase = false;
-  let razorpayOrderCreated = false;
+  let paymentOrderSaved = false;
   try {
     const rideId = String(req.params.id || "");
     const method = String(req.body?.method || "").toLowerCase();
@@ -2677,25 +2677,26 @@ app.post("/api/rides/:id/payment/order", async (req, res) => {
       notes: { ride_id: rideId, payment_method_requested: method, platform: "Sirsa Ride" }
     }, credentials);
 
-    razorpayOrderCreated = true;
-
     if (pool) {
       const saved = await pool.query(
         "UPDATE rides SET razorpay_order_id=$2 WHERE id=$1 AND payment_status='pending' AND payment_method=$3 AND razorpay_order_id IS NULL RETURNING id",
         [rideId, order.id, method]
       );
-      if (!saved.rowCount) return res.status(409).json({ error: "Payment state बदल गई है। Booking Refresh करें।" });
+      if (!saved.rowCount) throw Object.assign(new Error("Payment state बदल गई है। Booking Refresh करें।"), { status: 409 });
+      paymentOrderSaved = true;
     } else {
       claimedRide.razorpay_order_id = order.id;
+      paymentOrderSaved = true;
     }
 
     res.json({ ok: true, key_id: credentials.keyId, order_id: order.id, amount: order.amount, currency: order.currency, name: "Sirsa Ride", description: "Ride #" + rideId + " payment" });
   } catch (error) {
-    // Release the reservation only when no Razorpay order was saved.
+    // Release a reservation whenever no usable order ID was persisted.
+    // An order that was created upstream but never saved cannot be paid by the customer.
     try {
-      if (claimedInDatabase && !razorpayOrderCreated) {
-        await pool.query("UPDATE rides SET payment_method=NULL,payment_status='payment_due' WHERE id=$1 AND payment_status='pending' AND razorpay_order_id IS NULL", [String(req.params.id)]);
-      } else if (claimedRide && !claimedRide.razorpay_order_id && !razorpayOrderCreated) {
+      if (claimedInDatabase && !paymentOrderSaved) {
+        await pool.query("UPDATE rides SET payment_method=NULL,payment_status='payment_due' WHERE id=$1 AND payment_status='pending' AND payment_method=$2 AND razorpay_order_id IS NULL", [String(req.params.id), method]);
+      } else if (claimedRide && !paymentOrderSaved) {
         claimedRide.payment_method = null;
         claimedRide.payment_status = "payment_due";
       }
@@ -2810,7 +2811,7 @@ app.post("/api/rides/:id/payment/verify", async (req, res) => {
     const expected = crypto.createHmac("sha256", credentials.keySecret).update(orderId + "|" + paymentId).digest("hex");
     if (!safeEqual(expected, signature)) return res.status(400).json({ error: "Razorpay signature verification असफल।" });
     let payment = await razorpayApi("/payments/" + encodeURIComponent(paymentId), "GET", null, credentials);
-    if (payment.order_id !== orderId || Number(payment.amount) !== Math.round(Number(ride.customer_payable ?? ride.fare ?? 0) * 100)) return res.status(400).json({ error: "Payment amount या Order ID मेल नहीं खाती।" });
+    if (payment.order_id !== orderId || Number(payment.amount) !== Math.round(Number(ride.customer_payable ?? ride.fare ?? 0) * 100) || payment.currency !== "INR") return res.status(400).json({ error: "Payment amount, currency या Order ID मेल नहीं खाती।" });
     if (payment.status === "authorized") {
       payment = await razorpayApi("/payments/" + encodeURIComponent(paymentId) + "/capture", "POST", { amount: payment.amount, currency: payment.currency || "INR" }, credentials);
     }
