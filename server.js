@@ -1226,6 +1226,19 @@ app.get("/api/maps/search",async(req,res)=>{
   return res.json({results,cached:false,source:process.env.GEOAPIFY_API_KEY?"Geoapify":"OpenStreetMap"});
  }catch(error){console.error("Map search error:",error);return res.status(502).json({error:"Map search अभी उपलब्ध नहीं है। नेटवर्क जाँचकर दोबारा कोशिश करें।"});}
 });
+app.get("/api/maps/nearby",async(req,res)=>{
+ const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapSearchRateLimits,ip,35))return res.status(429).json({error:"Nearby search limit पूरी हुई।"});
+ const lat=Number(req.query.lat),lon=Number(req.query.lon),radius=Math.min(2000,Math.max(200,Number(req.query.radius)||1200));if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)return res.status(400).json({error:"Invalid nearby coordinates"});
+ const key="nearby|"+lat.toFixed(3)+"|"+lon.toFixed(3)+"|"+radius;
+ try{
+  if(pool){const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
+  const query="[out:json][timeout:12];(nwr(around:"+radius+","+lat+","+lon+")[name][~\\"^(amenity|tourism|historic|leisure|shop|public_transport|railway|office|healthcare)$\\"~\\".\\"];);out center tags 35;";
+  const response=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},body:"data="+encodeURIComponent(query),signal:AbortSignal.timeout(14000)});if(!response.ok)throw new Error("Overpass "+response.status);
+  const data=await response.json(),results=(data.elements||[]).map(item=>{const tags=item.tags||{},center=item.center||{},pLat=Number(item.lat??center.lat),pLon=Number(item.lon??center.lon);return {name:tags.name||"",lat:pLat,lon:pLon,type:tags.amenity||tags.shop||tags.tourism||tags.healthcare||tags.leisure||tags.public_transport||"place",tags,distance_m:Math.round(6371000*2*Math.asin(Math.sqrt(Math.sin((pLat-lat)*Math.PI/360)**2+Math.cos(lat*Math.PI/180)*Math.cos(pLat*Math.PI/180)*Math.sin((pLon-lon)*Math.PI/360)**2))),source:"OpenStreetMap"};}).filter(p=>p.name&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)).sort((a,b)=>a.distance_m-b.distance_m).slice(0,35);
+  if(pool)await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);
+  return res.json({results,cached:false,source:"OpenStreetMap"});
+ }catch(error){console.error("Nearby places error:",error);return res.status(502).json({error:"Nearby places अभी उपलब्ध नहीं हैं।"});}
+});
 app.get("/api/maps/reverse",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Reverse search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat>90||lon < -180||lon>180)return res.status(400).json({error:"Invalid map coordinates"});
