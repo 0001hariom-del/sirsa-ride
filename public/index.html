@@ -506,10 +506,9 @@ body{background:#edf2f8}
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
    <p id="fareBreakdown" class="muted hidden" aria-hidden="true"></p>
-    <label id="referralWalletBookingOption" class="hidden" style="display:flex;align-items:center;gap:9px;margin:10px 0;padding:11px 12px;border:1px solid #cfe0fb;border-radius:12px;background:#f4f8ff;color:#18365f">
-     <input id="useReferralWallet" type="checkbox" style="width:auto;margin:0">
-     <span><b>🎁 Referral Wallet इस्तेमाल करें</b><small id="referralWalletBookingHint" style="display:block;color:#526781">Wallet balance लोड हो रहा है...</small></span>
-    </label>
+    <div id="referralWalletBookingOption" class="hidden" style="margin:10px 0;padding:11px 12px;border:1px solid #cfe0fb;border-radius:12px;background:#f4f8ff;color:#18365f">
+     <label style="display:flex;align-items:center;gap:9px;margin:0"><input id="useReferralWallet" type="checkbox" style="width:auto;margin:0"><span><b>🎁 Referral Wallet इस्तेमाल करें</b><small id="referralWalletBookingHint" style="display:block;color:#526781">Wallet balance लोड हो रहा है...</small></span></label>
+    </div>
 
    <div class="hidden" aria-hidden="true">
     <button type="button" id="changePickupBtn"></button>
