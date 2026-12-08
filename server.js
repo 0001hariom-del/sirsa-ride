@@ -855,6 +855,34 @@ app.patch("/api/admin/withdrawals/:id", requireAdmin, async (req,res) => {
   }
 });
 
+app.get("/api/admin/payment-ledger", requireAdmin, async (_req,res) => {
+  try {
+    if (pool) {
+      const result = await pool.query(
+        `SELECT id,created_at,customer_name,driver_name,fare,
+          COALESCE(customer_payable,fare) AS customer_payable,
+          payment_method,payment_status,payment_reference,
+          razorpay_payment_id,payment_verified_at,payment_submitted_at
+         FROM rides ORDER BY created_at DESC LIMIT 500`
+      );
+      return res.json(result.rows);
+    }
+    return res.json(memoryRides.slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,500).map(ride=>({
+      id:ride.id,created_at:ride.created_at,customer_name:ride.customer_name,
+      driver_name:ride.driver_name,fare:ride.fare,
+      customer_payable:ride.customer_payable??ride.fare,
+      payment_method:ride.payment_method??null,payment_status:ride.payment_status??"payment_due",
+      payment_reference:ride.payment_reference??null,
+      razorpay_payment_id:ride.razorpay_payment_id??null,
+      payment_verified_at:ride.payment_verified_at??null,
+      payment_submitted_at:ride.payment_submitted_at??null
+    })));
+  } catch(error) {
+    console.error("Admin payment ledger error:",error);
+    res.status(500).json({error:"Payment ledger load नहीं हो पाया।"});
+  }
+});
+
 // MANUAL UPI VERIFICATION & CAPTAIN CASH DEPOSITS
 app.get("/api/admin/upi-payments", requireAdmin, async (_req,res) => {
   try { if(pool){const q=await pool.query("SELECT id,customer_name,driver_name,fare,COALESCE(customer_payable,fare) AS customer_payable,wallet_credit_used,payment_reference,payment_submitted_at,payment_status FROM rides WHERE payment_method='upi' AND payment_status='upi_verification_pending' ORDER BY payment_submitted_at ASC LIMIT 200");return res.json(q.rows);} return res.json(memoryRides.filter(r=>r.payment_method==="upi"&&r.payment_status==="upi_verification_pending")); }
