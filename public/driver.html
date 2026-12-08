@@ -118,6 +118,12 @@ th{color:#64748b;background:#f8fafc;font-weight:850}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/theme.css">
+<style id="captain-wallet-polish">
+.withdrawal-item{padding:14px;margin:10px 0;border:1px solid #e4eaf1;border-radius:14px;background:linear-gradient(145deg,#fff,#f8fafd)}
+.withdrawal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.withdrawal-head strong{font-size:18px;color:#122b4d;font-weight:900}
+.withdrawal-status{display:inline-flex;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:900}.withdrawal-pending{background:#fff4db;color:#94620c}.withdrawal-paid{background:#e5f7ed;color:#17683e}.withdrawal-rejected{background:#fff0ed;color:#ad3528}
+.withdrawal-item p{margin:7px 0 0;color:#5d6d82;font-size:12px;overflow-wrap:anywhere}.withdrawal-reference{font-weight:800;color:#34445c!important}.withdrawal-processed{display:block;margin-top:6px;color:#738197;font-size:11px}.wallet-empty{padding:18px;text-align:center;border:1px dashed #cbd5e1;border-radius:13px;color:#52627a}.wallet-empty small{display:block;margin-top:5px;color:#8995a7}
+</style>
 </head>
 <body>
 
@@ -883,21 +889,18 @@ $("cashDepositForm").addEventListener("submit",async event=>{
 function renderWithdrawalHistory(items){
   const host=$("withdrawalHistory");
   host.innerHTML="";
-  if(!items.length){host.textContent="अभी कोई Withdrawal Request नहीं है।";return;}
+  if(!items.length){host.innerHTML='<div class="wallet-empty">अभी कोई Withdrawal Request नहीं है।<small>आपकी सभी requests यहाँ दिखाई देंगी।</small></div>';return;}
   items.forEach(item=>{
-    const row=document.createElement("div");
-    row.className="ride";
-    const title=document.createElement("b");
-    title.textContent="₹"+Number(item.amount).toLocaleString("en-IN")+" — "+String(item.status).toUpperCase();
-    row.appendChild(title);
-    const detail=document.createElement("p");
-    detail.textContent="UPI: "+item.upi_id+" | "+new Date(item.created_at).toLocaleString("en-IN");
-    row.appendChild(detail);
-    if(item.payment_reference){
-      const ref=document.createElement("p");
-      ref.textContent="Payment Ref: "+item.payment_reference;
-      row.appendChild(ref);
-    }
+    const row=document.createElement("article");row.className="withdrawal-item";
+    const head=document.createElement("div");head.className="withdrawal-head";
+    const amount=document.createElement("strong");amount.textContent="₹"+Number(item.amount).toLocaleString("en-IN");
+    const status=document.createElement("span");status.className="withdrawal-status withdrawal-"+String(item.status||"pending").toLowerCase();
+    status.textContent=({pending:"Pending",paid:"Paid",rejected:"Rejected"})[item.status]||String(item.status||"Unknown");
+    head.append(amount,status);row.append(head);
+    const detail=document.createElement("p");detail.textContent="UPI ID: "+(item.upi_id||"—")+" · Requested: "+new Date(item.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});row.append(detail);
+    if(item.payment_reference){const ref=document.createElement("p");ref.className="withdrawal-reference";ref.textContent="Transaction Reference: "+item.payment_reference;row.append(ref);}
+    if(item.processed_at){const processed=document.createElement("small");processed.className="withdrawal-processed";processed.textContent="Processed: "+new Date(item.processed_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});row.append(processed);}
+    if(item.status==="rejected"){const note=document.createElement("small");note.className="withdrawal-processed";note.textContent="यह राशि आपके available balance में वापस उपलब्ध है।";row.append(note);}
     host.appendChild(row);
   });
 }
