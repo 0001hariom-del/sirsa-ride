@@ -1206,11 +1206,14 @@ function renderTracking(ride){
     '<div class="payment-choice">'+
     '</div><div class="payment-note">इस Booking पर पुरानी online payment प्रक्रिया Pending है। दोबारा भुगतान न करें; Admin से भुगतान की स्थिति की पुष्टि कराएँ।</div></div>';
   }else{
-   const upi="upi://pay?pa=8708390512%40ptyes&pn=Hari%20Om&am="+encodeURIComponent(Number(ride.fare||0).toFixed(2))+"&cu=INR&tn="+encodeURIComponent("Sirsa Ride Booking "+ride.id);
+   const payableAmount=Number(ride.customer_payable??ride.fare??0);
+   const walletUsed=Number(ride.wallet_credit_used||0);
+   const upi="upi://pay?pa=8708390512%40ptyes&pn=Hari%20Om&am="+encodeURIComponent(payableAmount.toFixed(2))+"&cu=INR&tn="+encodeURIComponent("Sirsa Ride Booking "+ride.id);
    paymentHtml=paymentWrapStart+paymentHeader+
-    '<div class="payment-choice"><button type="button" id="payCashButton">💵 Cash</button><button type="button" id="showUpiButton">📱 Pay by UPI QR</button></div>'+
-    '<div id="upiPayPanel" class="hidden" style="text-align:center;margin-top:12px"><p>₹'+Number(ride.fare||0).toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><img alt="Sirsa Ride UPI QR" width="220" height="220" style="max-width:100%;background:#fff;padding:8px;border-radius:12px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(upi)+'"><p>UPI ID: <b>8708390512@ptyes</b></p><a href="'+upi+'" style="display:inline-block;padding:10px 14px;background:#0755c9;color:white;border-radius:9px;text-decoration:none">Open UPI App</a><label for="upiUtrInput" style="display:block;text-align:left;margin-top:12px">Payment UTR / Transaction ID</label><input id="upiUtrInput" maxlength="30" placeholder="12 digit UTR / transaction ID" style="width:100%;padding:12px;border:1px solid #ccd5e2;border-radius:9px"><button type="button" id="submitUpiUtr" style="margin-top:10px">मैंने भुगतान कर दिया — UTR भेजें</button></div>'+
-    '<div class="payment-note">UPI भुगतान सीधे Paytm Personal UPI पर आएगा। UTR भेजने के बाद Admin वास्तविक बैंक/Paytm क्रेडिट जाँचेगा। सत्यापन से पहले इसे Paid नहीं माना जाएगा। Cash चुनने पर Captain को नकद दें।</div></div>';
+    '<div class="payment-choice">'+(walletUsed>0?'':'<button type="button" id="payCashButton">💵 Cash</button>')+'<button type="button" id="showUpiButton">📱 Pay by UPI QR</button></div>'+
+    (walletUsed>0?'<p style="margin-top:10px">Ride Fare: ₹'+Number(ride.fare||0)+' · Wallet Credit: −₹'+walletUsed+' · UPI Payable: <b>₹'+payableAmount+'</b></p>':'')+
+    '<div id="upiPayPanel" class="hidden" style="text-align:center;margin-top:12px"><p>₹'+payableAmount.toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><img alt="Sirsa Ride UPI QR" width="220" height="220" style="max-width:100%;background:#fff;padding:8px;border-radius:12px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(upi)+'"><p>UPI ID: <b>8708390512@ptyes</b></p><a href="'+upi+'" style="display:inline-block;padding:10px 14px;background:#0755c9;color:white;border-radius:9px;text-decoration:none">Open UPI App</a><label for="upiUtrInput" style="display:block;text-align:left;margin-top:12px">Payment UTR / Transaction ID</label><input id="upiUtrInput" maxlength="30" placeholder="12 digit UTR / transaction ID" style="width:100%;padding:12px;border:1px solid #ccd5e2;border-radius:9px"><button type="button" id="submitUpiUtr" style="margin-top:10px">मैंने भुगतान कर दिया — UTR भेजें</button></div>'+
+    '<div class="payment-note">'+(walletUsed>0?'Wallet credit लागू है। शेष ₹'+payableAmount+' UPI से भुगतान करें; Cash विकल्प उपलब्ध नहीं है। ':'')+'UPI भुगतान सीधे Paytm Personal UPI पर आएगा। UTR भेजने के बाद Admin वास्तविक बैंक/Paytm क्रेडिट जाँचेगा। सत्यापन से पहले इसे Paid नहीं माना जाएगा। Cash चुनने पर Captain को नकद दें।</div></div>';
   }
  }
 
@@ -1243,6 +1246,7 @@ function renderTracking(ride){
    📍 Pickup: <b>${escapeHTML(ride.pickup)}</b><br>
    🏁 Drop: <b>${escapeHTML(ride.dropoff)}</b><br>
    💰 Fare: <b>₹${Number(ride.fare||0)}</b><br>
+   ${Number(ride.wallet_credit_used||0)>0?'🎁 Wallet Credit: <b>−₹'+Number(ride.wallet_credit_used)+'</b><br>💳 Payable: <b>₹'+Number(ride.customer_payable??ride.fare)+'</b><br>':''}
    🚕 Driver: <b>${escapeHTML(ride.status==="requested"?(ride.driver_id?"Nearby Captain को Booking भेजी गई है":"अभी कोई Captain उपलब्ध नहीं है। हम खोज रहे हैं; Captain Online होते ही Booking भेजी जाएगी।"):(ride.driver_name||"—"))}</b>
   </div>
   ${riderContactHtml}
