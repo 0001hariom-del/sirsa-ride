@@ -112,6 +112,10 @@ td a{color:#1d5a99;font-weight:750}
 .pill-active,.badge-approved{background:#e6f6ed;color:#17683e}.pill-inactive,.badge-rejected{background:#fff0ed;color:#ad3528}.badge-pending{background:#fff5df;color:#94620c}
 .kyc-documents summary{cursor:pointer;color:#1d5a99;font-weight:850;white-space:nowrap}.kyc-documents>div{min-width:170px;padding:9px 0;line-height:1.9}.kyc-documents a{display:block}.doc-missing{display:block;color:#a0a9b6;font-size:11px}.kyc-note{max-width:220px;color:#a43a2d;font-size:11px;white-space:normal}.captain-actions{min-width:180px}.captain-actions button{margin:2px;white-space:nowrap}.captain-actions button:disabled{opacity:.4;cursor:not-allowed}
 </style>
+<style id="admin-withdrawal-polish">
+.withdrawal-summary{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 16px}.withdrawal-summary span{padding:9px 12px;border:1px solid #e5eaf1;border-radius:11px;background:#f7f9fc;color:#52627a;font-size:11px}.withdrawal-summary b{color:#102344;font-size:13px}
+.withdrawal-pill{font-size:10px}.withdrawal-pending{background:#fff4db;color:#94620c}.withdrawal-paid{background:#e5f7ed;color:#17683e}.withdrawal-rejected{background:#fff0ed;color:#ad3528}.copy-upi{margin-left:5px;padding:6px 8px;min-height:30px;font-size:10px}
+</style>
 </head>
 <body>
 <header>
@@ -251,6 +255,7 @@ td a{color:#1d5a99;font-weight:750}
 <button class="secondary" id="refreshWithdrawalsBtn">Refresh Withdrawals</button>
 </div>
 <p class="small-text">Pending request पर UPI भुगतान करने के बाद UTR दर्ज करके Paid करें।</p>
+<div id="withdrawalSummary" class="withdrawal-summary" aria-live="polite">Loading summary...</div>
 <div class="table-wrap">
 <table>
 <thead><tr><th>ID</th><th>Captain</th><th>Amount</th><th>UPI ID</th><th>Status</th><th>Requested</th><th>Payment Ref</th><th>Action</th></tr></thead>
@@ -508,50 +513,32 @@ $("refreshRatingsBtn").addEventListener("click",loadRatings);
 async function loadWithdrawals(){
   try{
     const items=await api("/api/admin/withdrawals");
-    const host=$("withdrawalsBody");
-    host.innerHTML="";
-    if(!items.length){host.innerHTML='<tr><td colspan="8">No withdrawal requests yet</td></tr>';return;}
+    const host=$("withdrawalsBody");host.innerHTML="";
+    const pending=items.filter(x=>x.status==="pending"),paid=items.filter(x=>x.status==="paid"),rejected=items.filter(x=>x.status==="rejected");
+    const sum=list=>list.reduce((n,x)=>n+Number(x.amount||0),0);
+    $("withdrawalSummary").innerHTML='<span><b>'+pending.length+'</b> Pending · ₹'+sum(pending).toLocaleString("en-IN")+'</span><span><b>'+paid.length+'</b> Paid · ₹'+sum(paid).toLocaleString("en-IN")+'</span><span><b>'+rejected.length+'</b> Rejected</span>';
+    if(!items.length){host.innerHTML='<tr><td colspan="8">अभी कोई Withdrawal Request नहीं है।</td></tr>';return;}
     items.forEach(item=>{
       const tr=document.createElement("tr");
-      const values=[item.id,item.driver_name+" ("+item.driver_phone+")","₹"+Number(item.amount).toLocaleString("en-IN"),item.upi_id,item.status,new Date(item.created_at).toLocaleString("en-IN"),item.payment_reference||"—"];
-      values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
+      const values=[item.id,item.driver_name+" ("+item.driver_phone+")","₹"+Number(item.amount).toLocaleString("en-IN"),item.upi_id];
+      values.forEach((value,index)=>{const td=document.createElement("td");td.textContent=String(value??"—");if(index===3){td.className="withdrawal-upi";const copy=document.createElement("button");copy.type="button";copy.className="secondary copy-upi";copy.textContent="Copy";copy.title="Copy Captain UPI ID";copy.onclick=async()=>{try{await navigator.clipboard.writeText(String(item.upi_id||""));copy.textContent="Copied ✓";}catch{prompt("Captain UPI ID:",String(item.upi_id||""));}};td.appendChild(copy);}tr.appendChild(td);});
+      const statusTd=document.createElement("td"),status=document.createElement("span");status.className="admin-pill withdrawal-pill withdrawal-"+String(item.status||"pending");status.textContent=String(item.status||"pending").toUpperCase();statusTd.appendChild(status);tr.appendChild(statusTd);
+      const dateTd=document.createElement("td");dateTd.textContent=item.created_at?new Date(item.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—";tr.appendChild(dateTd);
+      const refTd=document.createElement("td");refTd.textContent=item.payment_reference||"—";tr.appendChild(refTd);
       const action=document.createElement("td");
       if(item.status==="pending"){
-        const paid=document.createElement("button");paid.className="success";paid.textContent="Mark Paid";
-        paid.onclick=async()=>{
-          const reference=prompt("UPI payment का UTR / Transaction Reference दर्ज करें:");
-          if(reference===null)return;
-          if(reference.trim().length<4){alert("Valid transaction reference दर्ज करें।");return;}
-          if(!confirm("क्या आपने ₹"+item.amount+" इस Captain को UPI से भेज दिए हैं?"))return;
-          paid.disabled=true;
-          try{
-            await api("/api/admin/withdrawals/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"paid",payment_reference:reference.trim()})});
-            await loadWithdrawals();
-          }catch(error){alert(error.message);paid.disabled=false;}
-        };
-        const reject=document.createElement("button");reject.className="danger";reject.textContent="Reject";
-        reject.onclick=async()=>{
-          if(!confirm("इस withdrawal request को Reject करना है? Amount Captain के available balance में वापस जुड़ जाएगा।"))return;
-          reject.disabled=true;
-          try{
-            await api("/api/admin/withdrawals/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"rejected"})});
-            await loadWithdrawals();
-          }catch(error){alert(error.message);reject.disabled=false;}
-        };
-        action.append(paid,reject);
-      }else{
-        action.textContent=item.status==="paid"?"Paid":"Rejected";
-      }
-      tr.appendChild(action);
-      host.appendChild(tr);
+        const paidButton=document.createElement("button");paidButton.className="success";paidButton.textContent="Mark Paid";
+        paidButton.onclick=async()=>{const reference=prompt("UPI payment का UTR / Transaction Reference दर्ज करें:");if(reference===null)return;if(reference.trim().length<4){alert("Valid transaction reference दर्ज करें।");return;}if(!confirm("क्या आपने ₹"+item.amount+" इस Captain को UPI से भेज दिए हैं?"))return;paidButton.disabled=true;try{await api("/api/admin/withdrawals/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"paid",payment_reference:reference.trim()})});await loadWithdrawals();}catch(error){alert(error.message);paidButton.disabled=false;}};
+        const rejectButton=document.createElement("button");rejectButton.className="danger";rejectButton.textContent="Reject";
+        rejectButton.onclick=async()=>{if(!confirm("इस withdrawal request को Reject करना है? Amount Captain के available balance में वापस जुड़ जाएगा।"))return;rejectButton.disabled=true;try{await api("/api/admin/withdrawals/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:"rejected"})});await loadWithdrawals();}catch(error){alert(error.message);rejectButton.disabled=false;}};
+        action.append(paidButton,rejectButton);
+      }else action.textContent=item.status==="paid"?"Processed":"Closed";
+      tr.appendChild(action);host.appendChild(tr);
     });
   }catch(error){
-    $("withdrawalsBody").innerHTML="";
-    const tr=document.createElement("tr"),td=document.createElement("td");
-    td.colSpan=8;td.textContent=error.message;tr.appendChild(td);$("withdrawalsBody").appendChild(tr);
+    $("withdrawalsBody").innerHTML="";const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent=error.message;tr.appendChild(td);$("withdrawalsBody").appendChild(tr);
   }
 }
-
 
 async function loadSettings(){
  try{
