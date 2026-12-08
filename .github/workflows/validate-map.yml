@@ -1,0 +1,31 @@
+name: Validate Sirsa Ride map changes
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check server syntax
+        run: node --check server.js
+      - name: Check customer inline JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('public/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1])
+            .filter(source => source.trim().length);
+          if (!scripts.length) throw new Error('No inline scripts found');
+          scripts.forEach((source, index) => new vm.Script(source, { filename: 'public/index.html:inline-script-' + index }));
+          console.log('Parsed ' + scripts.length + ' inline script block(s).');
+          NODE
+      - name: Run project tests
+        run: npm test
