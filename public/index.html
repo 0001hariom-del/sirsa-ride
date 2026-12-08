@@ -1064,7 +1064,8 @@ function requestPickupGPS(auto=false){
  let finished=false;
  const success=position=>{
   if(finished)return;finished=true;
-  customerGpsCoords={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};\n  selectPickup(position.coords.latitude,position.coords.longitude,position.coords.accuracy,"device_gps");
+  customerGpsCoords={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};
+  selectPickup(position.coords.latitude,position.coords.longitude,position.coords.accuracy,"device_gps");
   $("pickupInfo").textContent="✅ Pickup Location मिल गई।";
   if(gpsButton){gpsButton.disabled=false;gpsButton.textContent="📍 Current Location";}
  };
