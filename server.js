@@ -1185,7 +1185,7 @@ function transliterateHindiToLatin(input){
  const marks={"ा":"aa","ि":"i","ी":"ee","ु":"u","ू":"oo","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au","ं":"n","ँ":"n","ः":"h"};
  const chars=Array.from(String(input||""));let out="";
  for(let i=0;i<chars.length;i++){const ch=chars[i];if(consonants[ch]){out+=consonants[ch];if(marks[chars[i+1]])out+=marks[chars[++i]];else if(chars[i+1]==="्")i++;else out+="a";}else if(vowels[ch])out+=vowels[ch];else if(marks[ch])out+=marks[ch];else if(ch==="्"||ch==="़"){}else out+=ch;}
- return out.replace(/aa/g,"a").replace(/ee/g,"i").replace(/oo/g,"u").replace(/\\s+/g," ").trim();
+ return out.replace(/aa/g,"a").replace(/ee/g,"i").replace(/oo/g,"u").replace(/\s+/g," ").trim();
 }
 function mapRateLimit(map,ip,max){const now=Date.now(),entry=map.get(ip);if(!entry||now-entry.started>=60000){map.set(ip,{started:now,count:1});return true;}entry.count++;return entry.count<=max;}
 async function fetchMapSearch(query,lat,lon){
@@ -1215,7 +1215,7 @@ async function fetchRoadRoute(fromLat,fromLon,toLat,toLon){
 }
 app.get("/api/maps/search",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapSearchRateLimits,ip,45))return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});
- const query=String(req.query.q||"").trim().replace(/\\s+/g," ");if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
+ const query=String(req.query.q||"").trim().replace(/\s+/g," ");if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
  const centerLat=valid?lat:29.53,centerLon=valid?lon:75.02;
  try{
@@ -1232,7 +1232,7 @@ app.get("/api/maps/nearby",async(req,res)=>{
  const key="nearby|"+lat.toFixed(3)+"|"+lon.toFixed(3)+"|"+radius;
  try{
   if(pool){const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
-  const query="[out:json][timeout:12];(nwr(around:"+radius+","+lat+","+lon+")[name][~\\"^(amenity|tourism|historic|leisure|shop|public_transport|railway|office|healthcare)$\\"~\\".\\"];);out center tags 35;";
+  const query="[out:json][timeout:12];(nwr(around:"+radius+","+lat+","+lon+")[name][~\"^(amenity|tourism|historic|leisure|shop|public_transport|railway|office|healthcare)$\"~\".\"];);out center tags 35;";
   const response=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},body:"data="+encodeURIComponent(query),signal:AbortSignal.timeout(14000)});if(!response.ok)throw new Error("Overpass "+response.status);
   const data=await response.json(),results=(data.elements||[]).map(item=>{const tags=item.tags||{},center=item.center||{},pLat=Number(item.lat??center.lat),pLon=Number(item.lon??center.lon);return {name:tags.name||"",lat:pLat,lon:pLon,type:tags.amenity||tags.shop||tags.tourism||tags.healthcare||tags.leisure||tags.public_transport||"place",tags,distance_m:Math.round(6371000*2*Math.asin(Math.sqrt(Math.sin((pLat-lat)*Math.PI/360)**2+Math.cos(lat*Math.PI/180)*Math.cos(pLat*Math.PI/180)*Math.sin((pLon-lon)*Math.PI/360)**2))),source:"OpenStreetMap"};}).filter(p=>p.name&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)).sort((a,b)=>a.distance_m-b.distance_m).slice(0,35);
   if(pool)await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);
@@ -1249,7 +1249,7 @@ app.post("/api/maps/selections",async(req,res)=>{
  const body=req.body||{},role=String(body.role||"");if(!["pickup","dropoff"].includes(role))return res.status(400).json({error:"Invalid location role"});
  const lat=Number(body.latitude),lon=Number(body.longitude),address=String(body.complete_address||"").trim().slice(0,500),name=String(body.place_name||"").trim().slice(0,180),source=String(body.source||"customer_pin").slice(0,40);
  if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180||!address)return res.status(400).json({error:"Confirmed coordinates and address are required"});
- let phone=String(body.customer_phone||"").trim().replace(/[\\s()-]/g,"");if(/^\\d{10}$/.test(phone))phone="+91"+phone;if(phone&&!/^\\+91[6-9]\\d{9}$/.test(phone))phone=null;
+ let phone=String(body.customer_phone||"").trim().replace(/[\s()-]/g,"");if(/^\d{10}$/.test(phone))phone="+91"+phone;if(phone&&!/^\+91[6-9]\d{9}$/.test(phone))phone=null;
  const accuracy=body.accuracy_m==null?null:Number(body.accuracy_m);if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>100000))return res.status(400).json({error:"Invalid GPS accuracy"});
  try{if(pool){const result=await pool.query("INSERT INTO customer_location_selections(customer_phone,location_role,place_name,complete_address,latitude,longitude,source,accuracy_m) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,selected_at",[phone||null,role,name,address,lat,lon,source,accuracy]);return res.status(201).json({ok:true,id:result.rows[0].id,selected_at:result.rows[0].selected_at});}return res.status(503).json({error:"Location history database unavailable"});}
  catch(error){console.error("Location selection save error:",error);return res.status(500).json({error:"Location history save नहीं हो पाई।"});}
