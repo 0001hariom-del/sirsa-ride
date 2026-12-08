@@ -1958,6 +1958,7 @@ $("bookingForm").addEventListener("submit",async event=>{
     pickup_longitude:pickupCoords.longitude,
     dropoff_latitude:dropoffCoords.latitude,
     dropoff_longitude:dropoffCoords.longitude,
+    dropoff_confirmed:dropoffConfirmed,
     pickup_place_name:pickupPlaceMetadata?.place_name||"",
     pickup_complete_address:pickupPlaceMetadata?.complete_address||pickup,
     pickup_location_source:pickupPlaceMetadata?.source||"customer_pin",
