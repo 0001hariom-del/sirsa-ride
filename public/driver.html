@@ -696,7 +696,13 @@ function syncGps(ids){
   }
 }
 async function sendAvailability(online){
-  if(online&&!latestPosition)return;
+  if(online){
+    if(!latestPosition)throw new Error("Online होने के लिए GPS location जरूरी है।");
+    const gpsAge=Date.now()-Number(latestPosition.timestamp);
+    if(!Number.isFinite(gpsAge)||gpsAge<0||gpsAge>20000){
+      throw new Error("GPS signal पुराना है। Fresh location मिलने तक Online location refresh नहीं होगी।");
+    }
+  }
   const body={online};
   if(online){body.latitude=latestPosition.coords.latitude;body.longitude=latestPosition.coords.longitude;}
   await api("/api/driver/availability",{method:"POST",body:JSON.stringify(body)});
