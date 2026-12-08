@@ -214,6 +214,55 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .profile-notice{font-size:13px;color:#667085;padding:14px 4px}
 #bottomNav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:900;background:#fff;box-shadow:0 -5px 18px #10182812;border-top:1px solid #eef0f3}
 @media(max-width:380px){.profile-screen{padding-left:15px;padding-right:15px}.profile-heading{margin-bottom:35px}.profile-menu-row{padding-left:20px;gap:18px}}
+
+/* SIRSA RIDE — PREMIUM BOOKING EXPERIENCE v2 */
+:root{--sr-ink:#101a2c;--sr-navy:#07152b;--sr-blue:#1769e8;--sr-cyan:#38a4ff;--sr-line:#dce5f1}
+body{background:#edf2f8}
+#bookingCard{background:#fff;border:1px solid #e4eaf3;border-radius:25px;padding:17px 15px 22px;box-shadow:0 16px 42px rgba(7,21,43,.12);overflow:visible}
+#bookingCard .booking-screen-head{position:relative;overflow:hidden;margin:-17px -15px 17px;padding:20px 18px 22px;border-radius:24px 24px 18px 18px;background:radial-gradient(circle at 88% 20%,#286fc9 0,transparent 34%),linear-gradient(125deg,#07152b 0%,#0b2850 58%,#1455b8 100%);box-shadow:0 10px 24px #07152b30}
+#bookingCard .booking-screen-head:after{content:"";position:absolute;width:155px;height:155px;border:1px solid #ffffff24;border-radius:50%;right:-35px;top:-75px;box-shadow:0 0 0 20px #ffffff0a,0 0 0 42px #ffffff08}
+#bookingCard .booking-screen-head strong{font-size:18px;letter-spacing:.8px}
+#bookingCard .booking-screen-head small{font-size:11px;color:#d8e9ff}
+#bookingCard .booking-mark{width:47px;height:47px;display:grid;place-items:center;border-radius:15px;background:#ffffff18;border:1px solid #ffffff28;font-size:25px;z-index:1}
+#bookingCard h2{font-size:21px;color:var(--sr-ink);margin:2px 0 5px;letter-spacing:-.45px}
+#bookingCard .section-sub{font-size:12px;color:#6a778b;margin:0 0 17px;line-height:1.55}
+#bookingCard form>div:first-child{display:none!important}
+#bookingCard label.booking-field-label{margin:14px 0 8px;color:#26364d;font-size:12px;font-weight:850;letter-spacing:.1px}
+#bookingCard #customerName,#bookingCard #customerPhone{display:none!important}
+#bookingCard form>label:not(.booking-field-label),#bookingCard form>p.muted[aria-live="polite"]:not(#customerProfileStatus){display:none!important}
+#bookingCard #customerProfileStatus{display:block!important;margin:0 0 14px;padding:10px 12px;border:1px solid #dce8f7;border-radius:12px;background:#f4f8ff;color:#52647d;font-size:11px}
+#bookingCard .gps-status{display:none}
+#bookingCard .pickup-auto{display:flex!important;min-height:67px;padding:12px 13px;margin:0;border:1px solid #cbdcf3;border-radius:15px;background:linear-gradient(110deg,#f0f6ff,#fbfdff);box-shadow:inset 3px 0 #1769e8}
+#bookingCard .pickup-auto-icon{background:#e1edff;color:#1455b8}
+#bookingCard .pickup-auto-copy strong{font-size:12px;color:#172b48}
+#bookingCard .pickup-auto-copy .muted{font-size:11px;color:#61738d;line-height:1.45}
+#bookingCard #currentLocationBtn{display:inline-flex!important;width:auto!important;align-items:center;justify-content:center;margin-top:9px!important;padding:9px 12px;border:1px solid #d5e3f7;border-radius:11px;background:#f5f8fd;color:#1a5eb9;font-size:11px}
+#bookingCard #pickupAdvancedControls{display:block!important;margin-top:8px}
+#bookingCard #pickupAdvancedControls #togglePickupMapBtn{display:none}
+#bookingCard #pickupMapPanel{display:none!important}
+#bookingCard #dropoff{height:55px;padding:0 15px;border:1.5px solid #cbd8e9;border-radius:15px;background:#fff;color:#15243a;font-size:14px;font-weight:650;box-shadow:0 3px 12px #142d4d08}
+#bookingCard #dropoff:focus{border-color:#1769e8;box-shadow:0 0 0 4px #1769e817}
+#bookingCard #dropoff::placeholder{color:#9aa8bb;font-weight:450}
+#bookingCard #toggleDropMapBtn{width:100%;margin-top:9px;padding:12px;border:1px dashed #9bb9e3;border-radius:13px;background:#f4f8ff;color:#185bb3;font-size:12px;font-weight:800}
+#bookingCard #dropMapPanel{margin-top:10px;padding:9px;border:1px solid #dce6f3;border-radius:15px;background:#f7faff}
+#bookingCard #dropMap{height:205px;border-radius:11px}
+#bookingCard .pickup-info{font-size:11px;color:#60718a}
+#bookingCard .vehicle{display:flex!important;margin-top:15px;padding:12px;border:1px solid #e0e8f3;border-radius:15px;background:#f8faff}
+#bookingCard .vehicle-icon{background:#e4efff;color:#1455b8}
+#bookingCard .vehicle strong{font-size:13px;color:#1a2a42}
+#bookingCard .vehicle .muted{font-size:10px}
+#bookingCard .vehicle .status{background:#e8f8ef;color:#16834a}
+#bookingCard .fare{margin-top:13px;padding:14px 13px;border:1px solid #d7e4f6;border-radius:15px;background:linear-gradient(110deg,#f1f6ff,#fbfdff)}
+#bookingCard .fare span{font-size:12px;color:#596b83}
+#bookingCard .fare strong{font-size:21px;color:#145fc9}
+#bookingCard #fareBreakdown{display:block!important;color:#748198;font-size:10px}
+#bookingCard #bookBtn{position:static!important;width:100%;margin-top:15px;padding:16px 18px;border:0;border-radius:15px;background:linear-gradient(110deg,#0b1d38,#145fc9 72%,#2588f2);color:#fff;font-size:15px;font-weight:900;letter-spacing:.15px;box-shadow:0 9px 20px #1455d93d}
+#bookingCard #bookBtn:disabled{opacity:.55}
+#bookingCard #notice{padding:0 3px;font-size:12px}
+#bookingCard #dropSuggestions{border-color:#dbe5f2;border-radius:13px;box-shadow:0 12px 25px #10294a18}
+#bookingCard .drop-suggestion{padding:12px 13px;font-size:12px}
+@media(max-width:600px){#bookingCard{margin:0 0 14px;padding:15px 13px 19px;border-radius:22px}#bookingCard .booking-screen-head{margin:-15px -13px 15px;padding:18px 16px 20px;border-radius:21px 21px 17px 17px}#bookingCard h2{font-size:20px}#bookingCard #dropoff{height:53px}#bookingCard .fare strong{font-size:20px}}
+
 </style>
 <link rel="stylesheet" href="/theme.css">
 </head>
