@@ -1711,10 +1711,40 @@ try{
  if(saved&&saved.phone)$("loginPhone").value=saved.phone;
 }catch(e){}
 
+/* BOOKING SUCCESS SOUND */
+let bookingAudioContext=null;
+function unlockBookingAudio(){
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return;
+  if(!bookingAudioContext)bookingAudioContext=new AudioContextClass();
+  if(bookingAudioContext.state==="suspended")bookingAudioContext.resume().catch(()=>{});
+ }catch(error){console.warn("Booking sound unavailable:",error);}
+}
+function playBookingSuccessSound(){
+ try{
+  if(!bookingAudioContext||bookingAudioContext.state!=="running")return;
+  const now=bookingAudioContext.currentTime;
+  [880,1174.66,1567.98].forEach((frequency,index)=>{
+   const oscillator=bookingAudioContext.createOscillator();
+   const gain=bookingAudioContext.createGain();
+   oscillator.type="sine";
+   oscillator.frequency.setValueAtTime(frequency,now+index*0.16);
+   gain.gain.setValueAtTime(0.0001,now+index*0.16);
+   gain.gain.exponentialRampToValueAtTime(0.18,now+index*0.16+0.025);
+   gain.gain.exponentialRampToValueAtTime(0.0001,now+index*0.16+0.28);
+   oscillator.connect(gain);gain.connect(bookingAudioContext.destination);
+   oscillator.start(now+index*0.16);oscillator.stop(now+index*0.16+0.30);
+  });
+  if(navigator.vibrate)navigator.vibrate([100,50,140]);
+ }catch(error){console.warn("Booking confirmation sound failed:",error);}
+}
+
 /* BOOKING */
 
 $("bookingForm").addEventListener("submit",async event=>{
  event.preventDefault();
+ unlockBookingAudio();
 
  const name=$("customerName").value.trim();
  const pickup=$("pickup").value.trim();
@@ -1793,7 +1823,8 @@ $("bookingForm").addEventListener("submit",async event=>{
 $("trackId").value=trackedRideId;
   $("notice").className="success";
   $("notice").innerHTML=
-   `🎉 Booking सफल! आपकी Booking ID <b>#${escapeHTML(data.id)}</b> है।`;
+   `🎉 Booking सफल! आपकी Booking ID <b>#${escapeHTML(data.id)}</b> है। 🔔`;
+  playBookingSuccessSound();
 
   // Open the tracking screen immediately after booking so the customer
   // can see driver assignment and status changes without navigating manually.
