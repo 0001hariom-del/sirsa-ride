@@ -425,6 +425,7 @@ body{background:var(--sr-paper);color:#172033}
 @media(max-width:380px){.auth-card{padding:23px 17px 18px;border-radius:22px}.auth-card h1{font-size:21px}}
 @media(prefers-reduced-motion:reduce){.auth-card input{transition:none}}
 
+ .ride-vehicle-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 14px}.ride-vehicle-option{display:flex;align-items:center;gap:8px;min-width:0;padding:11px 9px;border:1px solid #e3e9f2;border-radius:14px;background:#fff;color:#24344d;text-align:left}.ride-vehicle-option.selected{border:2px solid #f28b2e;background:#fff7ef;box-shadow:0 3px 12px #ed8a2820}.ride-vehicle-option:disabled{opacity:.45}.vehicle-choice-icon{font-size:25px}.ride-vehicle-option span:nth-child(2){display:grid;gap:3px;flex:1}.ride-vehicle-option small{font-size:10px;color:#6d7b90}.ride-vehicle-option strong{font-size:14px;color:#d86c0b;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/theme.css">
 </head>
@@ -560,6 +561,10 @@ body{background:var(--sr-paper);color:#172033}
     <button type="button" class="secondary" id="parcelModeBtn" aria-pressed="false">📦 Parcel Delivery</button>
    </div>
    <input type="hidden" id="serviceType" value="ride">
+   <div id="rideVehicleChoices" class="ride-vehicle-choices" role="group" aria-label="सवारी चुनें">
+    <button type="button" class="ride-vehicle-option selected" id="bikeChoiceBtn" aria-pressed="true"><span class="vehicle-choice-icon">🏍️</span><span><b>Bike</b><small>₹10 / KM</small></span><strong id="bikeFareOption">₹ —</strong></button>
+    <button type="button" class="ride-vehicle-option" id="autoChoiceBtn" aria-pressed="false"><span class="vehicle-choice-icon">🛺</span><span><b>Auto</b><small>₹12 / KM</small></span><strong id="autoFareOption">₹ —</strong></button>
+   </div>
    <section id="parcelFields" class="hidden" style="border:1px solid #dce7f7;border-radius:14px;padding:13px;margin:10px 0">
     <h3 style="margin:0 0 8px;font-size:16px">📦 Parcel की जानकारी</h3>
     <label>Package Category</label>
@@ -598,12 +603,6 @@ body{background:var(--sr-paper);color:#172033}
    <div id="dropSuggestions"></div>
    <button class="secondary map-toggle" type="button" id="toggleDropMapBtn">🗺️ Map पर Drop Pin चुनें</button>
    <div id="dropMapPanel" class="hidden"><div id="dropMap"></div><div class="map-view-tools" id="dropMapTools"><button type="button" data-map-view="road" class="active">🗺️ Road</button><button type="button" data-map-view="satellite">🛰️ Satellite</button><button type="button" data-map-view="street">👁️ Street View</button><button type="button" data-map-view="traffic">🚦 Live Traffic</button></div><div class="pickup-info" id="dropoffInfo">Sirsa–Ellenabad क्षेत्र में Drop Pin चुनें।</div></div>
-   <div class="vehicle">
-    <div class="vehicle-icon">🏍️</div>
-    <div class="vehicle-copy"><strong>Bike Taxi</strong><div class="muted">Sirsa Ride Bike Service</div></div>
-    <span class="status">Available</span>
-   </div>
-
    <div class="fare">
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
@@ -975,10 +974,11 @@ async function reverseGeocodeDropoff(lat,lng){
  $("dropoffInfo").textContent="✅ Drop चुना गया: "+$("dropoff").value;updateFarePreview();
 }
 function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
-let publicAppSettings={bike_enabled:true,parcel_enabled:true,base_fare:0,per_km_fare:5,service_areas:["Sirsa","Ellenabad"]};
+let publicAppSettings={bike_enabled:true,auto_enabled:true,parcel_enabled:true,base_fare:0,per_km_fare:10,bike_per_km_fare:10,auto_per_km_fare:12,service_areas:["Sirsa","Ellenabad"]};
+let selectedRideVehicleType="bike";
 async function loadPublicAppSettings(){try{const r=await fetch("/api/public/settings");if(r.ok)publicAppSettings={...publicAppSettings,...await r.json()};}catch(e){}updateServiceAvailability();updateFarePreview();}
-function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}if($("farePreview")&&!pickupCoords&&!dropoffCoords)$("farePreview").textContent="Pickup और Drop चुनें";}
-async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="Pickup और Drop चुनें";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000;const rate=Number(publicAppSettings.per_km_fare??5);const fare=Math.max(1,Math.ceil(km))*rate;$("farePreview").textContent="₹"+fare;$("fareBreakdown").textContent=km.toFixed(1)+" KM सड़क दूरी × ₹"+rate+"/KM (बिलिंग "+Math.max(1,Math.ceil(km))+" KM) = ₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";}}
+function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}const bikeChoice=$("bikeChoiceBtn"),autoChoice=$("autoChoiceBtn");if(bikeChoice)bikeChoice.disabled=!publicAppSettings.bike_enabled;if(autoChoice)autoChoice.disabled=publicAppSettings.auto_enabled===false;if($("farePreview")&&!pickupCoords&&!dropoffCoords)$("farePreview").textContent="Pickup और Drop चुनें";}
+async function updateFarePreview(){if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="Pickup और Drop चुनें";$("bikeFareOption").textContent="₹ —";$("autoFareOption").textContent="₹ —";return;}$("farePreview").textContent="गणना हो रही है...";try{const a=pickupCoords,b=dropoffCoords;const u=`https://router.project-osrm.org/route/v1/driving/${a.longitude},${a.latitude};${b.longitude},${b.latitude}?overview=false`;const r=await fetch(u);const d=await r.json();const m=d?.routes?.[0]?.distance;if(d.code!=="Ok"||!Number.isFinite(m))throw Error();const km=m/1000,billableKm=Math.max(1,Math.ceil(km));const bikeRate=Number(publicAppSettings.bike_per_km_fare??publicAppSettings.per_km_fare??10),autoRate=Number(publicAppSettings.auto_per_km_fare??12);const bikeFare=billableKm*bikeRate,autoFare=billableKm*autoRate;$("bikeFareOption").textContent="₹"+bikeFare;$("autoFareOption").textContent="₹"+autoFare;const rate=selectedRideVehicleType==="auto"?autoRate:bikeRate,fare=selectedRideVehicleType==="auto"?autoFare:bikeFare;$("farePreview").textContent="₹"+fare;$("fareBreakdown").textContent=km.toFixed(1)+" KM सड़क दूरी × ₹"+rate+"/KM (बिलिंग "+billableKm+" KM) = ₹"+fare;$("dropoffInfo").textContent="सड़क दूरी: "+km.toFixed(1)+" KM";}catch(e){$("farePreview").textContent="Route उपलब्ध नहीं";$("bikeFareOption").textContent="—";$("autoFareOption").textContent="—";}}
 
 let nearbyPickupRequest=0;
 function nearbyCategory(tags){
@@ -1552,17 +1552,20 @@ function stopTrackingPolling(){
 }
 
 /* SERVICE MODE */
+function selectRideVehicle(type){selectedRideVehicleType=type;const bike=type==="bike";$("bikeChoiceBtn").classList.toggle("selected",bike);$("autoChoiceBtn").classList.toggle("selected",!bike);$("bikeChoiceBtn").setAttribute("aria-pressed",String(bike));$("autoChoiceBtn").setAttribute("aria-pressed",String(!bike));$("bookBtn").textContent=bike?"🏍️ बाइक बुक करें":"🛺 ऑटो बुक करें";updateFarePreview();}
+$("bikeChoiceBtn").addEventListener("click",()=>selectRideVehicle("bike"));
+$("autoChoiceBtn").addEventListener("click",()=>selectRideVehicle("auto"));
 $("rideModeBtn").addEventListener("click",()=>{
  $("serviceType").value="ride";$("parcelFields").classList.add("hidden");
  $("rideModeBtn").className="primary";$("parcelModeBtn").className="secondary";
  $("rideModeBtn").setAttribute("aria-pressed","true");$("parcelModeBtn").setAttribute("aria-pressed","false");
- $("bookBtn").textContent="🏍️ बाइक बुक करें";
+ $("rideVehicleChoices").classList.remove("hidden");selectRideVehicle(selectedRideVehicleType);
 });
 $("parcelModeBtn").addEventListener("click",()=>{
  $("serviceType").value="parcel";$("parcelFields").classList.remove("hidden");
  $("rideModeBtn").className="secondary";$("parcelModeBtn").className="primary";
  $("rideModeBtn").setAttribute("aria-pressed","false");$("parcelModeBtn").setAttribute("aria-pressed","true");
- $("bookBtn").textContent="📦 Parcel बुक करें";
+ $("rideVehicleChoices").classList.add("hidden");$("bookBtn").textContent="📦 Parcel बुक करें";
 });
 
 /* CUSTOMER PROFILE — saved on this device/browser */
@@ -1957,6 +1960,7 @@ $("bookingForm").addEventListener("submit",async event=>{
     dropoff_latitude:dropoffCoords.latitude,
     dropoff_longitude:dropoffCoords.longitude,
     service_type:$("serviceType").value,
+    ride_vehicle_type:selectedRideVehicleType,
     package_category:$("serviceType").value==="parcel"?$("packageCategory").value:null,
     package_weight_kg:$("serviceType").value==="parcel"?$("packageWeight").value:null,
     package_dimensions:$("serviceType").value==="parcel"?$("packageDimensions").value.trim():null,
