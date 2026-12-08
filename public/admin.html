@@ -107,6 +107,11 @@ td a{color:#1d5a99;font-weight:750}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.admin-panel{animation:none}button,.cards .card{transition:none}}
 </style>
+<style id="admin-kyc-controls">
+.admin-pill{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;font-size:10px;font-weight:900;text-transform:capitalize;letter-spacing:.2px}
+.pill-active,.badge-approved{background:#e6f6ed;color:#17683e}.pill-inactive,.badge-rejected{background:#fff0ed;color:#ad3528}.badge-pending{background:#fff5df;color:#94620c}
+.kyc-documents summary{cursor:pointer;color:#1d5a99;font-weight:850;white-space:nowrap}.kyc-documents>div{min-width:170px;padding:9px 0;line-height:1.9}.kyc-documents a{display:block}.doc-missing{display:block;color:#a0a9b6;font-size:11px}.kyc-note{max-width:220px;color:#a43a2d;font-size:11px;white-space:normal}.captain-actions{min-width:180px}.captain-actions button{margin:2px;white-space:nowrap}.captain-actions button:disabled{opacity:.4;cursor:not-allowed}
+</style>
 </head>
 <body>
 <header>
@@ -433,27 +438,29 @@ function renderRides() {
 }
 
 function renderDrivers() {
-  $("driversBody").innerHTML = allDrivers.length
-    ? allDrivers.map(driver => {
-      const active = String(driver.status).toLowerCase() === "active";
-      return `
-        <tr>
-          <td>${escapeHTML(driver.id)}</td><td>${escapeHTML(driver.name)}</td><td>${escapeHTML(driver.phone)}</td>
-          <td>${escapeHTML(driver.vehicle_type)}</td><td>${escapeHTML(driver.vehicle_number)}</td>
-          <td class="status ${active ? "active" : "inactive"}">${escapeHTML(driver.status)}</td>
-          <td>${escapeHTML(driver.kyc_status || "pending")}</td>
-          <td>${[["Aadhaar Front",driver.aadhaar_front],["Aadhaar Back",driver.aadhaar_back],["RC Front",driver.rc_front],["RC Back",driver.rc_back],["Number Plate",driver.number_plate_photo],["DL Front",driver.dl_front],["DL Back",driver.dl_back],["KYC Selfie",driver.selfie_photo]].map(([label,url])=>url?'<a target="_blank" rel="noopener" href="'+escapeHTML(url)+'">'+label+'</a>':label+': —').join("<br>")}${driver.kyc_note?'<br><small>'+escapeHTML(driver.kyc_note)+'</small>':""}</td>
-          <td>
-            <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
-            <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
-            ${driver.status==="cancelled" ? '<b class="danger">Permanently Cancelled</b>' : '<button class="'+(active?"danger":"success")+'" data-action="toggle" data-id="'+escapeHTML(driver.id)+'" data-status="'+escapeHTML(driver.status)+'">'+(active?"Suspend ID":"Reactivate ID")+'</button>'}
-            ${driver.status!=="cancelled" ? '<button class="danger" data-action="cancel-id" data-id="'+escapeHTML(driver.id)+'">Cancel Permanently</button>' : ""}
-            ${driver.kyc_status==="approved"?"<b>✓ KYC Verified</b>":'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'">Approve KYC</button>'}
-            ${driver.kyc_status==="rejected"||driver.kyc_status==="pending"?'<button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Reject KYC</button>':""}
-          </td>
-        </tr>`;
-    }).join("")
-    : '<tr><td colspan="9">No drivers registered yet</td></tr>';
+  const documentFields=[["Aadhaar Front","aadhaar_front"],["Aadhaar Back","aadhaar_back"],["RC Front","rc_front"],["RC Back","rc_back"],["Number Plate","number_plate_photo"],["DL Front","dl_front"],["DL Back","dl_back"],["KYC Selfie","selfie_photo"]];
+  $("driversBody").innerHTML = allDrivers.length ? allDrivers.map(driver => {
+    const active=String(driver.status).toLowerCase()==="active";
+    const kyc=String(driver.kyc_status||"pending").toLowerCase();
+    const uploaded=documentFields.filter(([,key])=>Boolean(driver[key])).length;
+    const docs=documentFields.map(([label,key])=>driver[key] ? '<a target="_blank" rel="noopener noreferrer" href="'+escapeHTML(driver[key])+'">'+label+' ↗</a>' : '<span class="doc-missing">'+label+' · Missing</span>').join("<br>");
+    const kycBadge=kyc==="approved"?"badge-approved":kyc==="rejected"?"badge-rejected":"badge-pending";
+    return `
+      <tr>
+        <td>#${escapeHTML(driver.id)}</td><td><strong>${escapeHTML(driver.name)}</strong><br><small>${escapeHTML(driver.phone)}</small></td>
+        <td>${escapeHTML(driver.vehicle_type)}<br><small>${escapeHTML(driver.vehicle_number)}</small></td>
+        <td><span class="admin-pill ${active?"pill-active":"pill-inactive"}">${escapeHTML(driver.status)}</span></td>
+        <td><span class="admin-pill ${kycBadge}">${escapeHTML(kyc)}</span><br><small>${uploaded}/8 documents</small></td>
+        <td><details class="kyc-documents"><summary>View documents (${uploaded}/8)</summary><div>${docs}${driver.kyc_note?'<p class="kyc-note">Admin note: '+escapeHTML(driver.kyc_note)+'</p>':""}</div></details></td>
+        <td class="captain-actions">
+          <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
+          <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
+          ${driver.status==="cancelled"?'<b class="danger">Permanently Cancelled</b>':'<button class="'+(active?"danger":"success")+'" data-action="toggle" data-id="'+escapeHTML(driver.id)+'" data-status="'+escapeHTML(driver.status)+'">'+(active?"Suspend ID":"Reactivate ID")+'</button>'}
+          ${driver.status!=="cancelled"?'<button class="danger" data-action="cancel-id" data-id="'+escapeHTML(driver.id)+'">Cancel Permanently</button>':""}
+          ${kyc==="approved"?'<button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Revoke KYC</button>':'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'" '+(uploaded!==8?'disabled title="All 8 documents are required"':'')+'>Approve KYC</button><button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Reject KYC</button>'}
+        </td>
+      </tr>`;
+  }).join("") : '<tr><td colspan="7">No captains registered yet</td></tr>';
 }
 
 async function loadPaymentLedger(){
@@ -706,11 +713,14 @@ $("driversBody").addEventListener("click", async event => {
   try {
     if (action === "kyc-approve" || action === "kyc-reject") {
       const status=action==="kyc-approve"?"approved":"rejected";
-      const note=status==="rejected"?(prompt("Rejection reason (required):")||"").trim():"";
+      const current=allDrivers.find(d=>String(d.id)===String(id));
+      const isRevoke=status==="rejected"&&current?.kyc_status==="approved";
+      const note=status==="rejected"?(prompt(isRevoke?"KYC revoke करने का कारण (required):":"KYC rejection reason (required):")||"").trim():"";
       if(status==="rejected"&&!note)return alert("कारण दर्ज करना जरूरी है।");
-      if(!confirm(status==="approved"?"सभी दस्तावेज़ जाँच लिए हैं और सही हैं? KYC approve करें?":"KYC reject करें?"))return;
+      const question=status==="approved"?"सभी 8 दस्तावेज़ जाँच लिए हैं और सही हैं? KYC approve करें?":isRevoke?"KYC revoke करने पर Captain तुरंत Offline होगा और दोबारा verification तक Online नहीं हो पाएगा। जारी रखें?":"KYC reject करें? Captain दोबारा documents upload कर सकेगा।";
+      if(!confirm(question))return;
       await api(`/api/admin/drivers/${encodeURIComponent(id)}/kyc`,{method:"PATCH",body:JSON.stringify({status,note})});
-      alert(status==="approved"?"Captain KYC Approved.":"KYC Rejected. Captain दोबारा फोटो upload कर सकता है।");
+      alert(status==="approved"?"Captain KYC Approved.":isRevoke?"KYC revoked. Captain को दोबारा verification की जरूरत होगी।":"KYC Rejected. Captain दोबारा documents upload कर सकता है।");
     }
 
     if (action === "edit") {
