@@ -92,7 +92,7 @@ jobs:
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
           '''
           if "android.permission.ACCESS_COARSE_LOCATION" not in content:
-              content = content.replace("    <application", permissions + "\\n    <application", 1)
+              content = content.replace("    <application", permissions + "\n    <application", 1)
           manifest.write_text(content)
           PY
 
@@ -119,9 +119,9 @@ jobs:
                   }
               }
               """
-              s = s.replace("    buildTypes {", block + "\\n    buildTypes {", 1)
+              s = s.replace("    buildTypes {", block + "\n    buildTypes {", 1)
           if "signingConfig signingConfigs.release" not in s:
-              s = s.replace("        release {", "        release {\\n            signingConfig signingConfigs.release", 1)
+              s = s.replace("        release {", "        release {\n            signingConfig signingConfigs.release", 1)
           p.write_text(s)
           PY
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/sirsa-upload-key.jks" >> "$GITHUB_ENV"
