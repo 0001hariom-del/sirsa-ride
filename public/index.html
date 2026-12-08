@@ -870,18 +870,18 @@ async function geocodeAddress(query,seq,isPickup){
  const currentSeq=()=>seq===(isPickup?pickupSearchSeq:dropoffSearchSeq);
  if(raw.length<2)return [];
  const normalized=raw.toLowerCase().replace(/\s+/g," ").trim();
- const cacheKey="sirsaMapSearch:v1:"+normalized;
+ const mentionsEllenabad=/ellenabad|ell(n|a)abad/i.test(normalized);
+ const mentionsSirsa=/\bsirsa\b/i.test(normalized);
+ const center=pickupCoords&&Number.isFinite(Number(pickupCoords.latitude))
+  ?[Number(pickupCoords.latitude),Number(pickupCoords.longitude)]
+  :(mentionsEllenabad?[29.45,74.66]:mentionsSirsa?[29.53,75.02]:[29.49,74.84]);
+ const cacheKey="sirsaMapSearch:v1:"+normalized+":"+center[0].toFixed(2)+":"+center[1].toFixed(2);
  try{
   const cached=JSON.parse(localStorage.getItem(cacheKey)||"null");
   if(cached&&Date.now()-cached.savedAt<6*60*60*1000&&Array.isArray(cached.results)){
    return cached.results;
   }
  }catch(e){}
- const mentionsEllenabad=/ellenabad|ell(n|a)abad/i.test(normalized);
- const mentionsSirsa=/\\bsirsa\\b/i.test(normalized);
- const center=pickupCoords&&Number.isFinite(Number(pickupCoords.latitude))
-  ?[Number(pickupCoords.latitude),Number(pickupCoords.longitude)]
-  :(mentionsEllenabad?[29.45,74.66]:mentionsSirsa?[29.53,75.02]:[29.49,74.84]);
  const results=[],seen=new Set();
  const add=(p)=>{
   const lat=Number(p.lat),lon=Number(p.lon);
