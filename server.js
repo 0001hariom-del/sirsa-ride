@@ -1658,7 +1658,7 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
   try {
     if (pool) {
       const result = await pool.query(
-        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS total_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
+        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS total_earnings, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified') AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=(NOW() AT TIME ZONE 'Asia/Kolkata')::date),0)::int AS today_earnings, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified') AND date_trunc('month',created_at AT TIME ZONE 'Asia/Kolkata')=date_trunc('month',NOW() AT TIME ZONE 'Asia/Kolkata')),0)::int AS month_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
         [req.driverId]
       );
       const data=result.rows[0];
@@ -1668,11 +1668,16 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
     const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
     const settled=completed.filter(r=>["paid","cash_deposit_verified"].includes(r.payment_status));
     const total=settled.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const todayKey=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const monthKey=todayKey.slice(0,7);
+    const settledForPeriod=settled.filter(r=>r.created_at&&!Number.isNaN(new Date(r.created_at).getTime()));
+    const todayEarnings=settledForPeriod.filter(r=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(r.created_at))===todayKey).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const monthEarnings=settledForPeriod.filter(r=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).format(new Date(r.created_at))===monthKey).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const platform=settled.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
     const own=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId);
     const pending=own.filter(w=>w.status==="pending").reduce((sum,w)=>sum+w.amount,0);
     const withdrawn=own.filter(w=>w.status==="paid").reduce((sum,w)=>sum+w.amount,0);
-    res.json({completed_rides:completed.length,total_earnings:total,platform_commission:platform,pending_withdrawal:pending,withdrawn,available_balance:Math.max(0,total-pending-withdrawn)});
+    res.json({completed_rides:completed.length,total_earnings:total,today_earnings:todayEarnings,month_earnings:monthEarnings,platform_commission:platform,pending_withdrawal:pending,withdrawn,available_balance:Math.max(0,total-pending-withdrawn)});
   } catch(error) {
     console.error(error);
     res.status(500).json({error:"Could not load earnings"});
