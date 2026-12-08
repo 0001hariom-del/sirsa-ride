@@ -33,7 +33,7 @@ const loginAttempts = new Map();
 const bookingRateLimits = new Map();
 
 app.set("trust proxy", 1);
-app.use(express.json({ limit: "18mb" }));
+app.use(express.json({ limit: "18mb", verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 app.use(express.static(path.join(__dirname, "public")));
 
 if (process.env.DATABASE_URL) {
@@ -2502,6 +2502,7 @@ app.post("/api/rides/:id/payment", async (req, res) => {
     const accessToken = String(req.headers["x-booking-token"] || "");
     if (!/^[0-9]+$/.test(rideId)) return res.status(400).json({ error: "Invalid booking ID" });
     if (!["cash", "upi", "card"].includes(method)) return res.status(400).json({ error: "Payment method सही नहीं है।" });
+    if (method === "upi" || method === "card") return res.status(400).json({ error: "Online payment के लिए Secure Checkout इस्तेमाल करें।" });
     if (accessToken.length < 40 || accessToken.length > 100) return res.status(403).json({ error: "Booking access token जरूरी है।" });
     const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
     if (pool && method === "cash") {
@@ -2705,6 +2706,84 @@ app.post("/api/rides/:id/payment/order", async (req, res) => {
     res.status(error.status || 500).json({ error: error.message || "Payment order नहीं बन पाया।" });
   }
 });
+
+// Razorpay server-to-server confirmation. Never trust a customer screenshot or UTR.
+app.post("/api/payments/razorpay/webhook", async (req, res) => {
+  try {
+    const secret = String(process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
+    if (!secret) return res.status(503).json({ error: "Payment webhook अभी configure नहीं है।" });
+    const supplied = String(req.headers["x-razorpay-signature"] || "");
+    const expected = crypto.createHmac("sha256", secret).update(req.rawBody || Buffer.alloc(0)).digest("hex");
+    if (!supplied || !safeEqual(expected, supplied)) return res.status(400).json({ error: "Invalid webhook signature" });
+
+    const event = req.body?.event;
+    if (event !== "payment.captured") return res.json({ ok: true, ignored: true });
+    const payment = req.body?.payload?.payment?.entity;
+    const orderId = String(payment?.order_id || "");
+    const paymentId = String(payment?.id || "");
+    const rideId = String(payment?.notes?.ride_id || "");
+    if (!orderId || !paymentId) return res.status(400).json({ error: "Payment event incomplete" });
+
+    if (pool) {
+      const client = await pool.connect();
+      let settledRideId = null;
+      try {
+        await client.query("BEGIN");
+        const rideResult = await client.query(
+          "SELECT id, fare, COALESCE(customer_payable,fare) AS customer_payable, payment_status, razorpay_payment_id FROM rides WHERE razorpay_order_id=$1 FOR UPDATE",
+          [orderId]
+        );
+        const ride = rideResult.rows[0];
+        if (!ride || (rideId && String(ride.id) !== rideId)) {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: "Booking for payment order not found" });
+        }
+        const expectedAmount = Math.round(Number(ride.customer_payable ?? ride.fare ?? 0) * 100);
+        if (Number(payment.amount) !== expectedAmount || payment.currency !== "INR" || payment.status !== "captured") {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ error: "Captured payment amount or currency mismatch" });
+        }
+        if (ride.payment_status === "paid" && ride.razorpay_payment_id === paymentId) {
+          await client.query("COMMIT");
+          return res.json({ ok: true, already_processed: true });
+        }
+        const updated = await client.query(
+          "UPDATE rides SET payment_status='paid',payment_method='upi',razorpay_payment_id=$2,payment_verified_at=NOW() WHERE id=$1 AND razorpay_order_id=$3 AND payment_status='pending' AND payment_method IN ('upi','card') RETURNING id",
+          [ride.id, paymentId, orderId]
+        );
+        if (!updated.rowCount) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ error: "Booking payment state mismatch" });
+        }
+        settledRideId = String(ride.id);
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
+      await awardReferralForRide(settledRideId).catch(error => console.error("Referral reward after webhook failed:", error));
+      return res.json({ ok: true, payment_status: "paid" });
+    }
+
+    const ride = memoryRides.find(item => String(item.razorpay_order_id || "") === orderId);
+    if (!ride || (rideId && String(ride.id) !== rideId)) return res.status(404).json({ error: "Booking for payment order not found" });
+    const expectedAmount = Math.round(Number(ride.customer_payable ?? ride.fare ?? 0) * 100);
+    if (Number(payment.amount) !== expectedAmount || payment.currency !== "INR" || payment.status !== "captured") return res.status(400).json({ error: "Captured payment amount or currency mismatch" });
+    if (ride.payment_status === "paid" && ride.razorpay_payment_id === paymentId) return res.json({ ok: true, already_processed: true });
+    if (ride.payment_status !== "pending") return res.status(409).json({ error: "Booking payment state mismatch" });
+    ride.payment_status = "paid";
+    ride.payment_method = "upi";
+    ride.razorpay_payment_id = paymentId;
+    ride.payment_verified_at = new Date().toISOString();
+    return res.json({ ok: true, payment_status: "paid" });
+  } catch (error) {
+    console.error("Razorpay webhook processing error:", error.message);
+    return res.status(500).json({ error: "Webhook processing failed" });
+  }
+});
+
 app.post("/api/rides/:id/payment/verify", async (req, res) => {
   try {
     const rideId = String(req.params.id || "");
@@ -2748,6 +2827,7 @@ app.post("/api/rides/:id/payment/verify", async (req, res) => {
         }
       }
     } else { ride.payment_status = "paid"; ride.razorpay_payment_id = paymentId; }
+    await awardReferralForRide(rideId).catch(error => console.error("Referral reward after checkout verification failed:", error));
     res.json({ ok: true, message: "Razorpay payment verify और capture हो गई।", payment_status: "paid" });
   } catch (error) {
     console.error("Razorpay verification error:", error.message);
