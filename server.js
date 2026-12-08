@@ -2433,9 +2433,11 @@ app.post("/api/rides", async (req, res) => {
     const dropoffLocationSource=String(req.body?.dropoff_location_source||"customer_pin").trim().slice(0,40);
     const pickupAccuracyM=req.body?.pickup_accuracy_m==null?null:Number(req.body.pickup_accuracy_m);
     const dropoffAccuracyM=req.body?.dropoff_accuracy_m==null?null:Number(req.body.dropoff_accuracy_m);
+    if((pickupAccuracyM!==null&&(!Number.isFinite(pickupAccuracyM)||pickupAccuracyM<0||pickupAccuracyM>100000))||(dropoffAccuracyM!==null&&(!Number.isFinite(dropoffAccuracyM)||dropoffAccuracyM<0||dropoffAccuracyM>100000)))return res.status(400).json({error:"GPS accuracy value invalid"});
     const dropoffLatitude = req.body?.dropoff_latitude == null || req.body.dropoff_latitude === "" ? null : Number(req.body.dropoff_latitude);
     const dropoffLongitude = req.body?.dropoff_longitude == null || req.body.dropoff_longitude === "" ? null : Number(req.body.dropoff_longitude);
     if (pickupLatitude === null || pickupLongitude === null || dropoffLatitude === null || dropoffLongitude === null || !Number.isFinite(dropoffLatitude) || !Number.isFinite(dropoffLongitude) || dropoffLatitude < -90 || dropoffLatitude > 90 || dropoffLongitude < -180 || dropoffLongitude > 180) return res.status(400).json({ error: "Pickup और Drop दोनों Map पर चुनना जरूरी है।" });
+    if(req.body?.dropoff_confirmed!==true)return res.status(400).json({error:"Drop Location को Confirm करना जरूरी है।"});
     let selectedRoute;
     try{selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude);}
     catch(routeError){console.error("Booking route unavailable:",routeError);return res.status(400).json({error:"इस Pickup और Drop के बीच सड़क का भरोसेमंद Route नहीं मिल पाया। Pin को सड़क के पास चुनें और दोबारा कोशिश करें।"});}
