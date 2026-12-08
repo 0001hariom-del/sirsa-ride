@@ -81,6 +81,7 @@ th{background:#eff6ff}
  <button type="button" data-admin-view="dashboard" class="active">📊 Dashboard</button>
  <button type="button" data-admin-view="rides">🏍️ Rides</button>
  <button type="button" data-admin-view="captains">🤝 Captains</button>
+ <button type="button" data-admin-view="payments">💳 Payments</button>
  <button type="button" data-admin-view="support">🛟 Support</button>
  <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
@@ -133,6 +134,11 @@ th{background:#eff6ff}
 </div>
 </div>
 
+<div class="panel admin-panel hidden" data-admin-panel="payments" style="margin-top:20px">
+ <div class="section-title"><h2>💳 Payment Ledger & Reconciliation</h2><button class="secondary" id="refreshPaymentLedgerBtn">Refresh Ledger</button></div>
+ <p class="small-text">Online Razorpay payments, UPI submissions और Captain Cash Deposit की स्थिति। केवल server-verified payment को Paid माना जाएगा।</p>
+ <div class="table-wrap"><table style="min-width:1100px"><thead><tr><th>Booking</th><th>Date</th><th>Customer</th><th>Captain</th><th>Payable</th><th>Method</th><th>Payment Status</th><th>UTR / Gateway ID</th><th>Verified At</th></tr></thead><tbody id="paymentLedgerBody"><tr><td colspan="9">Loading payment ledger...</td></tr></tbody></table></div>
+</div>
 <div class="panel admin-panel hidden" data-admin-panel="referrals" style="margin-top:20px">
  <div class="section-title"><h2>🎁 Refer & Earn — Admin Report</h2><button class="secondary" id="refreshReferralsBtn">Refresh Referrals</button></div>
  <p class="small-text">हर सफल referral पर ₹50 Sirsa Ride booking-only credit है। Withdrawal नहीं। Reward तभी मान्य होगा जब पहली ride पूरी और payment verified हो।</p>
@@ -388,6 +394,24 @@ function renderDrivers() {
     : '<tr><td colspan="9">No drivers registered yet</td></tr>';
 }
 
+async function loadPaymentLedger(){
+ try{
+  const items=await api("/api/admin/payment-ledger"),host=$("paymentLedgerBody");
+  host.innerHTML="";
+  if(!items.length){host.innerHTML='<tr><td colspan="9">अभी कोई Payment entry नहीं है।</td></tr>';return;}
+  items.forEach(item=>{
+   const tr=document.createElement("tr");
+   const method=String(item.payment_method||"—").toUpperCase();
+   const status=String(item.payment_status||"payment_due").replaceAll("_"," ");
+   const reference=item.razorpay_payment_id||item.payment_reference||"—";
+   const values=["#"+item.id,item.created_at?new Date(item.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—",item.customer_name||"—",item.driver_name||"Unassigned","₹"+Number(item.customer_payable??item.fare??0).toLocaleString("en-IN"),method,status,reference,item.payment_verified_at?new Date(item.payment_verified_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—"];
+   values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"—");tr.appendChild(td);});
+   host.appendChild(tr);
+  });
+ }catch(error){$("paymentLedgerBody").innerHTML='<tr><td colspan="9">'+escapeHTML(error.message)+'</td></tr>';}
+}
+$("refreshPaymentLedgerBtn").addEventListener("click",loadPaymentLedger);
+
 async function loadPaymentVerifications(){
  try{const items=await api("/api/admin/upi-payments"),host=$("upiPaymentsBody");host.innerHTML="";
  if(!items.length){host.innerHTML='<tr><td colspan="7">कोई UPI payment verification pending नहीं है।</td></tr>';return;}
@@ -543,7 +567,7 @@ async function loadDashboard() {
     renderCaptainStats();
     renderDrivers();
     await loadWithdrawals();
-    await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings()]);
+    await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings(),loadPaymentLedger()]);
     await loadSupport();
     await loadSettings();
     await loadReferralReport();
