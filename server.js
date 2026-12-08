@@ -383,7 +383,7 @@ async function initDb() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query(`CREATE INDEX IF NOT EXISTS customer_wallet_phone_idx ON customer_wallet_ledger(customer_phone,created_at DESC)`);
-  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS customer_wallet_one_redemption_per_ride ON customer_wallet_ledger(ride_id,entry_type)");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS customer_wallet_one_redemption_per_ride ON customer_wallet_ledger(ride_id) WHERE entry_type = 'ride_redemption' AND ride_id IS NOT NULL");
   await pool.query(`CREATE TABLE IF NOT EXISTS customer_referral_profiles (
     customer_phone TEXT PRIMARY KEY,
     referral_code TEXT NOT NULL UNIQUE,
