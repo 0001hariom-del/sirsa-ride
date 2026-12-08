@@ -1190,12 +1190,12 @@ function transliterateHindiToLatin(input){
 function mapRateLimit(map,ip,max){const now=Date.now(),entry=map.get(ip);if(!entry||now-entry.started>=60000){map.set(ip,{started:now,count:1});return true;}entry.count++;return entry.count<=max;}
 async function fetchMapSearch(query,lat,lon){
  const key=String(query).toLowerCase()+"|"+Number(lat).toFixed(2)+"|"+Number(lon).toFixed(2);
- if(process.env.GEOAPIFY_API_KEY){
+ if(process.env.GEOAPIFY_API_KEY){try{
   const latin=transliterateHindiToLatin(query),queries=[query];if(latin&&latin.toLowerCase()!==query.toLowerCase())queries.push(latin);
   const request=async text=>{const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(text)+"&format=json&limit=10&filter=countrycode:in&bias=proximity:"+lon+","+lat+"&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const response=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!response.ok)throw new Error("Geoapify search "+response.status);return response.json();};
   let data=await request(queries[0]);if(!(data.results||[]).length&&queries[1])data=await request(queries[1]);
   return (data.results||[]).map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:p.formatted||[p.name,p.address_line1,p.street,p.suburb,p.city,p.state,p.postcode,p.country].filter(Boolean).join(", "),name:p.name||p.address_line1||"",type:p.result_type||p.datasource?.raw?.amenity||p.datasource?.raw?.shop||"place",place_id:p.place_id||null,source:"Geoapify"})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
- }
+ }catch(error){console.warn("Geoapify autocomplete fallback to Photon:",error.message);}}
  const queries=[query];const latin=transliterateHindiToLatin(query);if(latin&&latin.toLowerCase()!==query.toLowerCase())queries.push(latin);
  const uniqueQueries=[...new Set(queries)].slice(0,2);
  const batches=await Promise.all(uniqueQueries.map(async q=>{
@@ -1207,11 +1207,11 @@ async function fetchMapSearch(query,lat,lon){
  return results.slice(0,20);
 }
 async function fetchMapReverse(lat,lon){
- if(process.env.GEOAPIFY_API_KEY){const url="https://api.geoapify.com/v1/geocode/reverse?lat="+lat+"&lon="+lon+"&format=json&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Geoapify reverse "+r.status);const d=await r.json(),p=d.results?.[0];if(!p)throw new Error("No address found");return {lat,lon,place_name:p.name||p.address_line1||"",complete_address:p.formatted||"",source:"Geoapify",accuracy_m:null};}
+ if(process.env.GEOAPIFY_API_KEY){try{const url="https://api.geoapify.com/v1/geocode/reverse?lat="+lat+"&lon="+lon+"&format=json&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Geoapify reverse "+r.status);const d=await r.json(),p=d.results?.[0];if(!p)throw new Error("No address found");return {lat,lon,place_name:p.name||p.address_line1||"",complete_address:p.formatted||"",source:"Geoapify",accuracy_m:null};}
  const url="https://photon.komoot.io/reverse?lat="+lat+"&lon="+lon+"&lang=en";const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Photon reverse "+r.status);const d=await r.json(),p=d.features?.[0]?.properties;if(!p)throw new Error("No address found");const address=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ");if(!address)throw new Error("No address found");return {lat,lon,place_name:p.name||p.street||"",complete_address:address,source:"OpenStreetMap",accuracy_m:null};
 }
 async function fetchRoadRoute(fromLat,fromLon,toLat,toLon){
- if(process.env.GEOAPIFY_API_KEY){const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode=drive&type=short&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Geoapify routing "+r.status);const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No drivable route");return {distance_m:distance,duration_s:Number(f.properties.time)||null,geometry:f.geometry,source:"Geoapify"};}
+ if(process.env.GEOAPIFY_API_KEY){try{const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode=drive&type=short&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Geoapify routing "+r.status);const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No drivable route");return {distance_m:distance,duration_s:Number(f.properties.time)||null,geometry:f.geometry,source:"Geoapify"};}
  const url="https://router.project-osrm.org/route/v1/driving/"+fromLon+","+fromLat+";"+toLon+","+toLat+"?alternatives=true&overview=full&geometries=geojson&steps=false";const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("OSRM routing "+r.status);const d=await r.json(),routes=(d.routes||[]).filter(x=>Number.isFinite(Number(x.distance))&&x.distance>0).sort((a,b)=>a.distance-b.distance);if(d.code!=="Ok"||!routes.length)throw new Error("No drivable route");const x=routes[0];return {distance_m:Number(x.distance),duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"};
 }
 app.get("/api/maps/search",async(req,res)=>{
@@ -1224,7 +1224,7 @@ app.get("/api/maps/search",async(req,res)=>{
   if(pool&&!process.env.GEOAPIFY_API_KEY){const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
   const results=await fetchMapSearch(query,centerLat,centerLon);
   if(pool&&!process.env.GEOAPIFY_API_KEY)await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);
-  return res.json({results,cached:false,source:process.env.GEOAPIFY_API_KEY?"Geoapify":"OpenStreetMap"});
+  return res.json({results,cached:false,source:results[0]?.source||"OpenStreetMap"});
  }catch(error){console.error("Map search error:",error);return res.status(502).json({error:"Map search अभी उपलब्ध नहीं है। नेटवर्क जाँचकर दोबारा कोशिश करें।"});}
 });
 app.get("/api/maps/nearby",async(req,res)=>{
