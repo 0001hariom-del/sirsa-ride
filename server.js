@@ -356,6 +356,7 @@ async function initDb() {
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id=1), settings JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS map_search_cache (query_key TEXT PRIMARY KEY, results JSONB NOT NULL DEFAULT '[]'::jsonb, fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
   await pool.query("ALTER TABLE rides ALTER COLUMN fare SET DEFAULT 0");
   await pool.query("UPDATE app_settings SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{base_fare}','0'::jsonb,true),updated_at=NOW() WHERE id=1 AND COALESCE(settings->>'base_fare','0') <> '0'");
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
@@ -1137,6 +1138,40 @@ app.get("/api/public/firebase-config",(_req,res)=>{
 app.get("/api/public/settings",async(_req,res)=>{
   try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,auto_enabled:x.auto_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.bike_per_km_fare??10),bike_per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),auto_per_km_fare:Number(x.auto_per_km_fare??12),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
+});
+app.get("/api/maps/search",async(req,res)=>{
+  const query=String(req.query.q||"").trim().replace(/\s+/g," ");
+  if(query.length<2||query.length>80)return res.status(400).json({error:"Search text 2 से 80 characters का होना चाहिए।"});
+  const lat=Number(req.query.lat),lon=Number(req.query.lon);
+  const validCenter=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=29.30&&lat<=29.68&&lon>=74.55&&lon<=75.15;
+  const centerLat=validCenter?lat:29.49,centerLon=validCenter?lon:74.84;
+  const key=query.toLowerCase()+"|"+centerLat.toFixed(2)+"|"+centerLon.toFixed(2);
+  try{
+    if(pool){
+      const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);
+      if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"Sirsa Ride map cache"});
+    }
+    const url="https://photon.komoot.io/api/?limit=25&lang=en&lat="+centerLat+"&lon="+centerLon+"&bbox=74.55,29.30,75.15,29.68&q="+encodeURIComponent(query);
+    const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(6500)});
+    if(!response.ok)throw new Error("Map provider returned "+response.status);
+    const data=await response.json();
+    const seen=new Set();
+    const results=(data.features||[]).map(feature=>{
+      const p=feature.properties||{},coords=feature.geometry?.coordinates||[];
+      const pointLat=Number(coords[1]),pointLon=Number(coords[0]);
+      const locality=p.city||p.town||p.village||p.suburb||p.neighbourhood||"";
+      const parts=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,locality,p.county||p.district,p.state].filter(Boolean).map(x=>String(x).trim()).filter((x,i,a)=>a.indexOf(x)===i);
+      return {lat:pointLat,lon:pointLon,display_name:parts.join(", ")||"Location",type:p.osm_value||p.type||p.osm_key||"place",importance:Number(p.importance||0),source:"OpenStreetMap"};
+    }).filter(p=>{
+      if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||p.lat<29.30||p.lat>29.68||p.lon<74.55||p.lon>75.15)return false;
+      const id=p.lat.toFixed(5)+","+p.lon.toFixed(5);if(seen.has(id))return false;seen.add(id);return true;
+    }).slice(0,20);
+    if(pool)await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);
+    return res.json({results,cached:false,source:"OpenStreetMap"});
+  }catch(error){
+    console.error("Map search error:",error);
+    return res.status(502).json({error:"Map search फिलहाल उपलब्ध नहीं है।"});
+  }
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
   try{return res.json(await readAppSettings());}
