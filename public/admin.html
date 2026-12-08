@@ -234,9 +234,11 @@ td a{color:#1d5a99;font-weight:750}
  <p class="small-text">इन settings का असर नई bookings पर होगा। पुरानी bookings का fare नहीं बदलेगा। Commission Captain को नहीं दिखाया जाता।</p>
  <form id="settingsForm">
   <label><input id="settingBikeEnabled" type="checkbox" style="width:auto;margin-right:8px">Bike Taxi Service चालू</label>
+  <label><input id="settingAutoEnabled" type="checkbox" style="width:auto;margin-right:8px">Auto Service चालू</label>
   <label><input id="settingParcelEnabled" type="checkbox" style="width:auto;margin-right:8px">Parcel Service चालू</label>
   <div class="driver-form">
-   <div><label>प्रति KM किराया (₹)</label><input id="settingPerKm" type="number" min="1" max="10000" required></div>
+   <div><label>Bike Fare (₹ / KM)</label><input id="settingBikePerKm" type="number" min="0" max="10000" required></div>
+   <div><label>Auto Fare (₹ / KM)</label><input id="settingAutoPerKm" type="number" min="0" max="10000" required></div>
    <div><label>Platform Commission</label><input value="15%" disabled></div>
   </div>
   <label>Service Areas (comma separated)</label><input id="settingAreas" type="text" placeholder="Sirsa, Ellenabad" required>
@@ -543,8 +545,9 @@ async function loadWithdrawals(){
 async function loadSettings(){
  try{
   const x=await api("/api/admin/settings");
-  $("settingBikeEnabled").checked=!!x.bike_enabled;$("settingParcelEnabled").checked=!!x.parcel_enabled;
-  $("settingPerKm").value=x.per_km_fare??5;
+  $("settingBikeEnabled").checked=!!x.bike_enabled; $("settingAutoEnabled").checked=x.auto_enabled!==false; $("settingParcelEnabled").checked=!!x.parcel_enabled;
+  $("settingBikePerKm").value=x.bike_per_km_fare??x.per_km_fare??10;
+  $("settingAutoPerKm").value=x.auto_per_km_fare??12;
   $("settingAreas").value=(x.service_areas||["Sirsa","Ellenabad"]).join(", ");
   $("settingsMessage").textContent="Settings loaded.";
  }catch(e){$("settingsMessage").textContent=e.message;}
@@ -553,7 +556,7 @@ $("settingsForm").addEventListener("submit",async event=>{
  event.preventDefault();const button=$("saveSettingsBtn");button.disabled=true;
  $("settingsMessage").textContent="Saving settings...";
  try{
-  const body={bike_enabled:$("settingBikeEnabled").checked,parcel_enabled:$("settingParcelEnabled").checked,base_fare:0,per_km_fare:Number($("settingPerKm").value),platform_commission_percent:15,service_areas:$("settingAreas").value};
+  const body={bike_enabled:$("settingBikeEnabled").checked,auto_enabled:$("settingAutoEnabled").checked,parcel_enabled:$("settingParcelEnabled").checked,base_fare:0,per_km_fare:Number($("settingBikePerKm").value),bike_per_km_fare:Number($("settingBikePerKm").value),auto_per_km_fare:Number($("settingAutoPerKm").value),platform_commission_percent:15,service_areas:$("settingAreas").value};
   const result=await api("/api/admin/settings",{method:"PATCH",body:JSON.stringify(body)});
   $("settingsMessage").textContent="Settings save हो गईं। नई bookings पर लागू होंगी।";
   $("settingAreas").value=result.settings.service_areas.join(", ");
