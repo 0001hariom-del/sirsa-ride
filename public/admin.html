@@ -41,6 +41,72 @@ th{background:#eff6ff}
 .admin-panel.hidden{display:none}
 </style>
 <link rel="stylesheet" href="/theme.css">
+<style id="sirsa-admin-premium">
+:root{--adm-navy:#102344;--adm-blue:#1d4777;--adm-orange:#f28a2d;--adm-ink:#17243b;--adm-muted:#718097;--adm-line:#e5eaf1;--adm-bg:#f3f6fa}
+html{scroll-behavior:smooth}
+body{background:var(--adm-bg);color:var(--adm-ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+header{position:relative;background:linear-gradient(112deg,#0d1d39,#17385f 68%,#244d79);padding:22px max(18px,calc((100vw - 1360px)/2));box-shadow:0 8px 25px #0c1b3426}
+header h2{font-size:clamp(21px,3vw,30px);font-weight:900;letter-spacing:.2px}
+header p{margin:7px 0 0;color:#d6e2f0;font-size:13px}
+main{max-width:1440px;margin:24px auto;padding:0 18px 70px}
+.panel,.card{border:1px solid var(--adm-line);border-radius:19px;background:#fff;box-shadow:0 8px 26px #142b5009}
+.panel{padding:22px;margin-bottom:18px}
+.card{padding:18px}
+.cards{gap:13px}
+.cards .card{border-radius:16px;min-width:0;transition:transform .18s,box-shadow .18s}
+.cards .card:hover{transform:translateY(-2px);box-shadow:0 12px 26px #142b5012}
+.cards .card small{display:block;color:var(--adm-muted);font-size:11px;font-weight:750;line-height:1.45}
+.cards .card h2{color:var(--adm-navy);font-size:clamp(22px,2.2vw,29px);font-weight:900;letter-spacing:-.5px;overflow-wrap:anywhere}
+.admin-nav{position:sticky;top:0;display:flex;align-items:center;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:10px;margin:14px 0 18px;background:#ffffffed;border:1px solid #e4eaf1;border-radius:16px;box-shadow:0 7px 22px #142b500c;backdrop-filter:blur(14px)}
+.admin-nav button{flex:0 0 auto;min-width:112px;min-height:43px;border:1px solid #e3e9f1;border-radius:12px;background:#f4f7fb;color:#53627a;font-size:12px;font-weight:850;box-shadow:none;white-space:nowrap;transition:background .16s,color .16s,transform .16s}
+.admin-nav button:hover{transform:translateY(-1px);background:#eaf0f8}
+.admin-nav button.active{background:var(--adm-navy);border-color:var(--adm-navy);color:#fff;box-shadow:0 5px 13px #17385f2b}
+.panel h2{color:var(--adm-navy);font-size:clamp(17px,2vw,21px);font-weight:900;letter-spacing:-.25px}
+.panel h3{color:var(--adm-navy);font-size:16px;font-weight:850}
+.section-title{margin-bottom:8px}
+.small-text{color:var(--adm-muted);font-size:12px;line-height:1.65}
+button{min-height:40px;border-radius:11px;padding:10px 14px;background:linear-gradient(110deg,#e97816,#ffa13f);color:#fff;font-size:12px;font-weight:850;box-shadow:0 4px 12px #f078121c;transition:transform .15s,filter .15s}
+button:hover{filter:brightness(1.03);transform:translateY(-1px)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;box-shadow:none;transform:none}
+button.secondary{background:#edf2f8;border:1px solid #e1e8f0;color:#40516a;box-shadow:none}
+button.danger{background:#fff0ed;border:1px solid #f4d2cc;color:#b93828;box-shadow:none}
+button.success{background:linear-gradient(110deg,#16834a,#2eaa6a);color:#fff}
+input:not([type=checkbox]):not([type=radio]),select,textarea{min-height:44px;border:1px solid #dfe6ef;border-radius:11px;background:#fbfcfe;padding:11px 13px;color:var(--adm-ink);font:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#f29a4d;box-shadow:0 0 0 4px #ff92231b}
+input[type=checkbox]{accent-color:var(--adm-orange)}
+.driver-form{gap:12px}
+.table-wrap{border:1px solid #edf0f4;border-radius:13px;background:#fff}
+table{min-width:850px;border-collapse:separate;border-spacing:0}
+th,td{padding:13px 12px;border-bottom:1px solid #edf0f4;font-size:12px;line-height:1.5}
+th{position:sticky;top:0;background:#f4f7fb;color:#52627a;font-size:11px;font-weight:900;letter-spacing:.25px;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#fbfcfe}
+td{color:#34445c}
+td a{color:#1d5a99;font-weight:750}
+.status{font-weight:850}
+#loginPanel{max-width:480px;margin:42px auto;padding:28px}
+#loginPanel h2:before{content:"🏍️ SIRSA RIDE  /  ";color:var(--adm-orange);font-size:11px;letter-spacing:1px;display:block;margin-bottom:10px}
+#loginForm button{min-width:130px}
+.form-message{font-size:12px;font-weight:750}
+#updatedAt{font-size:11px;color:var(--adm-muted)}
+.admin-panel{animation:adminIn .18s ease-out}
+.admin-panel.hidden{display:none!important}
+@keyframes adminIn{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(max-width:700px){
+ main{margin:14px auto;padding:0 10px 50px}
+ header{padding:18px 14px}
+ .panel{padding:15px;border-radius:16px}
+ .admin-nav{top:0;margin:10px -2px 14px;padding:8px;border-radius:13px}
+ .admin-nav button{min-width:102px;min-height:40px;padding:9px 11px}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .cards .card{padding:13px}
+ .section-title{align-items:flex-start}
+ .section-title button{min-height:36px}
+ #loginPanel{margin:22px auto;padding:21px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.admin-panel{animation:none}button,.cards .card{transition:none}}
+</style>
 </head>
 <body>
 <header>
@@ -56,7 +122,7 @@ th{background:#eff6ff}
       <button type="button" class="secondary" id="closeCaptainHistory">Close Details</button>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Booking ID</th><th>Customer / Mobile</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Date</th><th>Month</th><th>Time</th><th>Payment Mode</th><th>Payment Status</th><th>GPS</th></tr></thead>
+      <thead><tr><th>Booking ID</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Date</th><th>Month</th><th>Time</th><th>Payment Mode</th><th>Payment Status</th><th>GPS</th></tr></thead>
       <tbody id="captainHistoryBody"><tr><td colspan="13">Select a Captain to view rides.</td></tr></tbody>
     </table></div>
   </div>
@@ -199,15 +265,11 @@ th{background:#eff6ff}
 <div class="table-wrap"><table><thead><tr><th>Deposit</th><th>Booking</th><th>Captain</th><th>Amount</th><th>UTR</th><th>Status</th><th>Action</th></tr></thead><tbody id="cashDepositsBody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
 </div>
 <div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
-<div class="section-title">
-<div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
 <div class="section-title"><h2>⭐ Customer Ratings & Feedback</h2><button class="secondary" id="refreshRatingsBtn">Refresh Ratings</button></div>
 <p class="small-text">Customers द्वारा completed Ride के बाद दी गई Rating और Feedback।</p>
 <div class="table-wrap"><table style="min-width:760px"><thead><tr><th>Booking</th><th>Captain</th><th>Rating</th><th>Customer Feedback</th><th>Submitted</th></tr></thead><tbody id="ratingsBody"><tr><td colspan="5">Loading ratings...</td></tr></tbody></table></div>
 </div>
-<h2>Driver Management</h2>
-<button id="refreshDriversBtn" class="secondary">Refresh Drivers</button>
-</div>
+<div class="section-title" style="margin:24px 0 12px"><div><h2>🛵 Captain & Driver Management</h2><p class="small-text">Captain accounts, KYC documents, availability और login access manage करें।</p></div><button id="refreshDriversBtn" class="secondary">Refresh Captains</button></div>
 
 <h3>Add New Driver</h3>
 <form id="driverForm">
@@ -337,7 +399,7 @@ async function showCaptainRideHistory(captainId){
       return `
       <tr>
         <td>#${escapeHTML(ride.id)}</td>
-        <td>${escapeHTML(ride.customer_name||"—")}<br><a href="tel:${escapeHTML(ride.customer_phone||"")}">${escapeHTML(ride.customer_phone||"Number unavailable")}</a></td>
+        <td>${escapeHTML(ride.customer_name||"—")}</td>
         <td>${escapeHTML(ride.pickup||"—")}</td>
         <td>${escapeHTML(ride.dropoff||"—")}</td>
         <td>${Number(ride.route_distance_km||0).toFixed(2)} km</td>
