@@ -52,7 +52,8 @@ test("rejects stale, future, offline, unapproved, inactive and non-bike captains
     driver(3, 29.535, 75.031, { is_online: false }),
     driver(4, 29.535, 75.031, { kyc_status: "pending" }),
     driver(5, 29.535, 75.031, { status: "inactive" }),
-    driver(6, 29.535, 75.031, { vehicle_type: "Car" })
+    driver(6, 29.535, 75.031, { vehicle_type: "Car" }),
+    driver(7, null, null)
   ];
   assert.equal(selectNearestEligibleDriver({
     pickupLatitude: 29.534, pickupLongitude: 75.03, candidates, nowMs: now
