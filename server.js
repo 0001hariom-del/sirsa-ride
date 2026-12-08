@@ -25,7 +25,7 @@ let memoryRides = [];
 let memoryDrivers = [];
 let memoryWithdrawals = [];
 let memorySupportTickets = [];
-let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:0, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
+let memoryAppSettings = { bike_enabled:true, auto_enabled:true, parcel_enabled:true, base_fare:0, per_km_fare:10, bike_per_km_fare:10, auto_per_km_fare:12, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
 const memoryRideRatings = new Map();
 
@@ -323,6 +323,7 @@ async function initDb() {
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_longitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_distance_km DOUBLE PRECISION`);
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS ride_vehicle_type TEXT NOT NULL DEFAULT 'bike'");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_category TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_weight_kg NUMERIC(7,2)");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_dimensions TEXT");
@@ -1131,7 +1132,7 @@ app.get("/api/public/firebase-config",(_req,res)=>{
   } catch(_error) { return res.json({enabled:false}); }
 });
 app.get("/api/public/settings",async(_req,res)=>{
-  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.per_km_fare??5),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
+  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,auto_enabled:x.auto_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),bike_per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),auto_per_km_fare:Number(x.auto_per_km_fare??12),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
@@ -1142,8 +1143,9 @@ app.patch("/api/admin/settings",requireAdmin,async(req,res)=>{
   const body=req.body||{};
   const next={...await readAppSettings()};
   if(body.bike_enabled!==undefined){if(typeof body.bike_enabled!=="boolean")return res.status(400).json({error:"Bike service setting invalid"});next.bike_enabled=body.bike_enabled;}
+  if(body.auto_enabled!==undefined){if(typeof body.auto_enabled!=="boolean")return res.status(400).json({error:"Auto service setting invalid"});next.auto_enabled=body.auto_enabled;}
   if(body.parcel_enabled!==undefined){if(typeof body.parcel_enabled!=="boolean")return res.status(400).json({error:"Parcel service setting invalid"});next.parcel_enabled=body.parcel_enabled;}
-  for(const key of ["base_fare","per_km_fare"]){
+  for(const key of ["base_fare","per_km_fare","bike_per_km_fare","auto_per_km_fare"]){
     if(body[key]!==undefined){const n=Number(body[key]);if(!Number.isFinite(n)||n<0||n>10000)return res.status(400).json({error:"Fare 0 से 10000 के बीच रखें।"});next[key]=Math.round(n);}
   }
   if(body.platform_commission_percent!==undefined&&Number(body.platform_commission_percent)!==15)return res.status(400).json({error:"Platform commission अभी 15% पर निर्धारित है।"});
@@ -2226,6 +2228,8 @@ app.post("/api/rides", async (req, res) => {
     const pickup = String(req.body?.pickup || "").trim();
     const dropoff = String(req.body?.dropoff || "").trim();
     const serviceType = String(req.body?.service_type || "ride");
+    const rideVehicleType = String(req.body?.ride_vehicle_type || "bike").toLowerCase();
+    if (serviceType === "ride" && !["bike","auto"].includes(rideVehicleType)) return res.status(400).json({error:"Bike या Auto चुनें।"});
     const packageCategory = req.body?.package_category ? String(req.body.package_category) : null;
     const packageWeight = req.body?.package_weight_kg == null || req.body.package_weight_kg === "" ? null : Number(req.body.package_weight_kg);
     const packageDimensions = String(req.body?.package_dimensions || "").trim().slice(0, 80);
@@ -2236,7 +2240,8 @@ app.post("/api/rides", async (req, res) => {
     const deliveryStops = Array.isArray(req.body?.delivery_stops) ? req.body.delivery_stops.map(x => String(x || "").trim()).filter(Boolean).slice(0, 5) : [];
     if (!["ride", "parcel"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
     const activeSettings=await readAppSettings();
-    if(serviceType==="ride"&&!activeSettings.bike_enabled)return res.status(403).json({error:"Bike Taxi service फिलहाल बंद है।"});
+    if(serviceType==="ride"&&rideVehicleType==="bike"&&activeSettings.bike_enabled===false)return res.status(403).json({error:"Bike Taxi service फिलहाल बंद है।"});
+    if(serviceType==="ride"&&rideVehicleType==="auto"&&activeSettings.auto_enabled===false)return res.status(403).json({error:"Auto service फिलहाल बंद है।"});
     if(serviceType==="parcel"&&!activeSettings.parcel_enabled)return res.status(403).json({error:"Parcel service फिलहाल बंद है।"});
     if (serviceType === "parcel") {
       if (!["documents", "food", "electronics", "fragile", "general", "other"].includes(packageCategory)) return res.status(400).json({ error: "Parcel category चुनें" });
@@ -2307,7 +2312,8 @@ app.post("/api/rides", async (req, res) => {
     const distanceMeters = routeData?.routes?.[0]?.distance;
     if (routeData.code !== "Ok" || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return res.status(400).json({ error: "इस Pickup और Drop के बीच सड़क का Route नहीं मिला।" });
     const routeDistanceKm = distanceMeters / 1000;
-    const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * Number(activeSettings.per_km_fare ?? 5);
+    const fareRate = serviceType === "ride" ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? activeSettings.per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
+    const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * fareRate;
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
     let walletCreditUsed = 0;
@@ -2330,6 +2336,7 @@ app.post("/api/rides", async (req, res) => {
            dropoff_longitude,
            route_distance_km,
            service_type,
+           ride_vehicle_type,
            package_category,
            package_weight_kg,
            package_dimensions,
@@ -2339,7 +2346,7 @@ app.post("/api/rides", async (req, res) => {
            delivery_instructions,
            is_fragile
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
          RETURNING *`,
         [
           customerName,
@@ -2353,6 +2360,7 @@ app.post("/api/rides", async (req, res) => {
           dropoffLongitude,
           routeDistanceKm,
           serviceType,
+          serviceType === "ride" ? rideVehicleType : "bike",
           serviceType === "parcel" ? packageCategory : null,
           serviceType === "parcel" ? packageWeight : null,
           serviceType === "parcel" ? packageDimensions : null,
@@ -2412,6 +2420,7 @@ app.post("/api/rides", async (req, res) => {
         dropoff_longitude: dropoffLongitude,
         route_distance_km: routeDistanceKm,
         service_type: serviceType,
+        ride_vehicle_type: serviceType === "ride" ? rideVehicleType : "bike",
         package_category: serviceType === "parcel" ? packageCategory : null,
         package_weight_kg: serviceType === "parcel" ? packageWeight : null,
         package_dimensions: serviceType === "parcel" ? packageDimensions : null,
@@ -2433,7 +2442,7 @@ app.post("/api/rides", async (req, res) => {
     // Return the latest dispatch result so the customer immediately sees the offered driver.
     ride = await dispatchRide(ride.id) || ride;
 
-    res.status(201).json({ ...ride, fare: calculatedFare, wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
+    res.status(201).json({ ...ride, fare: calculatedFare, fare_rate_per_km: fareRate, ride_vehicle_type: serviceType === "ride" ? rideVehicleType : "bike", wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
     console.error(error);
     res.status(error.status || 500).json({
