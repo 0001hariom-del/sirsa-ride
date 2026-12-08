@@ -2388,16 +2388,22 @@ app.post("/api/rides", async (req, res) => {
       });
     }
 
+    const pickupPlaceName=String(req.body?.pickup_place_name||"").trim().slice(0,180);
+    const pickupCompleteAddress=String(req.body?.pickup_complete_address||pickup).trim().slice(0,500);
+    const pickupLocationSource=String(req.body?.pickup_location_source||"customer_pin").trim().slice(0,40);
+    const dropoffPlaceName=String(req.body?.dropoff_place_name||"").trim().slice(0,180);
+    const dropoffCompleteAddress=String(req.body?.dropoff_complete_address||dropoff).trim().slice(0,500);
+    const dropoffLocationSource=String(req.body?.dropoff_location_source||"customer_pin").trim().slice(0,40);
+    const pickupAccuracyM=req.body?.pickup_accuracy_m==null?null:Number(req.body.pickup_accuracy_m);
+    const dropoffAccuracyM=req.body?.dropoff_accuracy_m==null?null:Number(req.body.dropoff_accuracy_m);
     const dropoffLatitude = req.body?.dropoff_latitude == null || req.body.dropoff_latitude === "" ? null : Number(req.body.dropoff_latitude);
     const dropoffLongitude = req.body?.dropoff_longitude == null || req.body.dropoff_longitude === "" ? null : Number(req.body.dropoff_longitude);
     if (pickupLatitude === null || pickupLongitude === null || dropoffLatitude === null || dropoffLongitude === null || !Number.isFinite(dropoffLatitude) || !Number.isFinite(dropoffLongitude) || dropoffLatitude < -90 || dropoffLatitude > 90 || dropoffLongitude < -180 || dropoffLongitude > 180) return res.status(400).json({ error: "Pickup और Drop दोनों Map पर चुनना जरूरी है।" });
-    const routeUrl = `https://router.project-osrm.org/route/v1/driving/${pickupLongitude},${pickupLatitude};${dropoffLongitude},${dropoffLatitude}?overview=false`;
-    const routeResponse = await fetch(routeUrl, { signal: AbortSignal.timeout(10000) });
-    if (!routeResponse.ok) throw new Error("Route service unavailable");
-    const routeData = await routeResponse.json();
-    const distanceMeters = routeData?.routes?.[0]?.distance;
-    if (routeData.code !== "Ok" || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return res.status(400).json({ error: "इस Pickup और Drop के बीच सड़क का Route नहीं मिला।" });
-    const routeDistanceKm = distanceMeters / 1000;
+    let selectedRoute;
+    try{selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude);}
+    catch(routeError){console.error("Booking route unavailable:",routeError);return res.status(400).json({error:"इस Pickup और Drop के बीच सड़क का भरोसेमंद Route नहीं मिल पाया। Pin को सड़क के पास चुनें और दोबारा कोशिश करें।"});}
+    const distanceMeters=selectedRoute.distance_m;
+    const routeDistanceKm=distanceMeters/1000;
     const fareRate = serviceType === "ride" ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
     const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * fareRate;
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
@@ -2430,9 +2436,16 @@ app.post("/api/rides", async (req, res) => {
            receiver_phone,
            delivery_stops,
            delivery_instructions,
-           is_fragile
+           is_fragile,
+           pickup_place_name,
+           pickup_complete_address,
+           pickup_location_source,
+           dropoff_place_name,
+           dropoff_complete_address,
+           dropoff_location_source,
+           route_geometry
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
          RETURNING *`,
         [
           customerName,
@@ -2454,7 +2467,14 @@ app.post("/api/rides", async (req, res) => {
           serviceType === "parcel" ? receiverPhone : null,
           JSON.stringify(serviceType === "parcel" ? deliveryStops : []),
           serviceType === "parcel" ? deliveryInstructions : null,
-          serviceType === "parcel" && isFragile
+          serviceType === "parcel" && isFragile,
+          pickupPlaceName,
+          pickupCompleteAddress,
+          pickupLocationSource,
+          dropoffPlaceName,
+          dropoffCompleteAddress,
+          dropoffLocationSource,
+          JSON.stringify(selectedRoute.geometry||null)
         ]
       );
 
@@ -2462,6 +2482,12 @@ app.post("/api/rides", async (req, res) => {
       await pool.query(
         "INSERT INTO ride_customer_tokens (ride_id, token_hash) VALUES ($1,$2)",
         [ride.id, customerTokenHash]
+      );
+      await pool.query(
+        `INSERT INTO customer_location_history(ride_id,customer_phone,location_role,place_name,complete_address,latitude,longitude,source,accuracy_m)
+         VALUES($1,$2,'pickup',$3,$4,$5,$6,$7,$8),($1,$2,'dropoff',$9,$10,$11,$12,$13,$14)
+         ON CONFLICT(ride_id,location_role) DO UPDATE SET place_name=EXCLUDED.place_name,complete_address=EXCLUDED.complete_address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,source=EXCLUDED.source,accuracy_m=EXCLUDED.accuracy_m,selected_at=NOW()`,
+        [ride.id,customerPhone,pickupPlaceName,pickupCompleteAddress,pickupLatitude,pickupLongitude,pickupLocationSource,pickupAccuracyM,dropoffPlaceName,dropoffCompleteAddress,dropoffLatitude,dropoffLongitude,dropoffLocationSource,dropoffAccuracyM]
       );
       if (useReferralWallet) {
         const walletClient = await pool.connect();
