@@ -1,0 +1,144 @@
+name: Build Sirsa Ride Play Store Releases
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app_id: com.sirsaride.customer
+            app_name: Sirsa Ride
+            start_url: https://sirsa-ride-1.onrender.com
+            artifact_name: Sirsa-Ride-Customer-AAB
+          - app_id: com.sirsaride.captain
+            app_name: Sirsa Captain
+            start_url: https://sirsa-ride-1.onrender.com/driver.html
+            artifact_name: Sirsa-Ride-Captain-AAB
+    steps:
+      - name: Require Android upload-key secrets
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE" || (echo "Missing ANDROID_KEYSTORE_BASE64" && exit 1)
+          test -n "$STORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD" && exit 1)
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Configure app entry point
+        env:
+          APP_ID: ${{ matrix.app_id }}
+          APP_NAME: ${{ matrix.app_name }}
+          START_URL: ${{ matrix.start_url }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          config = {
+            "appId": os.environ["APP_ID"],
+            "appName": os.environ["APP_NAME"],
+            "webDir": "www",
+            "server": {
+              "url": os.environ["START_URL"],
+              "cleartext": False,
+              "allowNavigation": ["sirsa-ride-1.onrender.com"]
+            }
+          }
+          with open("capacitor.config.json", "w") as f:
+            json.dump(config, f, indent=2)
+          PY
+
+      - name: Install Capacitor tooling
+        run: |
+          npm install
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-community/speech-recognition@7.0.1
+
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Add Android permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permissions = '''    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+          '''
+          if "android.permission.ACCESS_COARSE_LOCATION" not in content:
+              content = content.replace("    <application", permissions + "\\n    <application", 1)
+          manifest.write_text(content)
+          PY
+
+      - name: Configure Play upload-key signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/sirsa-upload-key.jks"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          if "signingConfigs" not in s:
+              block = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              """
+              s = s.replace("    buildTypes {", block + "\\n    buildTypes {", 1)
+          if "signingConfig signingConfigs.release" not in s:
+              s = s.replace("        release {", "        release {\\n            signingConfig signingConfigs.release", 1)
+          p.write_text(s)
+          PY
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/sirsa-upload-key.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed Play Store App Bundle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease
+
+      - name: Upload signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
