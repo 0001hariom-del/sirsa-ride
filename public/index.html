@@ -893,18 +893,14 @@ async function geocodeAddress(query,seq,isPickup){
   const label=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,locality,p.county||p.district,p.state].filter(Boolean).map(x=>String(x).trim()).filter((x,i,a)=>a.indexOf(x)===i).join(", ")||p.display_name||"Location";
   results.push({lat,lon,display_name:label,type:p.osm_value||p.type||p.category||p.class||"place",importance:Number(p.importance||p.score||0),source:p.source||"OpenStreetMap",city:String(locality),name:String(p.name||"")});
  };
- // Photon returns POIs, shops, restaurants, wards, streets and addresses from OpenStreetMap.
- const photonUrl="https://photon.komoot.io/api/?limit=25&lang=en&lat="+center[0]+"&lon="+center[1]+"&bbox=74.55,29.30,75.15,29.68&q="+encodeURIComponent(raw);
+ // Sirsa Ride server checks its PostgreSQL map cache first, then fetches current POIs.
  try{
-  const response=await fetch(photonUrl,{headers:{Accept:"application/json"},cache:"default"});
-  if(response.ok){
-   const data=await response.json();
-   for(const feature of(data.features||[])){
-    const p=feature.properties||{},coords=feature.geometry?.coordinates||[];
-    add({lat:coords[1],lon:coords[0],name:p.name,housenumber:p.housenumber,street:p.street,neighbourhood:p.neighbourhood,suburb:p.suburb,quarter:p.locality,city:p.city||p.town||p.village,county:p.county||p.district,state:p.state,type:p.osm_value||p.type||p.osm_key,score:p.extent?1:0});
-   }
-  }
- }catch(error){console.warn("Fast map autocomplete unavailable",error);}
+  const params=new URLSearchParams({q:raw,lat:String(center[0]),lon:String(center[1])});
+  const response=await fetch("/api/maps/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
+  if(!response.ok)throw new Error("Map search "+response.status);
+  const data=await response.json();
+  for(const p of(data.results||[]))add(p);
+ }catch(error){console.warn("Server map autocomplete unavailable",error);}
  if(!currentSeq())return null;
  // Nominatim is a fallback only; don't make customers wait for multiple serial searches.
  if(results.length<3){
