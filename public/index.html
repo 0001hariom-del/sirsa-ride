@@ -785,7 +785,7 @@ async function geocodeAddress(query,seq,isPickup){
    if(response.ok){
     for(const p of await response.json()){
      const a=p.address||{};
-     add({lat:p.lat,lon:p.lon,display_name:p.display_name,name:a.amenity||a.shop||a.building||a.road||a.house_number,houseNumber:a.house_number,street:a.road,neighbourhood:a.neighbourhood,suburb:a.suburb||a.village,city:a.city||a.town||a.village,county:a.county||a.state_district,state:a.state,type:p.type,importance:p.importance,source:"Nominatim"});
+     add({lat:p.lat,lon:p.lon,display_name:p.display_name,name:a.amenity||a.shop||a.building||a.road||a.house_number,housenumber:a.house_number,street:a.road,neighbourhood:a.neighbourhood,suburb:a.suburb||a.village,city:a.city||a.town||a.village,county:a.county||a.state_district,state:a.state,type:p.type,importance:p.importance,source:"Nominatim"});
     }
    }
   }catch(error){console.warn("Nominatim fallback failed",error);}
