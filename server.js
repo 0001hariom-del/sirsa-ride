@@ -1836,7 +1836,7 @@ app.patch(
                String(r.driver_id) === req.driverId
         );
 
-        const offerStillValid = !ride?.offer_expires_at || new Date(ride.offer_expires_at).getTime() > Date.now();
+        const offerStillValid = Boolean(ride?.offer_expires_at) && new Date(ride.offer_expires_at).getTime() > Date.now();
         if (ride && transitions[ride.status] === newStatus && (newStatus !== "accepted" || offerStillValid)) {
           ride.status = newStatus;
           if (newStatus === "accepted") ride.offer_expires_at = null;
