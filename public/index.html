@@ -2033,5 +2033,61 @@ if(sharedBookingId&&/^\d+$/.test(sharedBookingId)&&sharedRideToken){
 
 /* Tracking loads only when the customer opens My Rides / Tracking. */
 </script>
+
+<style id="sirsa-premium-all-steps">
+/* SIRSA RIDE — consistent premium customer experience */
+:root{--sr-navy:#102344;--sr-blue:#1c4778;--sr-orange:#f58a27;--sr-soft:#f5f7fb;--sr-border:#e5eaf1}
+body{background:#f3f6fa;color:#17243b}
+.card{border:1px solid var(--sr-border);border-radius:22px;box-shadow:0 10px 30px #142b5010;padding:20px}
+.card h1,.card h2{color:var(--sr-navy);letter-spacing:-.25px}
+.section-sub{color:#718097;line-height:1.65}
+.card label{display:block;margin:14px 0 7px;color:#354760;font-size:12px;font-weight:800}
+.card input:not([type=checkbox]):not([type=radio]),.card select,.card textarea{width:100%;min-height:47px;padding:12px 14px;border:1px solid #dfe6ef;border-radius:13px;background:#fbfcfe;color:#17243b;font:inherit;outline:none;transition:border-color .18s,box-shadow .18s}
+.card input:focus,.card select:focus,.card textarea:focus{border-color:#f29a4d;box-shadow:0 0 0 4px #ff92231b}
+button.primary,.card button.primary{border:0;border-radius:13px;background:linear-gradient(110deg,#e97816,#ffa13f);color:#fff;font-weight:850;box-shadow:0 7px 17px #f078122b;transition:transform .16s,filter .16s}
+button.primary:active,.card button.primary:active{transform:scale(.985)}
+button:disabled{opacity:.58;cursor:not-allowed}
+#trackingCard,#ridesCard,#walletCard,#supportCard,#profileCard{padding:20px}
+#trackingCard h2,#ridesCard h2,#walletCard h2,#supportCard h2{font-size:20px;font-weight:850}
+#trackId{letter-spacing:1px;font-weight:750}
+#trackBtn{width:100%;min-height:49px;margin-top:12px}
+#trackingResult{margin-top:15px}
+#trackingResult .customer-ride-item,#trackingResult .wallet-item{border-radius:16px;background:linear-gradient(145deg,#fff,#f8faff)}
+#mapSection{margin-top:15px;padding:12px;border:1px solid #e7edf4;border-radius:18px;background:#f8faff}
+#gpsStatus{padding:11px 12px;border-radius:12px;background:#edf5ff;color:#244b79;font-size:12px;font-weight:750}
+#rideMap{overflow:hidden;border-radius:14px}
+#rideMapTools{display:flex;gap:7px;overflow-x:auto;padding:9px 0}
+#rideMapTools button{flex:0 0 auto;border:1px solid #dfe6ef;border-radius:10px;padding:9px 11px;background:#fff;color:#465873;font-size:11px;font-weight:750}
+#rideMapTools button.active{border-color:#244b79;background:#eaf1fa;color:#173b65}
+#ridesCard .payment-choice{display:flex;gap:7px;overflow:auto;padding:5px 0 12px}
+#ridesCard .payment-choice button{flex:0 0 auto;border:1px solid #e0e7f0;border-radius:20px;padding:9px 13px;background:#fff;color:#53627a;font-size:11px;font-weight:750}
+#ridesCard .payment-choice button.active{background:#17385f;color:#fff;border-color:#17385f}
+.customer-ride-item,.wallet-item{border:1px solid #e7ecf3;border-radius:16px;padding:15px;background:#fff;box-shadow:0 4px 15px #142b5008}
+.customer-ride-item h3{color:#1a3457;font-size:14px}
+.wallet-summary{gap:10px}
+.wallet-stat{border:1px solid #e5ebf3;border-radius:16px;background:linear-gradient(145deg,#fff,#f5f8fc);padding:15px}
+.wallet-stat strong{color:#1c4778}
+#supportForm{display:grid;gap:4px}
+#supportForm button{min-height:49px;margin-top:10px}
+#supportNotice{margin-top:12px;line-height:1.6;font-size:12px}
+.profile-identity-card{border:1px solid #e5eaf1;border-radius:20px;background:linear-gradient(145deg,#fff,#f5f8fc);padding:13px;box-shadow:0 8px 20px #142b500b}
+.profile-identity,.profile-rating{min-height:62px}
+.profile-avatar{display:grid;place-items:center;width:43px;height:43px;border-radius:15px;background:#17385f;color:#fff;font-size:20px}
+.profile-menu{margin-top:14px;border:1px solid #e8edf3;border-radius:18px;background:#fff;overflow:hidden}
+.profile-menu-row{min-height:57px;padding:12px 15px;border-bottom:1px solid #eef1f5}
+.profile-menu-row:last-child{border-bottom:0}
+.profile-menu-row>span{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#f1f5fa;color:#244b79}
+.profile-menu-row b{color:#293c58;font-size:13px}
+.profile-menu-row i{color:#9aa6b6}
+.bottom-nav{border-top:1px solid #e7ebf1;box-shadow:0 -8px 24px #142b500c;background:#ffffffed;backdrop-filter:blur(16px)}
+.bottom-nav button{color:#7a8799}
+.bottom-nav button.active{color:#173b65}
+.bottom-nav button.active strong{color:#f18a2b}
+.section-nav{background:#fff;border-bottom:1px solid #e8edf3;box-shadow:0 4px 14px #142b5008}
+.section-nav button{background:#f2f5f9;color:#173b65}
+.empty-state{border-radius:16px;background:#f9fbfd;border-color:#dce5ef}
+@media(max-width:390px){.card{padding:16px;border-radius:19px}#trackingCard,#ridesCard,#walletCard,#supportCard,#profileCard{padding:16px}}
+@media(prefers-reduced-motion:reduce){.card input,.card select,.card textarea,button.primary{transition:none}}
+</style>
 </body>
 </html>
