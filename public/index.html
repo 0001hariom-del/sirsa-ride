@@ -1041,7 +1041,7 @@ async function reverseGeocode(lat,lng){
  try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Address unavailable");
   $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:(pickupPlaceMetadata?.source==="device_gps"?"device_gps+":"")+(d.source||"OpenStreetMap"),accuracy_m:pickupPlaceMetadata?.accuracy_m??null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address+(pickupPlaceMetadata?.accuracy_m!=null?" · GPS accuracy लगभग ±"+Math.round(pickupPlaceMetadata.accuracy_m)+" m":"");saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);
   const areaName=d.complete_address||"Sirsa Haryana";loadNearbyPickupPlaces(lat,lng,areaName);
- }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Pickup coordinates मिलीं, लेकिन street address verify नहीं हुआ।";saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);}
+ }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Pickup coordinates मिलीं, लेकिन street address verify नहीं हुआ।"+(pickupPlaceMetadata?.accuracy_m!=null?" GPS accuracy लगभग ±"+Math.round(pickupPlaceMetadata.accuracy_m)+" m है; जरूरत हो तो Map pin adjust करें।":"");saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);}
 }
 function selectPickup(lat,lng,accuracyM=null,source="customer_pin"){
  lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
@@ -1081,12 +1081,11 @@ function requestPickupGPS(auto=false){
   $("pickupInfo").textContent="⚠️ "+message;
   if(gpsButton){gpsButton.disabled=false;gpsButton.textContent="📍 Current Location";}
  };
- // Fast first fix from network/coarse GPS or a recent cached fix.
+ // Request a precise device fix first; use a clearly labelled coarse fallback only if needed.
  navigator.geolocation.getCurrentPosition(success,()=>{
   if(finished)return;
-  // Retry using high-accuracy GPS; coarse fixes are never labelled exact.
-  navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
- },{enableHighAccuracy:true,timeout:9000,maximumAge:10000});
+  navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:false,timeout:4500,maximumAge:60000});
+ },{enableHighAccuracy:true,timeout:7000,maximumAge:10000});
 }
 $("locationPermissionContinue").addEventListener("click",()=>{
  try{localStorage.setItem("sirsaLocationPermissionExplained","yes");}catch(e){}
