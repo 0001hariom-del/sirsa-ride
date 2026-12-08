@@ -359,7 +359,7 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ALTER COLUMN fare SET DEFAULT 0");
   await pool.query("UPDATE app_settings SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{base_fare}','0'::jsonb,true),updated_at=NOW() WHERE id=1 AND COALESCE(settings->>'base_fare','0') <> '0'");
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
-  await pool.query(`UPDATE app_settings SET settings=settings || '{"bike_per_km_fare":10,"auto_per_km_fare":12,"auto_enabled":true}'::jsonb WHERE id=1`);
+  await pool.query(`UPDATE app_settings SET settings=(CASE WHEN settings ? 'bike_per_km_fare' THEN settings ELSE settings || '{"bike_per_km_fare":10}'::jsonb END) || (CASE WHEN settings ? 'auto_per_km_fare' THEN '{}'::jsonb ELSE '{"auto_per_km_fare":12}'::jsonb END) || (CASE WHEN settings ? 'auto_enabled' THEN '{}'::jsonb ELSE '{"auto_enabled":true}'::jsonb END) WHERE id=1`);
 
   // Referral reporting and non-cash customer wallet audit tables.
   await pool.query(`CREATE TABLE IF NOT EXISTS referral_claims (
