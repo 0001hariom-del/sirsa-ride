@@ -395,6 +395,36 @@ body{background:var(--sr-paper);color:#172033}
 #bookingCard #notice{margin-top:12px}
 @media(max-width:380px){#bookingCard{padding:14px 12px}#bookingCard .launch-title{font-size:16px}#bookingCard .launch-bike{width:120px}}
 
+
+/* PREMIUM CUSTOMER AUTH — Login, Sign Up and OTP */
+.auth-screen{min-height:100svh;padding:24px 18px;background:radial-gradient(ellipse at 85% 8%,#31588f 0,transparent 35%),linear-gradient(145deg,#0d1933 0%,#142b50 58%,#203e68 100%)}
+.auth-card{position:relative;max-width:430px;padding:28px 23px 22px;border:1px solid #ffffff30;border-radius:27px;background:#fff;box-shadow:0 24px 75px #020b1d66}
+.auth-card:before{content:"";display:block;width:52px;height:5px;margin:0 auto 20px;border-radius:9px;background:linear-gradient(90deg,#f07812,#ffb15c)}
+.auth-brand{color:#142b50;font-size:26px;letter-spacing:.8px}
+.auth-tag{margin:7px 0 25px;color:#8290a5;font-size:11px;letter-spacing:.25px}
+.auth-tabs{gap:5px;padding:5px;border:1px solid #e9edf3;border-radius:14px;background:#f5f7fa}
+.auth-tabs button{min-height:43px;border-radius:10px;color:#637188;font-size:13px}
+.auth-tabs button.active{background:linear-gradient(110deg,#142b50,#244a7a);color:#fff;box-shadow:0 5px 13px #142b5030}
+.auth-card h1{margin:5px 0 7px;color:#152642;font-size:23px;font-weight:850;letter-spacing:-.45px}
+.auth-sub{margin:0 0 17px;color:#738198;font-size:12px;line-height:1.65}
+.auth-card label{display:block;margin:14px 0 7px;color:#33445e;font-size:12px;font-weight:800}
+.auth-card input{width:100%;min-height:49px;padding:12px 14px;border:1px solid #dfe6ef;border-radius:13px;background:#fbfcfe;color:#17243b;font-size:15px;outline:none;transition:border-color .18s,box-shadow .18s}
+.auth-card input:focus{border-color:#f29a4d;box-shadow:0 0 0 4px #ff92231c}
+.auth-card .primary,.auth-card .secondary{width:100%;min-height:50px;border:0;border-radius:13px;font-size:14px;font-weight:850}
+.auth-card .primary{margin-top:17px;background:linear-gradient(110deg,#ed7410,#ffa13f);color:#fff;box-shadow:0 8px 18px #f0781233}
+.auth-card .secondary{margin-top:9px;background:#f1f4f8;color:#344761}
+#recaptcha-container{display:flex;justify-content:center;overflow:hidden}
+#otpPanel{margin-top:17px;padding:16px;border:1px solid #f1dfce;border-radius:17px;background:linear-gradient(145deg,#fffaf5,#fff)}
+#otpPanel label{margin-top:0;color:#243650}
+#customerOtp{text-align:center;font-size:22px;font-weight:850;letter-spacing:8px}
+#otpPanel .primary{margin-top:13px}
+#otpPanel .secondary{margin-top:8px}
+.auth-message{min-height:22px;margin-top:13px;padding:0 2px;font-size:12px;line-height:1.55}
+.auth-message.error{color:#b42318}.auth-message.success{color:#16834a}
+.auth-foot{margin-top:19px;padding-top:14px;border-top:1px solid #edf0f4;color:#8793a5;font-size:10px;line-height:1.6}
+@media(max-width:380px){.auth-card{padding:23px 17px 18px;border-radius:22px}.auth-card h1{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.auth-card input{transition:none}}
+
 </style>
 <link rel="stylesheet" href="/theme.css">
 </head>
