@@ -32,6 +32,7 @@ const memoryRideRatings = new Map();
 const loginAttempts = new Map();
 const bookingRateLimits = new Map();
 const mapSearchRateLimits = new Map();
+const mapReverseRateLimits = new Map();
 
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "18mb", verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
@@ -323,6 +324,30 @@ async function initDb() {
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_latitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_longitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_distance_km DOUBLE PRECISION`);
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS pickup_place_name TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS pickup_complete_address TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS pickup_location_source TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_place_name TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_complete_address TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_location_source TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_geometry JSONB");
+  await pool.query(`CREATE TABLE IF NOT EXISTS customer_location_history (
+    id BIGSERIAL PRIMARY KEY,
+    ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+    customer_phone TEXT,
+    location_role TEXT NOT NULL CHECK(location_role IN ('pickup','dropoff')),
+    place_name TEXT,
+    complete_address TEXT NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    source TEXT NOT NULL DEFAULT 'customer_pin',
+    accuracy_m DOUBLE PRECISION,
+    selected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(ride_id,location_role)
+  )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS customer_location_history_coords_idx ON customer_location_history(latitude,longitude)");
+  await pool.query("CREATE INDEX IF NOT EXISTS customer_location_history_phone_idx ON customer_location_history(customer_phone,selected_at DESC)");
+
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS ride_vehicle_type TEXT NOT NULL DEFAULT 'bike'");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_category TEXT");
@@ -1140,43 +1165,61 @@ app.get("/api/public/settings",async(_req,res)=>{
   try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,auto_enabled:x.auto_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.bike_per_km_fare??10),bike_per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),auto_per_km_fare:Number(x.auto_per_km_fare??12),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
 });
+function transliterateHindiToLatin(input){
+ const consonants={"क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"n","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"n","ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n","प":"p","फ":"ph","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh","ष":"sh","स":"s","ह":"h","क़":"q","ख़":"kh","ग़":"gh","ज़":"z","ड़":"r","ढ़":"rh","फ़":"f"};
+ const vowels={"अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"oo","ऋ":"ri","ए":"e","ऐ":"ai","ओ":"o","औ":"au"};
+ const marks={"ा":"aa","ि":"i","ी":"ee","ु":"u","ू":"oo","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au","ं":"n","ँ":"n","ः":"h"};
+ const chars=Array.from(String(input||""));let out="";
+ for(let i=0;i<chars.length;i++){const ch=chars[i];if(consonants[ch]){out+=consonants[ch];if(marks[chars[i+1]])out+=marks[chars[++i]];else if(chars[i+1]==="्")i++;else out+="a";}else if(vowels[ch])out+=vowels[ch];else if(marks[ch])out+=marks[ch];else if(ch==="्"||ch==="़"){}else out+=ch;}
+ return out.replace(/aa/g,"a").replace(/ee/g,"i").replace(/oo/g,"u").replace(/\\s+/g," ").trim();
+}
+function mapRateLimit(map,ip,max){const now=Date.now(),entry=map.get(ip);if(!entry||now-entry.started>=60000){map.set(ip,{started:now,count:1});return true;}entry.count++;return entry.count<=max;}
+async function fetchMapSearch(query,lat,lon){
+ const key=String(query).toLowerCase()+"|"+Number(lat).toFixed(2)+"|"+Number(lon).toFixed(2);
+ if(process.env.GEOAPIFY_API_KEY){
+  const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(query)+"&format=json&limit=10&filter=countrycode:in&bias=proximity:"+lon+","+lat+"&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+  const response=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!response.ok)throw new Error("Geoapify search "+response.status);
+  const data=await response.json();return (data.results||[]).map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:p.formatted||[p.name,p.street,p.suburb,p.city,p.state].filter(Boolean).join(", "),name:p.name||p.address_line1||"",type:p.result_type||p.datasource?.raw?.amenity||p.datasource?.raw?.shop||"place",place_id:p.place_id||null,source:"Geoapify"})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
+ }
+ const queries=[query];const latin=transliterateHindiToLatin(query);if(latin&&latin.toLowerCase()!==query.toLowerCase())queries.push(latin);
+ const uniqueQueries=[...new Set(queries)].slice(0,2);
+ const batches=await Promise.all(uniqueQueries.map(async q=>{
+  const url="https://photon.komoot.io/api/?limit=15&lang=en&lat="+lat+"&lon="+lon+"&location_bias_scale=0.2&q="+encodeURIComponent(q);
+  const response=await fetch(url,{signal:AbortSignal.timeout(6500),headers:{Accept:"application/json"}});if(!response.ok)throw new Error("Photon search "+response.status);return response.json();
+ }));
+ const seen=new Set(),results=[];
+ for(const data of batches)for(const feature of(data.features||[])){const p=feature.properties||{},coords=feature.geometry?.coordinates||[],x=Number(coords[0]),y=Number(coords[1]);if(!Number.isFinite(x)||!Number.isFinite(y))continue;const id=y.toFixed(5)+","+x.toFixed(5);if(seen.has(id))continue;seen.add(id);const label=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.district,p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ")||p.name||"Location";results.push({lat:y,lon:x,display_name:label,name:p.name||"",type:p.osm_value||p.type||p.osm_key||"place",osm_id:p.osm_id||null,source:"OpenStreetMap"});}
+ return results.slice(0,20);
+}
+async function fetchMapReverse(lat,lon){
+ if(process.env.GEOAPIFY_API_KEY){const url="https://api.geoapify.com/v1/geocode/reverse?lat="+lat+"&lon="+lon+"&format=json&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Geoapify reverse "+r.status);const d=await r.json(),p=d.results?.[0];if(!p)throw new Error("No address found");return {lat,lon,place_name:p.name||p.address_line1||"",complete_address:p.formatted||"",source:"Geoapify",accuracy_m:null};}
+ const url="https://photon.komoot.io/reverse?lat="+lat+"&lon="+lon+"&lang=en";const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Photon reverse "+r.status);const d=await r.json(),p=d.features?.[0]?.properties;if(!p)throw new Error("No address found");const address=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ");if(!address)throw new Error("No address found");return {lat,lon,place_name:p.name||p.street||"",complete_address:address,source:"OpenStreetMap",accuracy_m:null};
+}
+async function fetchRoadRoute(fromLat,fromLon,toLat,toLon){
+ if(process.env.GEOAPIFY_API_KEY){const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode=drive&type=short&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Geoapify routing "+r.status);const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No drivable route");return {distance_m:distance,duration_s:Number(f.properties.time)||null,geometry:f.geometry,source:"Geoapify"};}
+ const url="https://router.project-osrm.org/route/v1/driving/"+fromLon+","+fromLat+";"+toLon+","+toLat+"?alternatives=true&overview=full&geometries=geojson&steps=false";const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("OSRM routing "+r.status);const d=await r.json(),routes=(d.routes||[]).filter(x=>Number.isFinite(Number(x.distance))&&x.distance>0).sort((a,b)=>a.distance-b.distance);if(d.code!=="Ok"||!routes.length)throw new Error("No drivable route");const x=routes[0];return {distance_m:Number(x.distance),duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"};
+}
 app.get("/api/maps/search",async(req,res)=>{
-  const ip=req.ip||req.socket.remoteAddress||"unknown";
-  const now=Date.now(),entry=mapSearchRateLimits.get(ip);
-  if(!entry||now-entry.started>=60000)mapSearchRateLimits.set(ip,{started:now,count:1});
-  else{entry.count++;if(entry.count>45)return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});}
-  const query=String(req.query.q||"").trim().replace(/\s+/g," ");
-  if(query.length<2||query.length>80)return res.status(400).json({error:"Search text 2 से 80 characters का होना चाहिए।"});
-  const lat=Number(req.query.lat),lon=Number(req.query.lon);
-  const validCenter=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=29.30&&lat<=29.68&&lon>=74.55&&lon<=75.15;
-  const centerLat=validCenter?lat:29.49,centerLon=validCenter?lon:74.84;
+ const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapSearchRateLimits,ip,45))return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});
+ const query=String(req.query.q||"").trim().replace(/\\s+/g," ");if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
+ const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
+ const centerLat=valid?lat:29.53,centerLon=valid?lon:75.02;
+ try{
   const key=query.toLowerCase()+"|"+centerLat.toFixed(2)+"|"+centerLon.toFixed(2);
-  try{
-    if(pool){
-      const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);
-      if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"Sirsa Ride map cache"});
-    }
-    const url="https://photon.komoot.io/api/?limit=25&lang=en&lat="+centerLat+"&lon="+centerLon+"&bbox=74.55,29.30,75.15,29.68&q="+encodeURIComponent(query);
-    const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(6500)});
-    if(!response.ok)throw new Error("Map provider returned "+response.status);
-    const data=await response.json();
-    const seen=new Set();
-    const results=(data.features||[]).map(feature=>{
-      const p=feature.properties||{},coords=feature.geometry?.coordinates||[];
-      const pointLat=Number(coords[1]),pointLon=Number(coords[0]);
-      const locality=p.city||p.town||p.village||p.suburb||p.neighbourhood||"";
-      const parts=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,locality,p.county||p.district,p.state].filter(Boolean).map(x=>String(x).trim()).filter((x,i,a)=>a.indexOf(x)===i);
-      return {lat:pointLat,lon:pointLon,display_name:parts.join(", ")||"Location",type:p.osm_value||p.type||p.osm_key||"place",importance:Number(p.importance||0),source:"OpenStreetMap"};
-    }).filter(p=>{
-      if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||p.lat<29.30||p.lat>29.68||p.lon<74.55||p.lon>75.15)return false;
-      const id=p.lat.toFixed(5)+","+p.lon.toFixed(5);if(seen.has(id))return false;seen.add(id);return true;
-    }).slice(0,20);
-    if(pool)await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);
-    return res.json({results,cached:false,source:"OpenStreetMap"});
-  }catch(error){
-    console.error("Map search error:",error);
-    return res.status(502).json({error:"Map search फिलहाल उपलब्ध नहीं है।"});
-  }
+  if(pool&&!process.env.GEOAPIFY_API_KEY){const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
+  const results=await fetchMapSearch(query,centerLat,centerLon);
+  if(pool&&!process.env.GEOAPIFY_API_KEY)await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);
+  return res.json({results,cached:false,source:process.env.GEOAPIFY_API_KEY?"Geoapify":"OpenStreetMap"});
+ }catch(error){console.error("Map search error:",error);return res.status(502).json({error:"Map search अभी उपलब्ध नहीं है। नेटवर्क जाँचकर दोबारा कोशिश करें।"});}
+});
+app.get("/api/maps/reverse",async(req,res)=>{
+ const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Reverse search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
+ const lat=Number(req.query.lat),lon=Number(req.query.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat>90||lon < -180||lon>180)return res.status(400).json({error:"Invalid map coordinates"});
+ try{return res.json(await fetchMapReverse(lat,lon));}catch(error){console.error("Reverse geocode error:",error);return res.status(502).json({error:"इस pin का पूरा पता नहीं मिल पाया। Map पर थोड़ा पास का landmark चुनें या पता खोजें।"});}
+});
+app.get("/api/maps/route",async(req,res)=>{
+ const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});
+ try{const route=await fetchRoadRoute(a[0],a[1],b[0],b[1]);return res.json({ok:true,...route,distance_km:route.distance_m/1000});}catch(error){console.error("Map route error:",error);return res.status(502).json({error:"इन दोनों जगहों के बीच सड़क का route नहीं मिल पाया।"});}
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
   try{return res.json(await readAppSettings());}
