@@ -862,7 +862,8 @@ function showDropSearchResults(results){
 function setDropoffPoint(lat,lng,reverse=true){
  lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat>90||lng < -180||lng>180)return;
  dropoffCoords={latitude:lat,longitude:lng};dropoffConfirmed=false;
- const confirm=$("confirmDropLocationBtn");if(confirm){confirm.classList.remove("hidden");confirm.disabled=false;confirm.textContent="✓ Confirm Drop Location";}
+ const confirm=$("confirmDropLocationBtn");if(confirm){confirm.classList.remove("hidden");confirm.disabled=Boolean(reverse);confirm.textContent=reverse?"Finding exact address...":"✓ Confirm Drop Location";}
+ if(reverse)dropoffPlaceMetadata=null;
  openDropMap();const p=[lat,lng];
  if(!dropoffMarker){dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}
  else dropoffMarker.setLatLng(p);
@@ -1126,15 +1127,12 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 });
 
 $("pickup").addEventListener("input",()=>{
- pickupCoords=null;pickupPlaceMetadata=null;clearTimeout(pickupSearchTimer);updateFarePreview();
+ pickupCoords=null;pickupPlaceMetadata=null;pickupSearchSeq++;$("pickupSuggestions").innerHTML="";clearTimeout(pickupSearchTimer);updateFarePreview();
  pickupSearchTimer=setTimeout(searchPickupText,180);
-});
-$("pickup").addEventListener("keydown",e=>{
- if(e.key==="Enter"){e.preventDefault();clearTimeout(pickupSearchTimer);const first=pickupSearchResults[0];if(first){$("pickup").value=first.display_name||"";$("pickupSuggestions").innerHTML="";const lat=Number(first.lat),lng=Number(first.lon);pickupCoords={latitude:lat,longitude:lng};pickupPlaceMetadata={place_name:first.name||"",complete_address:first.display_name,source:first.source||"OpenStreetMap",place_id:first.place_id||null};openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✓ Pickup चुना गया: "+first.display_name;updateFarePreview();}else searchPickupText();}
 });
 $("dropoff").addEventListener("focus",()=>{});
 $("dropoff").addEventListener("input",()=>{
- dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;
+ dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;dropoffSearchSeq++;$("dropSuggestions").innerHTML="";
  $("confirmDropLocationBtn").classList.add("hidden");$("confirmDropLocationBtn").disabled=true;$("confirmDropLocationBtn").textContent="✓ Confirm Drop Location";
  clearTimeout(dropoffSearchTimer);
  $("dropoffInfo").textContent="Address लिखते जाएँ — Map अपने आप उस जगह पर जाएगा।";
