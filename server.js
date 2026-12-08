@@ -2510,6 +2510,10 @@ app.post("/api/rides/:id/payment", async (req, res) => {
     if (!["cash", "upi", "card"].includes(method)) return res.status(400).json({ error: "Payment method सही नहीं है।" });
     if (accessToken.length < 40 || accessToken.length > 100) return res.status(403).json({ error: "Booking access token जरूरी है।" });
     const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
+    if (pool && method === "cash") {
+      const walletRide = await pool.query("SELECT wallet_credit_used FROM rides WHERE id=$1",[rideId]);
+      if (Number(walletRide.rows[0]?.wallet_credit_used||0)>0) return res.status(400).json({error:"Wallet credit वाली Ride का शेष भुगतान UPI से करना होगा।"});
+    }
     if (method === "upi") {
       const reference = String(req.body?.utr || "").trim();
       if (!/^[A-Za-z0-9-]{8,30}$/.test(reference)) return res.status(400).json({error:"UPI भुगतान का सही UTR / Transaction ID दर्ज करें।"});
@@ -2583,7 +2587,7 @@ async function razorpayApi(url, method, body, credentials) {
 async function getCustomerPaymentRide(rideId, tokenHash) {
   if (pool) {
     const result = await pool.query(
-      `SELECT r.id,r.status,r.fare,r.payment_method,r.payment_status,r.razorpay_order_id,r.razorpay_payment_id,
+      `SELECT r.id,r.status,r.fare,r.customer_payable,r.wallet_credit_used,r.payment_method,r.payment_status,r.razorpay_order_id,r.razorpay_payment_id,
               t.token_hash AS customer_token_hash
        FROM rides r LEFT JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`,
       [rideId]
@@ -2629,11 +2633,11 @@ app.post("/api/rides/:id/payment/order", async (req, res) => {
     if (pool) {
       // Atomically reserve the payment method before contacting Razorpay.
       const claim = await pool.query(
-        "UPDATE rides SET payment_method=$2,payment_status='pending' WHERE id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') IN ('unpaid','payment_due') AND payment_method IS NULL RETURNING id,fare",
+        "UPDATE rides SET payment_method=$2,payment_status='pending' WHERE id=$1 AND status='completed' AND COALESCE(payment_status,'unpaid') IN ('unpaid','payment_due') AND payment_method IS NULL RETURNING id,fare,COALESCE(customer_payable,fare) AS customer_payable",
         [rideId, method]
       );
       if (!claim.rowCount) return res.status(409).json({ error: "Payment method पहले से चुना जा चुका है। Booking Refresh करें।" });
-      claimedRide = { id: rideId, fare: claim.rows[0].fare };
+      claimedRide = { id: rideId, fare: claim.rows[0].fare, customer_payable: claim.rows[0].customer_payable };
       claimedInDatabase = true;
     } else {
       if (!["unpaid","payment_due",undefined].includes(ride.payment_status)) {
@@ -2645,7 +2649,7 @@ app.post("/api/rides/:id/payment/order", async (req, res) => {
       claimedRide = ride;
     }
 
-    const amount = Math.round(Number(claimedRide.fare || 0) * 100);
+    const amount = Math.round(Number(claimedRide.customer_payable ?? claimedRide.fare ?? 0) * 100);
     if (!Number.isSafeInteger(amount) || amount < 100) throw new Error("Ride का किराया सही नहीं है।");
     const order = await razorpayApi("/orders", "POST", {
       amount, currency: "INR", receipt: "ride_" + rideId,
@@ -2707,7 +2711,7 @@ app.post("/api/rides/:id/payment/verify", async (req, res) => {
     const expected = crypto.createHmac("sha256", credentials.keySecret).update(orderId + "|" + paymentId).digest("hex");
     if (!safeEqual(expected, signature)) return res.status(400).json({ error: "Razorpay signature verification असफल।" });
     let payment = await razorpayApi("/payments/" + encodeURIComponent(paymentId), "GET", null, credentials);
-    if (payment.order_id !== orderId || Number(payment.amount) !== Math.round(Number(ride.fare || 0) * 100)) return res.status(400).json({ error: "Payment amount या Order ID मेल नहीं खाती।" });
+    if (payment.order_id !== orderId || Number(payment.amount) !== Math.round(Number(ride.customer_payable ?? ride.fare ?? 0) * 100)) return res.status(400).json({ error: "Payment amount या Order ID मेल नहीं खाती।" });
     if (payment.status === "authorized") {
       payment = await razorpayApi("/payments/" + encodeURIComponent(paymentId) + "/capture", "POST", { amount: payment.amount, currency: payment.currency || "INR" }, credentials);
     }
