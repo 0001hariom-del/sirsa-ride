@@ -905,16 +905,19 @@ function renderAddressSuggestions(results,isPickup){
  }));
 }
 async function searchDropoffText(){
- const query=$("dropoff").value.trim(),seq=++dropoffSearchSeq;dropoffCoords=null;updateFarePreview();
- if(query.length<2){$("dropSuggestions").innerHTML="";return;}
- $("dropoffInfo").textContent="🔎 आसपास की दुकानें, रास्ते और जगहें खोज रहे हैं...";
- try{const results=await geocodeAddress(query,seq,false);if(!results||seq!==dropoffSearchSeq)return;if(!results.length){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="यह वार्ड/गली map data में उपलब्ध नहीं हो सकती। पूरा पता या नजदीकी landmark लिखें, या Map पर Pin चुनें।";return;}renderAddressSuggestions(results,false);$("dropoffInfo").textContent="सही address suggestion चुनें — Map उसी चुनी हुई जगह पर खुलेगा।";}catch(e){if(seq===dropoffSearchSeq)$("dropoffInfo").textContent="Address search अभी उपलब्ध नहीं। पूरा पता लिखें या Map पर Pin चुनें।";}
+ const query=$("dropoff").value.trim(),seq=++dropoffSearchSeq;dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;
+ const confirm=$("confirmDropLocationBtn");if(confirm){confirm.classList.add("hidden");confirm.disabled=true;}
+ updateFarePreview();if(query.length<2){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="कम से कम 2 अक्षर लिखें।";return;}
+ $("dropoffInfo").textContent="🔎 Drop Location खोज रहे हैं...";
+ try{const results=await geocodeAddress(query,seq,false);if(!results||seq!==dropoffSearchSeq)return;if(!results.length){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="कोई matching place नहीं मिला। पूरा नाम, नजदीकी landmark या गाँव का नाम लिखें; चाहें तो Map पर pin रखें।";return;}renderAddressSuggestions(results,false);$("dropoffInfo").textContent=results.length+" वास्तविक map suggestions मिले। सही जगह चुनें।";}
+ catch(e){if(seq===dropoffSearchSeq){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="⚠️ "+(e.message||"Search network error")+" आप फिर कोशिश करें या Map पर pin रखें।";}}
 }
 async function searchPickupText(){
- const query=$("pickup").value.trim(),seq=++pickupSearchSeq;pickupCoords=null;updateFarePreview();
- if(query.length<3){$("pickupSuggestions").innerHTML="";return;}
- $("pickupInfo").textContent="🔎 Sirsa–Ellenabad में Pickup खोज रहे हैं...";
- try{const results=await geocodeAddress(query,seq,true);if(!results||seq!==pickupSearchSeq)return;if(!results.length){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="यह वार्ड/गली map data में उपलब्ध नहीं हो सकती। पूरा पता या नजदीकी landmark लिखें, या Map पर Pin चुनें।";return;}renderAddressSuggestions(results,true);$("pickupInfo").textContent="सही Pickup suggestion चुनें — Map उसी चुनी हुई जगह पर खुलेगा।";}catch(e){if(seq===pickupSearchSeq)$("pickupInfo").textContent="Address search अभी उपलब्ध नहीं। पूरा पता लिखें या Map पर Pin चुनें।";}
+ const query=$("pickup").value.trim(),seq=++pickupSearchSeq;pickupCoords=null;pickupPlaceMetadata=null;updateFarePreview();
+ if(query.length<2){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="कम से कम 2 अक्षर लिखें।";return;}
+ $("pickupInfo").textContent="🔎 Pickup Location खोज रहे हैं...";
+ try{const results=await geocodeAddress(query,seq,true);if(!results||seq!==pickupSearchSeq)return;if(!results.length){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="कोई matching place नहीं मिला। पूरा पता या नजदीकी landmark लिखें।";return;}renderAddressSuggestions(results,true);$("pickupInfo").textContent=results.length+" map suggestions मिले। सही Pickup चुनें।";}
+ catch(e){if(seq===pickupSearchSeq){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="⚠️ "+(e.message||"Search network error")+" दोबारा कोशिश करें।";}}
 }
 async function startAddressVoice(fieldId,buttonId,isPickup){
  const info=$(isPickup?"pickupInfo":"dropoffInfo"),button=$(buttonId),original="🎙️ बोलकर लिखें";
@@ -936,10 +939,20 @@ async function startAddressVoice(fieldId,buttonId,isPickup){
  }catch(e){info.textContent=e.message||"Voice सुविधा शुरू नहीं हो सकी।";}finally{button.textContent=original;}
 }
 async function reverseGeocodeDropoff(lat,lng){
- $("dropoffInfo").textContent="⏳ Drop का पता खोजा जा रहा है...";
- try{const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng));if(!r.ok)throw Error();const d=await r.json();$("dropoff").value=d?.display_name||lat.toFixed(6)+", "+lng.toFixed(6);}catch(e){$("dropoff").value=lat.toFixed(6)+", "+lng.toFixed(6);}
- $("dropoffInfo").textContent="✅ Drop चुना गया: "+$("dropoff").value;updateFarePreview();
+ const info=$("dropoffInfo"),confirm=$("confirmDropLocationBtn");info.textContent="⏳ इस pin का पूरा पता खोज रहे हैं...";
+ try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Address unavailable");
+  $("dropoff").value=d.complete_address;dropoffPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:d.source||"OpenStreetMap",accuracy_m:d.accuracy_m??null};
+  info.textContent="पता मिला: "+d.complete_address+". Pin सही जगह पर है तो Confirm Drop Location दबाएँ।";
+ }catch(e){dropoffPlaceMetadata={place_name:"Map pin",complete_address:"Map pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("dropoff").value="Map pin (address not verified)";info.textContent="⚠️ इस pin का street address verify नहीं हो पाया। Coordinates exact हैं, लेकिन address की पुष्टि नहीं है। सही जगह पर pin रखकर Confirm करें।";}
+ if(confirm){confirm.classList.remove("hidden");confirm.disabled=false;}
+ updateFarePreview();
 }
+function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
+$("confirmDropLocationBtn").addEventListener("click",()=>{
+ if(!dropoffCoords||!dropoffPlaceMetadata){$("dropoffInfo").textContent="पहले Search result चुनें या Map पर pin रखें।";return;}
+ dropoffConfirmed=true;$("confirmDropLocationBtn").textContent="✓ Drop Location Confirmed";$("confirmDropLocationBtn").disabled=true;
+ $("dropoffInfo").textContent="✓ Drop Location Confirmed: "+dropoffPlaceMetadata.complete_address;updateFarePreview();
+});
 function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
 let publicAppSettings={bike_enabled:true,auto_enabled:true,parcel_enabled:true,base_fare:0,per_km_fare:10,bike_per_km_fare:10,auto_per_km_fare:12,service_areas:["Sirsa","Ellenabad"]};
 let selectedRideVehicleType="bike";
