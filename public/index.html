@@ -732,6 +732,7 @@ let map = null;
 let driverMarker = null;
 let driverRouteLine = null;
 let lastRouteRequestPosition = null;
+let lastRouteTargetKey = null;
 let mapHasCentered = false;
 let trackingTimer = null;
 
@@ -1236,11 +1237,13 @@ async function showDriverLocation(latitude,longitude,targetLatitude,targetLongit
  }
  if(Number.isFinite(Number(targetLatitude))&&Number.isFinite(Number(targetLongitude))){
   const target=[Number(targetLatitude),Number(targetLongitude)];
-  const moved=!lastRouteRequestPosition||distanceKmForMap(lat,lng,lastRouteRequestPosition[0],lastRouteRequestPosition[1])>=0.15;
+  const targetKey=Number(targetLatitude).toFixed(5)+','+Number(targetLongitude).toFixed(5);
+  const moved=!lastRouteRequestPosition||distanceKmForMap(lat,lng,lastRouteRequestPosition[0],lastRouteRequestPosition[1])>=0.15||lastRouteTargetKey!==targetKey;
   if(moved){
    lastRouteRequestPosition=[lat,lng];
+   lastRouteTargetKey=targetKey;
    try{
-    const url="https://router.project-osrm.org/route/v1/driving/"+lng+","+lat+";"+Number(dropLongitude)+","+Number(dropLatitude)+"?overview=full&geometries=geojson";
+    const url="https://router.project-osrm.org/route/v1/driving/"+lng+","+lat+";"+Number(targetLongitude)+","+Number(targetLatitude)+"?overview=full&geometries=geojson";
     const response=await fetch(url);
     const data=await response.json();
     const coordinates=data?.routes?.[0]?.geometry?.coordinates;
@@ -1267,6 +1270,7 @@ function clearDriverLocation(){
  driverMarker=null;
  driverRouteLine=null;
  lastRouteRequestPosition=null;
+ lastRouteTargetKey=null;
  mapHasCentered=false;
 }
 
