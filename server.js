@@ -517,8 +517,8 @@ async function dispatchRideNow(rideId) {
          WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
            AND latitude IS NOT NULL AND longitude IS NOT NULL
            AND location_updated_at>NOW()-INTERVAL '90 seconds'
-           AND LOWER(vehicle_type)='bike'`
-      );
+           AND LOWER(vehicle_type)=LOWER($1)`
+      , [ride.ride_vehicle_type || 'bike']);
       const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
         ? ride.dispatch_attempted_driver_ids.map(String) : [];
       const nearest = selectNearestEligibleDriver({
@@ -567,6 +567,7 @@ async function dispatchRideNow(rideId) {
     pickupLatitude: ride.pickup_latitude,
     pickupLongitude: ride.pickup_longitude,
     candidates: memoryDrivers,
+    requiredVehicleType: ride.ride_vehicle_type || 'bike',
     busyDriverIds: [...busy],
     attemptedDriverIds: tried
   });
