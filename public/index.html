@@ -1128,7 +1128,7 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 
 $("pickup").addEventListener("input",()=>{
  pickupCoords=null;pickupPlaceMetadata=null;pickupSearchSeq++;$("pickupSuggestions").innerHTML="";clearTimeout(pickupSearchTimer);updateFarePreview();
- pickupSearchTimer=setTimeout(searchPickupText,180);
+ pickupSearchTimer=setTimeout(searchPickupText,500);
 });
 $("dropoff").addEventListener("focus",()=>{});
 $("dropoff").addEventListener("input",()=>{
@@ -1137,7 +1137,7 @@ $("dropoff").addEventListener("input",()=>{
  clearTimeout(dropoffSearchTimer);
  $("dropoffInfo").textContent="Address लिखते जाएँ — Map अपने आप उस जगह पर जाएगा।";
  updateFarePreview();
- dropoffSearchTimer=setTimeout(searchDropoffText,180);
+ dropoffSearchTimer=setTimeout(searchDropoffText,500);
 });
 $("pickup").addEventListener("keydown",e=>{
  if(e.key==="Enter"){e.preventDefault();clearTimeout(pickupSearchTimer);const first=$("pickupSuggestions").querySelector("[data-address-index]");if(first)first.click();else searchPickupText();}
