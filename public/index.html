@@ -879,74 +879,30 @@ async function geocodeAddress(query,seq,isPickup){
  const raw=String(query||"").trim();
  const currentSeq=()=>seq===(isPickup?pickupSearchSeq:dropoffSearchSeq);
  if(raw.length<2)return [];
- const normalized=raw.toLowerCase().replace(/\s+/g," ").trim();
- const mentionsEllenabad=/ellenabad|ell(n|a)abad/i.test(normalized);
- const mentionsSirsa=/\bsirsa\b/i.test(normalized);
- const center=pickupCoords&&Number.isFinite(Number(pickupCoords.latitude))
-  ?[Number(pickupCoords.latitude),Number(pickupCoords.longitude)]
-  :(mentionsEllenabad?[29.45,74.66]:mentionsSirsa?[29.53,75.02]:[29.49,74.84]);
- const cacheKey="sirsaMapSearch:v1:"+normalized+":"+center[0].toFixed(2)+":"+center[1].toFixed(2);
- try{
-  const cached=JSON.parse(localStorage.getItem(cacheKey)||"null");
-  if(cached&&Date.now()-cached.savedAt<6*60*60*1000&&Array.isArray(cached.results)){
-   return cached.results;
-  }
- }catch(e){}
- const results=[],seen=new Set();
- const add=(p)=>{
-  const lat=Number(p.lat),lon=Number(p.lon);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon)||!isSirsaCorridor(lat,lon))return;
-  const key=lat.toFixed(5)+","+lon.toFixed(5);
-  if(seen.has(key))return;
-  seen.add(key);
-  const locality=p.city||p.town||p.village||p.suburb||p.neighbourhood||"";
-  const label=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,locality,p.county||p.district,p.state].filter(Boolean).map(x=>String(x).trim()).filter((x,i,a)=>a.indexOf(x)===i).join(", ")||p.display_name||"Location";
-  results.push({lat,lon,display_name:label,type:p.osm_value||p.type||p.category||p.class||"place",importance:Number(p.importance||p.score||0),source:p.source||"OpenStreetMap",city:String(locality),name:String(p.name||"")});
- };
- // Sirsa Ride server checks its PostgreSQL map cache first, then fetches current POIs.
- try{
-  const params=new URLSearchParams({q:raw,lat:String(center[0]),lon:String(center[1])});
-  const response=await fetch("/api/maps/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
-  if(!response.ok)throw new Error("Map search "+response.status);
-  const data=await response.json();
-  for(const p of(data.results||[]))add(p);
- }catch(error){console.warn("Server map autocomplete unavailable",error);}
- if(!currentSeq())return null;
- // Nominatim is a fallback only; don't make customers wait for multiple serial searches.
- if(results.length<3){
-  try{
-   const params=new URLSearchParams({format:"jsonv2",addressdetails:"1",limit:"12",countrycodes:"in",viewbox:"74.55,29.68,75.15,29.30",bounded:"1",q:raw+(mentionsSirsa||mentionsEllenabad?"":", Sirsa Haryana")});
-   const response=await fetch("https://nominatim.openstreetmap.org/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"default"});
-   if(response.ok){
-    for(const p of await response.json()){
-     const a=p.address||{};
-     add({lat:p.lat,lon:p.lon,display_name:p.display_name,name:a.amenity||a.shop||a.tourism||a.building||a.road||a.house_number,housenumber:a.house_number,street:a.road,neighbourhood:a.neighbourhood,suburb:a.suburb||a.village,city:a.city||a.town||a.village,county:a.county||a.state_district,state:a.state,type:p.type,importance:p.importance,source:"Nominatim"});
-    }
-   }
-  }catch(error){console.warn("Map address fallback unavailable",error);}
- }
- if(!currentSeq())return null;
- const words=normalized.split(/[\s,]+/).filter(w=>w.length>1&& !["haryana","india","sirsa","ellenabad"].includes(w));
- const score=p=>{
-  const name=String(p.display_name||"").toLowerCase();
-  const coverage=words.reduce((n,w)=>n+(name.includes(w)?4:0),0);
-  const exact=name.includes(normalized)?12:0;
-  const kind=/shop|amenity|building|house|residential|street|road|school|hospital|restaurant|market|cinema|ward|place|tourism|historic/.test(p.type)?3:0;
-  const town=mentionsEllenabad?/ellenabad/i.test(name)?5:0:mentionsSirsa?/sirsa/i.test(name)?5:0:0;
-  return coverage+exact+kind+town+(p.importance||0);
- };
- const sorted=results.sort((a,b)=>score(b)-score(a)).slice(0,15);
- if(sorted.length){
-  try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),results:sorted}));}catch(e){}
- }
- return sorted;
+ const center=isPickup?(customerGpsCoords||pickupCoords):(pickupCoords||customerGpsCoords||dropoffCoords);
+ const lat=Number(center?.latitude??29.5349),lon=Number(center?.longitude??75.0288);
+ const params=new URLSearchParams({q:raw,lat:String(lat),lon:String(lon)});
+ const response=await fetch("/api/maps/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
+ if(!response.ok){let message="Location search अभी उपलब्ध नहीं है।";try{message=(await response.json()).error||message;}catch(e){}throw new Error(message);}
+ const data=await response.json();if(!currentSeq())return null;
+ const results=(data.results||[]).filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon))).map(p=>({...p,lat:Number(p.lat),lon:Number(p.lon),display_name:String(p.display_name||"").trim(),source:p.source||data.source||"OpenStreetMap"}));
+ const distance=(p)=>{const r=v=>v*Math.PI/180,d1=r(p.lat-lat),d2=r(p.lon-lon),x=Math.sin(d1/2)**2+Math.cos(r(lat))*Math.cos(r(p.lat))*Math.sin(d2/2)**2;return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));};
+ return results.sort((a,b)=>distance(a)-distance(b)).slice(0,12);
 }
 function openPickupMap(){$("pickupMapPanel").classList.remove("hidden");$("togglePickupMapBtn").textContent="✕ Map बंद करें";setupPickupMap();setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),100);}
 function setPickupPoint(lat,lng){if(!pickupMap)return;const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
 function renderAddressSuggestions(results,isPickup){
- const list=$(isPickup?"pickupSuggestions":"dropSuggestions"),store=isPickup?pickupSearchResults:dropoffSearchResults;store.splice(0,store.length,...results);
- list.innerHTML=results.map((p,i)=>'<button type="button" class="drop-suggestion" data-address-index="'+i+'"><span>📍 '+escapeHTML(p.display_name||"Location")+'</span><small>'+escapeHTML(String(p.type||"place").replace(/_/g," "))+'</small></button>').join("");
- list.querySelectorAll("[data-address-index]").forEach(btn=>btn.addEventListener("click",()=>{const p=store[Number(btn.dataset.addressIndex)];if(!p)return;const lat=Number(p.lat),lng=Number(p.lon);$(isPickup?"pickup":"dropoff").value=p.display_name||"";list.innerHTML="";if(isPickup){pickupCoords={latitude:lat,longitude:lng};openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✅ Pickup चुना गया: "+$("pickup").value;}else setDropoffPoint(lat,lng,false);updateFarePreview();}));
+ const list=$(isPickup?"pickupSuggestions":"dropSuggestions"),store=isPickup?pickupSearchResults:dropoffSearchResults;
+ store.splice(0,store.length,...results);
+ list.innerHTML=results.map((p,i)=>'<button type="button" class="drop-suggestion" data-address-index="'+i+'"><span>📍 '+escapeHTML(p.display_name||"Location")+'</span><small>'+escapeHTML(String(p.type||"place").replace(/_/g," "))+' · '+escapeHTML(p.source||"Map data")+'</small></button>').join("");
+ list.querySelectorAll("[data-address-index]").forEach(btn=>btn.addEventListener("click",()=>{
+  const p=store[Number(btn.dataset.addressIndex)];if(!p)return;
+  const lat=Number(p.lat),lng=Number(p.lon),metadata={place_name:p.name||p.display_name.split(",")[0]||"",complete_address:p.display_name,source:p.source||"OpenStreetMap",place_id:p.place_id||null,accuracy_m:null};
+  $(isPickup?"pickup":"dropoff").value=p.display_name||"";list.innerHTML="";
+  if(isPickup){pickupCoords={latitude:lat,longitude:lng};pickupPlaceMetadata=metadata;openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✓ Pickup चुना गया: "+p.display_name;}
+  else{dropoffPlaceMetadata=metadata;setDropoffPoint(lat,lng,false);$("dropoffInfo").textContent="जगह चुनी गई। Pin की स्थिति जाँचकर Confirm Drop Location दबाएँ।";}
+  updateFarePreview();
+ }));
 }
 async function searchDropoffText(){
  const query=$("dropoff").value.trim(),seq=++dropoffSearchSeq;dropoffCoords=null;updateFarePreview();
