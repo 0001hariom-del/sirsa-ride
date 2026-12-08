@@ -1191,7 +1191,7 @@ function setupMap(){
  setTimeout(()=>map.invalidateSize(),200);
 }
 
-async function showDriverLocation(latitude,longitude,dropLatitude,dropLongitude){
+async function showDriverLocation(latitude,longitude,targetLatitude,targetLongitude,locationUpdatedAt){
 
  const lat=Number(latitude);
  const lng=Number(longitude);
@@ -1425,13 +1425,17 @@ function renderTracking(ride){
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
 
- if(ride.status==="started"){
+ if(["accepted","started"].includes(ride.status)){
   $("mapSection").classList.remove("hidden");
-
+  const targetLatitude=ride.status==="started"?ride.dropoff_latitude:ride.pickup_latitude;
+  const targetLongitude=ride.status==="started"?ride.dropoff_longitude:ride.pickup_longitude;
+  const targetLabel=ride.status==="started"?"Drop":"Pickup";
+  $("gpsStatus").textContent="⏳ Captain की GPS Location का इंतजार है।";
+  const mapNote=$("mapSection").querySelector(".muted");
+  if(mapNote)mapNote.textContent=ride.status==="started"?"Captain की Live Location और Drop तक का रास्ता दिखाया जा रहा है।":"Captain की Live Location और आपके Pickup तक का रास्ता दिखाया जा रहा है।";
   if(ride.driver_latitude!=null&&ride.driver_longitude!=null){
-   showDriverLocation(ride.driver_latitude,ride.driver_longitude,ride.dropoff_latitude,ride.dropoff_longitude);
+   showDriverLocation(ride.driver_latitude,ride.driver_longitude,targetLatitude,targetLongitude,ride.driver_location_updated_at);
   }else{
-   $("gpsStatus").textContent="⏳ Driver की GPS Location का इंतजार है।";
    setupMap();
   }
  }else{
