@@ -359,6 +359,7 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ALTER COLUMN fare SET DEFAULT 0");
   await pool.query("UPDATE app_settings SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{base_fare}','0'::jsonb,true),updated_at=NOW() WHERE id=1 AND COALESCE(settings->>'base_fare','0') <> '0'");
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
+  await pool.query(`UPDATE app_settings SET settings=settings || '{"bike_per_km_fare":10,"auto_per_km_fare":12,"auto_enabled":true}'::jsonb WHERE id=1`);
 
   // Referral reporting and non-cash customer wallet audit tables.
   await pool.query(`CREATE TABLE IF NOT EXISTS referral_claims (
@@ -1133,7 +1134,7 @@ app.get("/api/public/firebase-config",(_req,res)=>{
   } catch(_error) { return res.json({enabled:false}); }
 });
 app.get("/api/public/settings",async(_req,res)=>{
-  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,auto_enabled:x.auto_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),bike_per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),auto_per_km_fare:Number(x.auto_per_km_fare??12),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
+  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,auto_enabled:x.auto_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.bike_per_km_fare??10),bike_per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),auto_per_km_fare:Number(x.auto_per_km_fare??12),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
@@ -2313,7 +2314,7 @@ app.post("/api/rides", async (req, res) => {
     const distanceMeters = routeData?.routes?.[0]?.distance;
     if (routeData.code !== "Ok" || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return res.status(400).json({ error: "इस Pickup और Drop के बीच सड़क का Route नहीं मिला।" });
     const routeDistanceKm = distanceMeters / 1000;
-    const fareRate = serviceType === "ride" ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? activeSettings.per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
+    const fareRate = serviceType === "ride" ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
     const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * fareRate;
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
