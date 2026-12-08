@@ -486,6 +486,8 @@ async function loadRides(){
       heading.textContent="Booking #"+ride.id;
       card.appendChild(heading);
 
+      const paymentSettled=["paid","cash_deposit_verified"].includes(String(ride.payment_status||"").toLowerCase());
+      const captainShare=Math.round(Number(ride.fare||0)*0.85);
       const fields=[
         ["Service",ride.service_type==="parcel"?"📦 PARCEL DELIVERY":"🏍️ BIKE TAXI"],
         ["Customer",ride.customer_name],
@@ -493,9 +495,13 @@ async function loadRides(){
         ["Drop",ride.dropoff],
         ["Fare","₹"+ride.fare],
         ["Payment",String(ride.payment_method||"Not selected").toUpperCase()],
-        ["Payment Status",["paid","cash_deposit_verified"].includes(String(ride.payment_status||"").toLowerCase())?"PAID":ride.payment_status==="pending"?"ONLINE PAYMENT PENDING":ride.status==="completed"?"UNPAID": "NOT DUE YET (PAY AFTER RIDE)"],
+        ["Payment Status",paymentSettled?"PAID":ride.payment_status==="pending"?"ONLINE PAYMENT PENDING":ride.status==="completed"?"UNPAID": "NOT DUE YET (PAY AFTER RIDE)"],
         ["Driver",ride.driver_name]
       ];
+      if(ride.status==="completed"){
+        fields.push(["Captain Share (85%)",paymentSettled?"₹"+captainShare.toLocaleString("en-IN"):"Payment verification के बाद Wallet में जुड़ेगा"]);
+        fields.push(["Platform Share (15%)",paymentSettled?"₹"+(Number(ride.fare||0)-captainShare).toLocaleString("en-IN"):"Payment verification pending"]);
+      }
       if(ride.service_type==="parcel"){
         fields.push(["Package",ride.package_category||"General"]);
         if(ride.package_weight_kg)fields.push(["Weight",ride.package_weight_kg+" KG"]);
