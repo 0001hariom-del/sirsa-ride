@@ -188,8 +188,10 @@ th{color:#64748b;background:#f8fafc;font-weight:850}
 <div class="card captain-panel hidden" id="captainWalletPanel" data-captain-panel="wallet">
 <h3>💰 Captain Wallet & कमाई</h3>
 <div class="stats">
+<div class="stat">आज की कमाई<strong id="todayEarnings">₹0</strong></div>
+<div class="stat">इस महीने की कमाई<strong id="monthEarnings">₹0</strong></div>
 <div class="stat">पूरी हुई राइड<strong id="completedCount">0</strong></div>
-<div class="stat">आपकी कमाई<strong id="totalEarnings">₹0</strong></div>
+<div class="stat">कुल Captain कमाई<strong id="totalEarnings">₹0</strong></div>
 <div class="stat">निकालने योग्य बैलेंस<strong id="availableBalance">₹0</strong></div>
 <div class="stat">Pending Withdrawal<strong id="pendingWithdrawal">₹0</strong></div>
 </div>
@@ -798,6 +800,8 @@ async function loadEarnings(){
       api("/api/driver/withdrawals"),
       api("/api/driver/cash-deposits")
     ]);
+    $("todayEarnings").textContent="₹"+Number(data.today_earnings ?? 0).toLocaleString("en-IN");
+    $("monthEarnings").textContent="₹"+Number(data.month_earnings ?? 0).toLocaleString("en-IN");
     $("completedCount").textContent=data.completed_rides ?? 0;
     $("totalEarnings").textContent="₹"+Number(data.total_earnings ?? 0).toLocaleString("en-IN");
     $("availableBalance").textContent="₹"+Number(data.available_balance ?? 0).toLocaleString("en-IN");
