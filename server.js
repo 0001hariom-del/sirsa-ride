@@ -2512,12 +2512,38 @@ app.post("/api/rides/:id/payment", async (req, res) => {
       const reference = String(req.body?.utr || "").trim();
       if (!/^[A-Za-z0-9-]{8,30}$/.test(reference)) return res.status(400).json({error:"UPI भुगतान का सही UTR / Transaction ID दर्ज करें।"});
       if (pool) {
-        const result = await pool.query(`UPDATE rides r SET payment_method='upi',payment_status='upi_verification_pending',payment_reference=$3,payment_submitted_at=NOW(),payment_verified_at=NULL WHERE r.id=$1 AND r.status='completed' AND COALESCE(r.payment_status,'unpaid') IN ('unpaid','payment_due') AND r.payment_method IS NULL AND EXISTS (SELECT 1 FROM ride_customer_tokens t WHERE t.ride_id=r.id AND t.token_hash=$2) RETURNING id,payment_method,payment_status,payment_reference`,[rideId,tokenHash,reference]);
-        if(!result.rowCount)return res.status(409).json({error:"Ride पूरी नहीं हुई, पहले payment दर्ज है या Booking Token गलत है।"});
-        return res.json({ok:true,message:"UPI भुगतान की जानकारी Admin verification के लिए भेज दी गई है। भुगतान की पुष्टि होने तक Ride unpaid रहेगी。",payment:result.rows[0]});
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          // Serialize submissions sharing the same UTR so one bank transaction
+          // cannot be attached to multiple bookings concurrently.
+          await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[reference.toLowerCase()]);
+          const duplicate = await client.query(
+            "SELECT id FROM rides WHERE payment_method='upi' AND payment_status IN ('upi_verification_pending','paid') AND LOWER(BTRIM(payment_reference))=LOWER(BTRIM($1)) AND id<>$2 LIMIT 1",
+            [reference,rideId]
+          );
+          if (duplicate.rowCount) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({error:"यह UTR पहले किसी दूसरी Booking पर जमा हो चुका है। कृपया सही Transaction ID जाँचें।"});
+          }
+          const result = await client.query(`UPDATE rides r SET payment_method='upi',payment_status='upi_verification_pending',payment_reference=$3,payment_submitted_at=NOW(),payment_verified_at=NULL WHERE r.id=$1 AND r.status='completed' AND COALESCE(r.payment_status,'unpaid') IN ('unpaid','payment_due') AND r.payment_method IS NULL AND EXISTS (SELECT 1 FROM ride_customer_tokens t WHERE t.ride_id=r.id AND t.token_hash=$2) RETURNING id,payment_method,payment_status,payment_reference`,[rideId,tokenHash,reference]);
+          if(!result.rowCount) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({error:"Ride पूरी नहीं हुई, पहले payment दर्ज है या Booking Token गलत है।"});
+          }
+          await client.query("COMMIT");
+          return res.json({ok:true,message:"UPI भुगतान की जानकारी Admin verification के लिए भेज दी गई है। भुगतान की पुष्टि होने तक Ride unpaid रहेगी।",payment:result.rows[0]});
+        } catch (error) {
+          await client.query("ROLLBACK").catch(()=>{});
+          throw error;
+        } finally {
+          client.release();
+        }
       }
       const ride=memoryRides.find(r=>String(r.id)===rideId),storedHash=memoryRideTokens.get(rideId)||"";
       if(!ride||ride.status!=="completed"||!safeEqual(storedHash,tokenHash)||ride.payment_method)return res.status(409).json({error:"Ride पूरी नहीं हुई या payment पहले दर्ज है।"});
+      const duplicateMemoryRide=memoryRides.find(r=>String(r.id)!==rideId&&r.payment_method==="upi"&&["upi_verification_pending","paid"].includes(r.payment_status)&&String(r.payment_reference||"").trim().toLowerCase()===reference.toLowerCase());
+      if(duplicateMemoryRide)return res.status(409).json({error:"यह UTR पहले किसी दूसरी Booking पर जमा हो चुका है। कृपया सही Transaction ID जाँचें।"});
       ride.payment_method="upi";ride.payment_status="upi_verification_pending";ride.payment_reference=reference;ride.payment_submitted_at=new Date().toISOString();
       return res.json({ok:true,message:"UPI भुगतान Admin verification के लिए भेज दिया गया है।"});
     }
