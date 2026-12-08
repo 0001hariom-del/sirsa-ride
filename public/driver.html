@@ -609,6 +609,12 @@ function addRideMap(card,ride){
   const mapBox=document.createElement("div");mapBox.id=mapId;mapBox.className="ride-map";
   mapBox.setAttribute("aria-label","Customer pickup and drop map");card.appendChild(mapBox);
   const actions=document.createElement("div");actions.className="map-actions";
+  const pickupNavigation=document.createElement("a");
+  pickupNavigation.href="https://www.google.com/maps/dir/?api=1&destination="+pickupLat+","+pickupLng+"&travelmode=driving&dir_action=navigate";
+  pickupNavigation.target="_blank";pickupNavigation.rel="noopener noreferrer";
+  pickupNavigation.textContent="🏍️ Pickup तक Navigation";
+  pickupNavigation.title="आपकी मौजूदा location से customer pickup तक रास्ता";
+  actions.appendChild(pickupNavigation);
   const directions=document.createElement("a");
   directions.href=hasDrop&&valid(dropLat,dropLng)
     ?"https://www.google.com/maps/dir/?api=1&origin="+pickupLat+","+pickupLng+"&destination="+dropLat+","+dropLng+"&travelmode=driving"
@@ -759,6 +765,14 @@ function stopGps(){
 }
 
 async function updateStatus(id,status,button){
+  const ride=latestCaptainRides.find(item=>String(item.id)===String(id));
+  if(status==="started"){
+    const pickup=ride?.pickup||"customer pickup";
+    if(!confirm("क्या आप "+pickup+" पर ग्राहक से मिल चुके हैं और ग्राहक बाइक पर बैठ चुका है? पुष्टि के बाद Ride Start होगी।"))return;
+  }
+  if(status==="completed"){
+    if(!confirm("क्या आप Drop Location पर पहुँच गए हैं और ग्राहक को सुरक्षित उतार दिया है? GPS verification के बाद ही Ride Complete होगी।"))return;
+  }
   button.disabled=true;
   const old=button.textContent;
   button.textContent="Please wait...";
