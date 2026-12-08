@@ -875,7 +875,7 @@ app.patch("/api/admin/withdrawals/:id", requireAdmin, async (req,res) => {
 
 // MANUAL UPI VERIFICATION & CAPTAIN CASH DEPOSITS
 app.get("/api/admin/upi-payments", requireAdmin, async (_req,res) => {
-  try { if(pool){const q=await pool.query("SELECT id,customer_name,driver_name,fare,payment_reference,payment_submitted_at,payment_status FROM rides WHERE payment_method='upi' AND payment_status='upi_verification_pending' ORDER BY payment_submitted_at ASC LIMIT 200");return res.json(q.rows);} return res.json(memoryRides.filter(r=>r.payment_method==="upi"&&r.payment_status==="upi_verification_pending")); }
+  try { if(pool){const q=await pool.query("SELECT id,customer_name,driver_name,fare,COALESCE(customer_payable,fare) AS customer_payable,wallet_credit_used,payment_reference,payment_submitted_at,payment_status FROM rides WHERE payment_method='upi' AND payment_status='upi_verification_pending' ORDER BY payment_submitted_at ASC LIMIT 200");return res.json(q.rows);} return res.json(memoryRides.filter(r=>r.payment_method==="upi"&&r.payment_status==="upi_verification_pending")); }
   catch(error){console.error(error);res.status(500).json({error:"UPI verification list load नहीं हुई।"});}
 });
 app.patch("/api/admin/rides/:id/payment-verification", requireAdmin, async (req,res) => {
