@@ -713,7 +713,7 @@ body{background:var(--sr-paper);color:#172033}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<!-- Razorpay checkout disabled: Paytm UPI QR + manual UTR verification is active. -->
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -1309,12 +1309,11 @@ function renderTracking(ride){
   }else{
    const payableAmount=Number(ride.customer_payable??ride.fare??0);
    const walletUsed=Number(ride.wallet_credit_used||0);
-   const upi="upi://pay?pa=8708390512%40ptyes&pn=Hari%20Om&am="+encodeURIComponent(payableAmount.toFixed(2))+"&cu=INR&tn="+encodeURIComponent("Sirsa Ride Booking "+ride.id);
    paymentHtml=paymentWrapStart+paymentHeader+
-    '<div class="payment-choice">'+(walletUsed>0?'':'<button type="button" id="payCashButton">💵 Cash</button>')+'<button type="button" id="showUpiButton">📱 Pay by UPI QR</button></div>'+
+    '<div class="payment-choice">'+(walletUsed>0?'':'<button type="button" id="payCashButton">💵 Cash</button>')+'<button type="button" id="payUpiButton">📱 Pay Securely by UPI</button></div>'+
     (walletUsed>0?'<p style="margin-top:10px">Ride Fare: ₹'+Number(ride.fare||0)+' · Wallet Credit: −₹'+walletUsed+' · UPI Payable: <b>₹'+payableAmount+'</b></p>':'')+
-    '<div id="upiPayPanel" class="hidden" style="text-align:center;margin-top:12px"><p>₹'+payableAmount.toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><img alt="Sirsa Ride UPI QR" width="220" height="220" style="max-width:100%;background:#fff;padding:8px;border-radius:12px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(upi)+'"><p>UPI ID: <b>8708390512@ptyes</b></p><a href="'+upi+'" style="display:inline-block;padding:10px 14px;background:#0755c9;color:white;border-radius:9px;text-decoration:none">Open UPI App</a><label for="upiUtrInput" style="display:block;text-align:left;margin-top:12px">Payment UTR / Transaction ID</label><input id="upiUtrInput" maxlength="30" placeholder="12 digit UTR / transaction ID" style="width:100%;padding:12px;border:1px solid #ccd5e2;border-radius:9px"><button type="button" id="submitUpiUtr" style="margin-top:10px">मैंने भुगतान कर दिया — UTR भेजें</button></div>'+
-    '<div class="payment-note">'+(walletUsed>0?'Wallet credit लागू है। शेष ₹'+payableAmount+' UPI से भुगतान करें; Cash विकल्प उपलब्ध नहीं है। ':'')+'UPI भुगतान सीधे Paytm Personal UPI पर आएगा। UTR भेजने के बाद Admin वास्तविक बैंक/Paytm क्रेडिट जाँचेगा। सत्यापन से पहले इसे Paid नहीं माना जाएगा। Cash चुनने पर Captain को नकद दें।</div></div>';
+     '<div id="upiPayPanel" style="margin-top:12px"><p>₹'+payableAmount.toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><p class="payment-note">UPI App चुनकर Secure Razorpay Checkout में भुगतान करें। सफल भुगतान की पुष्टि सीधे Sirsa Ride सर्वर पर होगी।</p></div>'+
+    '<div class="payment-note">'+(walletUsed>0?'Wallet credit लागू है। शेष ₹'+payableAmount+' UPI से भुगतान करें; Cash विकल्प उपलब्ध नहीं है। ':'')+'UPI भुगतान Secure Payment Gateway से होगा और सफल पुष्टि पर अपने-आप Paid होगा। Admin approval का इंतजार नहीं करना पड़ेगा। Cash चुनने पर Captain को नकद दें।</div></div>';
   }
  }
 
@@ -1363,9 +1362,7 @@ function renderTracking(ride){
 
  const cashButton=$("payCashButton");
  if(cashButton)cashButton.onclick=()=>savePaymentMethod("cash");
- // Paytm UPI is handled by QR + UTR verification; no Razorpay checkout handler.
- const showUpi=$("showUpiButton");if(showUpi)showUpi.onclick=()=>{$("upiPayPanel").classList.toggle("hidden");};
- const submitUpi=$("submitUpiUtr");if(submitUpi)submitUpi.onclick=submitUpiPayment;
+  const upiButton=$("payUpiButton");if(upiButton)upiButton.onclick=()=>startRazorpayPayment(ride.id);
  $("refreshNowButton").onclick=refreshRide;
  const sosButton=$("sosEmergencyButton");
  if(sosButton)sosButton.onclick=async()=>{
@@ -1460,20 +1457,28 @@ async function savePaymentMethod(method){
  }
 }
 
-async function submitUpiPayment(){
- const utr=String($("upiUtrInput")?.value||"").trim();
- const button=$("submitUpiUtr");
- if(!/^[A-Za-z0-9-]{8,30}$/.test(utr)){ $("notice").className="error";$("notice").textContent="सही UTR / Transaction ID दर्ज करें।";return; }
- if(!confirm("क्या आपने इस Booking की पूरी दिखाई गई रकम Paytm UPI पर वास्तव में भेज दी है?"))return;
- button.disabled=true;button.textContent="Submitting...";
- try{
-  const response=await fetch("/api/rides/"+encodeURIComponent(trackedRideId)+"/payment",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+trackedRideId)||""},body:JSON.stringify({method:"upi",utr})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"UTR submit नहीं हुआ।");
-  $("notice").className="success";$("notice").textContent=data.message;await refreshRide();
- }catch(error){$("notice").className="error";$("notice").textContent=error.message;button.disabled=false;button.textContent="मैंने भुगतान कर दिया — UTR भेजें";}
-}
 
-// Razorpay checkout UI removed; Paytm UPI QR + manual UTR verification is active.
+async function startRazorpayPayment(rideId){
+ const button=$("payUpiButton");if(!button)return;
+ if(typeof window.Razorpay!=="function"){$("notice").className="error";$("notice").textContent="Secure payment window load नहीं हुई। Internet जाँचकर दोबारा कोशिश करें।";return;}
+ button.disabled=true;button.textContent="Payment तैयार हो रही है...";
+ try{
+  const token=localStorage.getItem("sirsaBookingToken:"+rideId)||"";
+  const response=await fetch("/api/rides/"+encodeURIComponent(rideId)+"/payment/order",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":token},body:JSON.stringify({method:"upi"})});
+  const order=await response.json();if(!response.ok)throw new Error(order.error||"Payment order नहीं बन पाया।");
+  const checkout=new window.Razorpay({key:order.key_id,amount:order.amount,currency:order.currency,name:order.name,description:order.description,order_id:order.order_id,method:{upi:true,card:false,netbanking:false,wallet:false,paylater:false},theme:{color:"#1455d9"},handler:async function(result){
+   $("notice").className="";$("notice").textContent="Payment मिल गई है। सुरक्षित पुष्टि हो रही है...";
+   try{
+    const verify=await fetch("/api/rides/"+encodeURIComponent(rideId)+"/payment/verify",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":token},body:JSON.stringify({razorpay_order_id:result.razorpay_order_id,razorpay_payment_id:result.razorpay_payment_id,razorpay_signature:result.razorpay_signature})});
+    const verified=await verify.json();if(!verify.ok)throw new Error(verified.error||"Payment confirmation pending है।");
+    $("notice").className="success";$("notice").textContent="Payment सफल! आपकी Ride Paid mark हो गई है।";await refreshRide();
+   }catch(error){$("notice").className="";$("notice").textContent="Payment gateway ने response दिया है। Server confirmation आते ही status अपने-आप update होगा। Booking Refresh करें।";console.error("Razorpay verification:",error);}
+   finally{button.disabled=false;button.textContent="📱 Pay Securely by UPI";}
+  },modal:{ondismiss:function(){button.disabled=false;button.textContent="📱 Pay Securely by UPI";}}});
+  checkout.on("payment.failed",function(event){$("notice").className="error";$("notice").textContent=event.error?.description||"Payment पूरी नहीं हुई। दोबारा कोशिश करें।";button.disabled=false;button.textContent="📱 Pay Securely by UPI";});
+  checkout.open();
+ }catch(error){$("notice").className="error";$("notice").textContent=error.message;button.disabled=false;button.textContent="📱 Pay Securely by UPI";}
+}
 
 async function cancelCustomerRide(){
  if(!trackedRideId)return;
