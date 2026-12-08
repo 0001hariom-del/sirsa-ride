@@ -2155,11 +2155,18 @@ app.get("/api/maps/traffic/:z/:x/:y.png", async (req, res) => {
   }
 });
 
-app.get("/api/health", (_req, res) => {
-  res.json({
-    ok: true,
-    database: pool ? "postgres-configured" : "demo-memory-mode"
-  });
+app.get("/api/health", async (_req, res) => {
+  if (!pool) {
+    return res.json({ ok: true, database: "demo-memory-mode" });
+  }
+
+  try {
+    await pool.query("SELECT 1");
+    return res.json({ ok: true, database: "connected" });
+  } catch (error) {
+    console.error("Health check database probe failed:", error);
+    return res.status(503).json({ ok: false, database: "unavailable" });
+  }
 });
 
 app.get("/api/rides", (_req, res) => {
