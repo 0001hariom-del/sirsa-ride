@@ -893,7 +893,7 @@ function renderAddressSuggestions(results,isPickup){
   const p=store[Number(btn.dataset.addressIndex)];if(!p)return;
   const lat=Number(p.lat),lng=Number(p.lon),metadata={place_name:p.name||p.display_name.split(",")[0]||"",complete_address:p.display_name,source:p.source||"OpenStreetMap",place_id:p.place_id||null,accuracy_m:null};
   $(isPickup?"pickup":"dropoff").value=p.display_name||"";list.innerHTML="";
-  if(isPickup){pickupCoords={latitude:lat,longitude:lng};pickupPlaceMetadata=metadata;openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✓ Pickup चुना गया: "+p.display_name;}
+  if(isPickup){pickupCoords={latitude:lat,longitude:lng};pickupPlaceMetadata=metadata;openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✓ Pickup चुना गया: "+p.display_name;saveCustomerMapSelection("pickup",metadata,pickupCoords);}
   else{dropoffPlaceMetadata=metadata;setDropoffPoint(lat,lng,false);$("dropoffInfo").textContent="जगह चुनी गई। Pin की स्थिति जाँचकर Confirm Drop Location दबाएँ।";}
   updateFarePreview();
  }));
@@ -942,10 +942,13 @@ async function reverseGeocodeDropoff(lat,lng){
  updateFarePreview();
 }
 function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
-$("confirmDropLocationBtn").addEventListener("click",()=>{
+$("confirmDropLocationBtn").addEventListener("click",async()=>{
  if(!dropoffCoords||!dropoffPlaceMetadata){$("dropoffInfo").textContent="पहले Search result चुनें या Map पर pin रखें।";return;}
- dropoffConfirmed=true;$("confirmDropLocationBtn").textContent="✓ Drop Location Confirmed";$("confirmDropLocationBtn").disabled=true;
- $("dropoffInfo").textContent="✓ Drop Location Confirmed: "+dropoffPlaceMetadata.complete_address;updateFarePreview();
+ const button=$("confirmDropLocationBtn");button.disabled=true;button.textContent="Saving Location...";
+ const saved=await saveCustomerMapSelection("dropoff",dropoffPlaceMetadata,dropoffCoords);
+ if(!saved){button.disabled=false;button.textContent="↻ Retry Save & Confirm";$("dropoffInfo").textContent="⚠️ Drop Location database में save नहीं हुई। Network जाँचकर फिर Confirm करें।";return;}
+ dropoffConfirmed=true;button.textContent="✓ Drop Location Confirmed";button.disabled=true;
+ $("dropoffInfo").textContent="✓ Drop Location Confirmed और database में सुरक्षित: "+dropoffPlaceMetadata.complete_address;updateFarePreview();
 });
 function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
 let publicAppSettings={bike_enabled:true,auto_enabled:true,parcel_enabled:true,base_fare:0,per_km_fare:10,bike_per_km_fare:10,auto_per_km_fare:12,service_areas:["Sirsa","Ellenabad"]};
@@ -1031,12 +1034,17 @@ async function loadNearbyPickupPlaces(lat,lng,areaName="Sirsa"){
   panel.innerHTML='<h3>📍 Pickup के आसपास</h3><div class="nearby-empty">Nearby map data अभी नहीं मिल पाया। Pickup location और map pin सुरक्षित हैं; थोड़ी देर बाद फिर कोशिश होगी।</div>';
  }
 }
+async function saveCustomerMapSelection(role,metadata,coords){
+ try{const response=await fetch("/api/maps/selections",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role,customer_phone:$("customerPhone")?.value?.trim()||null,place_name:metadata?.place_name||"",complete_address:metadata?.complete_address||"",latitude:Number(coords.latitude),longitude:Number(coords.longitude),source:metadata?.source||"customer_pin",accuracy_m:metadata?.accuracy_m??null})});
+  if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(d.error||"Database save failed");}return true;
+ }catch(error){console.warn("Customer location history save failed:",error);return false;}
+}
 async function reverseGeocode(lat,lng){
  $("pickupInfo").textContent="⏳ Pickup का पूरा पता खोज रहे हैं...";
  try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Address unavailable");
-  $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:(pickupPlaceMetadata?.source==="device_gps"?"device_gps+":"")+(d.source||"OpenStreetMap"),accuracy_m:pickupPlaceMetadata?.accuracy_m??null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address;
+  $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:(pickupPlaceMetadata?.source==="device_gps"?"device_gps+":"")+(d.source||"OpenStreetMap"),accuracy_m:pickupPlaceMetadata?.accuracy_m??null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address;saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);
   const areaName=d.complete_address||"Sirsa Haryana";loadNearbyPickupPlaces(lat,lng,areaName);
- }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Pickup coordinates मिलीं, लेकिन street address verify नहीं हुआ।";}
+ }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Pickup coordinates मिलीं, लेकिन street address verify नहीं हुआ।";saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);}
 }
 function selectPickup(lat,lng,accuracyM=null,source="customer_pin"){
  lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
