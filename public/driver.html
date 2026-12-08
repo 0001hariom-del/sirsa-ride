@@ -673,7 +673,9 @@ function syncGps(ids){
   if(gpsWatchId===null){
   gpsMessage("📍 GPS चालू किया जा रहा है। Location permission दें...");
   gpsWatchId=navigator.geolocation.watchPosition(position=>{
-    latestPosition=position;sendGpsLocation();if(isOnline)sendAvailability(true);
+    latestPosition=position;
+    sendGpsLocation();
+    if(isOnline)sendAvailability(true).catch(error=>gpsMessage("⚠️ Online GPS sync नहीं हुआ: "+error.message,true));
   },error=>{
     let msg="GPS Location प्राप्त नहीं हुई。";
     if(error.code===1)msg="GPS Permission Denied. मोबाइल की Location Permission Allow करें।";
@@ -714,24 +716,25 @@ async function goOffline(){
     return false;
   }
 
-  isOnline=false;
-  stopGps();
-
   try{
     await api("/api/driver/availability",{
       method:"POST",
       body:JSON.stringify({online:false})
     });
 
+    isOnline=false;
+    stopGps();
     $("onlineButton").disabled=false;
     $("offlineButton").disabled=true;
     gpsMessage("आप Offline हैं। Location साझा नहीं हो रही।");
     return true;
 
   }catch(error){
-    $("onlineButton").disabled=false;
+    isOnline=true;
+    $("onlineButton").disabled=true;
     $("offlineButton").disabled=false;
-    gpsMessage("Offline status update नहीं हुआ: "+error.message,true);
+    if(navigator.geolocation)syncGps(activeRideIds);
+    gpsMessage("Offline status update नहीं हुआ: "+error.message+" आप अभी Online हैं। दोबारा कोशिश करें।",true);
     return false;
   }
 }
