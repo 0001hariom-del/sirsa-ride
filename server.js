@@ -526,6 +526,7 @@ async function dispatchRideNow(rideId) {
         pickupLatitude: ride.pickup_latitude,
         pickupLongitude: ride.pickup_longitude,
         candidates: candidateRows.rows,
+        requiredVehicleType: ride.ride_vehicle_type || "bike",
         busyDriverIds: [...busy],
         attemptedDriverIds: tried
       });
