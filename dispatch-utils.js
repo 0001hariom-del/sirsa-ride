@@ -15,6 +15,7 @@ function selectNearestEligibleDriver({
   candidates,
   busyDriverIds = [],
   attemptedDriverIds = [],
+  requiredVehicleType = "bike",
   maxDistanceKm = 25,
   locationMaxAgeMs = 90000,
   nowMs = Date.now()
@@ -36,7 +37,7 @@ function selectNearestEligibleDriver({
       return driver.status === "active" &&
         driver.kyc_status === "approved" &&
         driver.is_online === true &&
-        String(driver.vehicle_type || "").toLowerCase() === "bike" &&
+        String(driver.vehicle_type || "").toLowerCase() === String(requiredVehicleType || "bike").toLowerCase() &&
         Number.isFinite(driverLat) && driverLat >= -90 && driverLat <= 90 &&
         Number.isFinite(driverLng) && driverLng >= -180 && driverLng <= 180 &&
         Number.isFinite(age) && age >= 0 && age <= locationMaxAgeMs &&
