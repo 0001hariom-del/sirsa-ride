@@ -953,8 +953,9 @@ let selectedRideVehicleType="bike";
 async function loadPublicAppSettings(){try{const r=await fetch("/api/public/settings");if(r.ok)publicAppSettings={...publicAppSettings,...await r.json()};}catch(e){}updateServiceAvailability();updateFarePreview();}
 function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}const bikeChoice=$("bikeChoiceBtn"),autoChoice=$("autoChoiceBtn");if(bikeChoice)bikeChoice.disabled=!publicAppSettings.bike_enabled;if(autoChoice)autoChoice.disabled=publicAppSettings.auto_enabled===false;if($("farePreview")&&!pickupCoords&&!dropoffCoords)$("farePreview").textContent="Pickup और Drop चुनें";}
 async function updateFarePreview(){
- if(!pickupCoords||!dropoffCoords){$("farePreview").textContent="Pickup और Drop चुनें";$("bikeFareOption").textContent="₹ —";$("autoFareOption").textContent="₹ —";return;}
- const request=++routePreviewRequest; $("farePreview").textContent="सड़क का Route खोज रहे हैं...";
+ routePreviewRequest++;
+ if(!pickupCoords||!dropoffCoords){if(dropoffRouteLine&&dropoffMap){dropoffMap.removeLayer(dropoffRouteLine);dropoffRouteLine=null;}if(dropoffPickupMarker&&dropoffMap){dropoffMap.removeLayer(dropoffPickupMarker);dropoffPickupMarker=null;}if(dropoffTargetMarker&&dropoffMap){dropoffMap.removeLayer(dropoffTargetMarker);dropoffTargetMarker=null;}$("farePreview").textContent="Pickup और Drop चुनें";$("bikeFareOption").textContent="₹ —";$("autoFareOption").textContent="₹ —";return;}
+ const request=routePreviewRequest; $("farePreview").textContent="सड़क का Route खोज रहे हैं...";
  try{const a=pickupCoords,b=dropoffCoords,params=new URLSearchParams({fromLat:String(a.latitude),fromLon:String(a.longitude),toLat:String(b.latitude),toLon:String(b.longitude)});
   const r=await fetch("/api/maps/route?"+params.toString(),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Route unavailable");if(request!==routePreviewRequest)return;
   const km=Number(d.distance_km);if(!Number.isFinite(km)||km<=0)throw new Error("Invalid route distance");
@@ -1033,7 +1034,7 @@ async function loadNearbyPickupPlaces(lat,lng,areaName="Sirsa"){
 async function reverseGeocode(lat,lng){
  $("pickupInfo").textContent="⏳ Pickup का पूरा पता खोज रहे हैं...";
  try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Address unavailable");
-  $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:d.source||"OpenStreetMap",accuracy_m:null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address;
+  $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:(pickupPlaceMetadata?.source==="device_gps"?"device_gps+":"")+(d.source||"OpenStreetMap"),accuracy_m:pickupPlaceMetadata?.accuracy_m??null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address;
   const areaName=d.complete_address||"Sirsa Haryana";loadNearbyPickupPlaces(lat,lng,areaName);
  }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Pickup coordinates मिलीं, लेकिन street address verify नहीं हुआ।";}
 }
@@ -1136,12 +1137,14 @@ $("dropoff").addEventListener("input",()=>{
  updateFarePreview();
  dropoffSearchTimer=setTimeout(searchDropoffText,180);
 });
+$("pickup").addEventListener("keydown",e=>{
+ if(e.key==="Enter"){e.preventDefault();clearTimeout(pickupSearchTimer);const first=$("pickupSuggestions").querySelector("[data-address-index]");if(first)first.click();else searchPickupText();}
+});
 $("dropoff").addEventListener("keydown",e=>{
  if(e.key==="Enter"){
   e.preventDefault();clearTimeout(dropoffSearchTimer);
-  const first=dropoffSearchResults[0];
-  if(first){$("dropoff").value=first.display_name||$("dropoff").value;$("dropSuggestions").innerHTML="";setDropoffPoint(Number(first.lat),Number(first.lon),false);}
-  else searchDropoffText();
+  const first=$("dropSuggestions").querySelector("[data-address-index]");
+  if(first)first.click();else searchDropoffText();
  }
 });
 $("pickupVoiceBtn").addEventListener("click",()=>startAddressVoice("pickup","pickupVoiceBtn",true));$("dropVoiceBtn").addEventListener("click",()=>startAddressVoice("dropoff","dropVoiceBtn",false));
