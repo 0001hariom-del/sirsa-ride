@@ -495,12 +495,14 @@ async function loadRides(){
 
       const paymentSettled=["paid","cash_deposit_verified"].includes(String(ride.payment_status||"").toLowerCase());
       const captainShare=Math.round(Number(ride.fare||0)*0.85);
+      const vehicleType=String(ride.ride_vehicle_type||"bike").toLowerCase();
+      const serviceLabel=ride.service_type==="parcel"?"📦 PARCEL DELIVERY":vehicleType==="auto"?"🛺 AUTO RIDE":"🏍️ BIKE TAXI";
       const fields=[
-        ["Service",ride.service_type==="parcel"?"📦 PARCEL DELIVERY":"🏍️ BIKE TAXI"],
+        ["Service",serviceLabel],
         ["Customer",ride.customer_name],
         ["Pickup",ride.pickup],
         ["Drop",ride.dropoff],
-        ["Fare","₹"+ride.fare],
+        ["Total Fare","₹"+Number(ride.fare||0).toLocaleString("en-IN")],
         ["Payment",String(ride.payment_method||"Not selected").toUpperCase()],
         ["Payment Status",paymentSettled?"PAID":ride.payment_status==="pending"?"ONLINE PAYMENT PENDING":ride.status==="completed"?"UNPAID": "NOT DUE YET (PAY AFTER RIDE)"],
         ["Driver",ride.driver_name]
