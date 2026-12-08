@@ -2115,6 +2115,37 @@ app.patch(
 // PUBLIC CUSTOMER APIs
 // =====================================
 
+// TomTom live traffic proxy. Keep the API key on the server; never expose it in browser code.
+app.get("/api/maps/traffic/status", (_req, res) => {
+  if (!process.env.TOMTOM_API_KEY) {
+    return res.status(503).json({ available: false, message: "Live Traffic चालू करने के लिए Railway में TOMTOM_API_KEY जोड़ना होगा।" });
+  }
+  return res.json({ available: true, provider: "TomTom", refreshSeconds: 180 });
+});
+
+app.get("/api/maps/traffic/:z/:x/:y.png", async (req, res) => {
+  const key = process.env.TOMTOM_API_KEY;
+  if (!key) return res.status(503).json({ error: "TOMTOM_API_KEY is not configured" });
+  const z = Number(req.params.z), x = Number(req.params.x), y = Number(req.params.y);
+  if (![z,x,y].every(Number.isInteger) || z < 0 || z > 19 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) {
+    return res.status(400).json({ error: "Invalid traffic tile coordinates" });
+  }
+  try {
+    const upstream = await fetch(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}&tileSize=256`);
+    if (!upstream.ok) {
+      console.error("TomTom traffic tile error:", upstream.status);
+      return res.status(upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status).json({ error: "Traffic provider request failed" });
+    }
+    const image = Buffer.from(await upstream.arrayBuffer());
+    res.set("Content-Type", "image/png");
+    res.set("Cache-Control", "public, max-age=60");
+    return res.send(image);
+  } catch (error) {
+    console.error("TomTom traffic proxy error:", error);
+    return res.status(502).json({ error: "Live traffic is temporarily unavailable" });
+  }
+});
+
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
