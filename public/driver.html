@@ -187,6 +187,7 @@ th{color:#64748b;background:#f8fafc;font-weight:850}
 
 <div class="card captain-panel hidden" id="captainWalletPanel" data-captain-panel="wallet">
 <h3>💰 Captain Wallet & कमाई</h3>
+<div id="earningsMessage" aria-live="polite"></div>
 <div class="stats">
 <div class="stat">आज की कमाई<strong id="todayEarnings">₹0</strong></div>
 <div class="stat">इस महीने की कमाई<strong id="monthEarnings">₹0</strong></div>
@@ -817,7 +818,9 @@ async function loadEarnings(){
     renderWithdrawalHistory(withdrawals);
     renderCashDepositHistory(deposits);
   }catch(error){
-    console.error(error);
+    console.error("Captain wallet load failed:",error);
+    const host=$("earningsMessage");
+    if(host)message(host,"Wallet details अभी load नहीं हुईं। Internet check करके Refresh करें। "+error.message,true);
   }
 }
 
