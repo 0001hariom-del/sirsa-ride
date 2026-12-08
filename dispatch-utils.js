@@ -28,6 +28,7 @@ function selectNearestEligibleDriver({
   const attempted = new Set(attemptedDriverIds.map(String));
   return candidates
     .filter(driver => {
+      if (driver.latitude == null || driver.longitude == null) return false;
       const driverLat = Number(driver.latitude);
       const driverLng = Number(driver.longitude);
       const updatedAt = new Date(driver.location_updated_at || 0).getTime();
