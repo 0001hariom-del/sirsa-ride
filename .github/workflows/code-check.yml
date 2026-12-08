@@ -14,6 +14,8 @@ jobs:
           node-version: 20
       - name: Check backend JavaScript
         run: node --check server.js
+      - name: Run dispatch unit tests
+        run: npm test
       - name: Check inline browser JavaScript
         run: |
           python3 - <<'PY'
