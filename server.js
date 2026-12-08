@@ -2167,15 +2167,17 @@ app.get("/api/rides", (_req, res) => {
 app.post("/api/rides", async (req, res) => {
   try {
     // OTP is postponed on Firebase Spark; set CUSTOMER_OTP_REQUIRED=true to enforce it later.
+    const useReferralWallet = req.body?.use_referral_wallet === true;
     let customerPhone = String(req.body?.customer_phone || "").trim().replace(/[\s()-]/g, "");
     if (/^\d{10}$/.test(customerPhone)) customerPhone = "+91" + customerPhone;
     if (!/^\+91[6-9]\d{9}$/.test(customerPhone)) {
       return res.status(400).json({ error: "कृपया सही 10 अंकों का मोबाइल नंबर डालें।" });
     }
-    if (process.env.CUSTOMER_OTP_REQUIRED === "true" || Boolean(process.env.FIREBASE_WEB_CONFIG)) {
+    if (useReferralWallet && String(req.body?.service_type || "ride") !== "ride") return res.status(400).json({error:"Referral wallet credit केवल Bike Taxi booking पर लागू होगा।"});
+    if (useReferralWallet || process.env.CUSTOMER_OTP_REQUIRED === "true" || Boolean(process.env.FIREBASE_WEB_CONFIG)) {
       const authHeader = String(req.headers.authorization || "");
       const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-      if (!idToken) return res.status(401).json({ error: "Booking से पहले मोबाइल OTP verify करें।" });
+      if (!idToken) return res.status(401).json({ error: "Wallet इस्तेमाल करने के लिए मोबाइल OTP verify करें।" });
       let firebaseCustomer;
       try {
         firebaseCustomer = await verifyFirebaseCustomerToken(idToken);
@@ -2286,6 +2288,9 @@ app.post("/api/rides", async (req, res) => {
     const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * Number(activeSettings.per_km_fare ?? 5);
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
+    let walletCreditUsed = 0;
+    let customerPayable = calculatedFare;
+    if (useReferralWallet && !pool) return res.status(503).json({error:"Referral wallet इस्तेमाल करने के लिए database connection जरूरी है।"});
     let ride;
 
     if (pool) {
@@ -2342,6 +2347,30 @@ app.post("/api/rides", async (req, res) => {
         "INSERT INTO ride_customer_tokens (ride_id, token_hash) VALUES ($1,$2)",
         [ride.id, customerTokenHash]
       );
+      if (useReferralWallet) {
+        const walletClient = await pool.connect();
+        try {
+          await walletClient.query("BEGIN");
+          const profileLock = await walletClient.query("SELECT customer_phone FROM customer_referral_profiles WHERE customer_phone=$1 FOR UPDATE",[customerPhone]);
+          if (!profileLock.rowCount) throw Object.assign(new Error("आपका Referral Wallet उपलब्ध नहीं है। पहले Profile में Refer & Earn खोलें।"),{status:409});
+          const balanceResult = await walletClient.query("SELECT COALESCE(SUM(amount),0)::int AS balance FROM customer_wallet_ledger WHERE customer_phone=$1",[customerPhone]);
+          const availableBalance = Math.max(0,Number(balanceResult.rows[0]?.balance||0));
+          walletCreditUsed = Math.min(availableBalance,Math.max(0,calculatedFare-1));
+          if (walletCreditUsed <= 0) throw Object.assign(new Error("इस Ride पर इस्तेमाल करने के लिए Wallet Balance उपलब्ध नहीं है।"),{status:409});
+          customerPayable = calculatedFare-walletCreditUsed;
+          await walletClient.query("UPDATE rides SET wallet_credit_used=$2,customer_payable=$3 WHERE id=$1",[ride.id,walletCreditUsed,customerPayable]);
+          await walletClient.query(
+            "INSERT INTO customer_wallet_ledger(customer_phone,amount,entry_type,ride_id,note) VALUES($1,$2,'ride_redemption',$3,$4)",
+            [customerPhone,-walletCreditUsed,ride.id,"Referral wallet applied to Bike Taxi booking"]
+          );
+          await walletClient.query("COMMIT");
+          ride = {...ride,wallet_credit_used:walletCreditUsed,customer_payable:customerPayable};
+        } catch (walletError) {
+          await walletClient.query("ROLLBACK").catch(()=>{});
+          await pool.query("DELETE FROM rides WHERE id=$1",[ride.id]).catch(()=>{});
+          throw walletError;
+        } finally { walletClient.release(); }
+      }
     } else {
       ride = {
         id: Date.now(),
@@ -2353,6 +2382,8 @@ app.post("/api/rides", async (req, res) => {
         driver_name: null,
         status: "requested",
         fare: calculatedFare,
+        wallet_credit_used: 0,
+        customer_payable: calculatedFare,
         pickup_latitude: pickupLatitude,
         pickup_longitude: pickupLongitude,
         dropoff_latitude: dropoffLatitude,
@@ -2380,7 +2411,7 @@ app.post("/api/rides", async (req, res) => {
     // Return the latest dispatch result so the customer immediately sees the offered driver.
     ride = await dispatchRide(ride.id) || ride;
 
-    res.status(201).json({ ...ride, fare: calculatedFare, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
+    res.status(201).json({ ...ride, fare: calculatedFare, wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
     console.error(error);
     res.status(500).json({
