@@ -1031,42 +1031,17 @@ async function loadNearbyPickupPlaces(lat,lng,areaName="Sirsa"){
  }
 }
 async function reverseGeocode(lat,lng){
- $("pickupInfo").textContent="⏳ Location का पता खोजा जा रहा है...";
-
- try{
-  const url="https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+
-   encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng);
-
-  const response=await fetch(url);
-  if(!response.ok)throw new Error("Address unavailable");
-
-  const data=await response.json();
-
-  if(data && data.display_name){
-   $("pickup").value=data.display_name;
-   $("pickupAutoLabel").textContent=data.display_name;
-   $("pickupInfo").textContent="✅ Pickup Location चुनी गई: "+data.display_name;
-   const areaName=[data.address?.city,data.address?.town,data.address?.village,data.address?.county,"Haryana"].filter(Boolean).join(" ");
-   loadNearbyPickupPlaces(lat,lng,areaName||"Sirsa Haryana");
-  }else{
-   $("pickup").value=lat.toFixed(6)+", "+lng.toFixed(6);
-   $("pickupAutoLabel").textContent="GPS: "+lat.toFixed(5)+", "+lng.toFixed(5);
-   $("pickupInfo").textContent="✅ Pickup GPS Location चुनी गई।";
-  }
- }catch(error){
-  $("pickup").value=lat.toFixed(6)+", "+lng.toFixed(6);
-  $("pickupAutoLabel").textContent="GPS: "+lat.toFixed(5)+", "+lng.toFixed(5);
-  $("pickupInfo").textContent="✅ GPS Location चुनी गई। Address उपलब्ध नहीं हुआ।";
-  loadNearbyPickupPlaces(lat,lng,"Sirsa Haryana");
- }
+ $("pickupInfo").textContent="⏳ Pickup का पूरा पता खोज रहे हैं...";
+ try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Address unavailable");
+  $("pickup").value=d.complete_address;pickupPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:d.source||"OpenStreetMap",accuracy_m:null};$("pickupAutoLabel").textContent=d.complete_address;$("pickupInfo").textContent="✓ Pickup चुना गया: "+d.complete_address;
+  const areaName=d.complete_address||"Sirsa Haryana";loadNearbyPickupPlaces(lat,lng,areaName);
+ }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Pickup coordinates मिलीं, लेकिन street address verify नहीं हुआ।";}
 }
-
-function selectPickup(lat,lng){
- lat=Number(lat);lng=Number(lng);
- if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
- pickupCoords={latitude:lat,longitude:lng};
- reverseGeocode(lat,lng);
- updateFarePreview();
+function selectPickup(lat,lng,accuracyM=null,source="customer_pin"){
+ lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+ pickupCoords={latitude:lat,longitude:lng};pickupPlaceMetadata={place_name:"",complete_address:"",source,accuracy_m:Number.isFinite(Number(accuracyM))?Number(accuracyM):null};
+ if(pickupMap)setPickupPoint(lat,lng);
+ reverseGeocode(lat,lng);updateFarePreview();
 }
 
 function requestPickupGPS(auto=false){
@@ -1088,7 +1063,7 @@ function requestPickupGPS(auto=false){
  let finished=false;
  const success=position=>{
   if(finished)return;finished=true;
-  selectPickup(position.coords.latitude,position.coords.longitude);
+  customerGpsCoords={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};\n  selectPickup(position.coords.latitude,position.coords.longitude,position.coords.accuracy,"device_gps");
   $("pickupInfo").textContent="✅ Pickup Location मिल गई।";
   if(gpsButton){gpsButton.disabled=false;gpsButton.textContent="📍 Current Location";}
  };
