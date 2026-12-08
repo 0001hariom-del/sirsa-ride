@@ -744,6 +744,7 @@ let driverMarker = null;
 let driverRouteLine = null;
 let lastRouteRequestPosition = null;
 let lastRouteTargetKey = null;
+let trackingRouteRequest = 0;
 let mapHasCentered = false;
 let trackingTimer = null;
 
@@ -1211,19 +1212,20 @@ async function showDriverLocation(latitude,longitude,targetLatitude,targetLongit
   if(moved){
    lastRouteRequestPosition=[lat,lng];
    lastRouteTargetKey=targetKey;
+   const routeRequest=++trackingRouteRequest;
    try{
-    const url="https://router.project-osrm.org/route/v1/driving/"+lng+","+lat+";"+Number(targetLongitude)+","+Number(targetLatitude)+"?overview=full&geometries=geojson";
-    const response=await fetch(url);
+    const params=new URLSearchParams({fromLat:String(lat),fromLon:String(lng),toLat:String(targetLatitude),toLon:String(targetLongitude)});
+    const response=await fetch("/api/maps/route?"+params.toString(),{cache:"no-store"});
     const data=await response.json();
-    const coordinates=data?.routes?.[0]?.geometry?.coordinates;
-    if(data.code==="Ok"&&Array.isArray(coordinates)&&coordinates.length>1){
+    const coordinates=data?.geometry?.coordinates;
+    if(routeRequest===trackingRouteRequest&&data.ok&&Array.isArray(coordinates)&&coordinates.length>1){
      const points=coordinates.map(point=>[point[1],point[0]]);
      if(driverRouteLine&&map)map.removeLayer(driverRouteLine);
      driverRouteLine=L.polyline(points,{color:"#1769d2",weight:5,opacity:.8}).addTo(map);
      const bounds=L.latLngBounds(points.concat([position]));
      map.fitBounds(bounds,{padding:[28,28],maxZoom:16});
     }
-   }catch(error){/* Keep live driver marker visible if route service is temporarily unavailable. */}
+   }catch(error){/* Keep the fresh driver marker visible if the route provider is temporarily unavailable. */}
   }
  }
 }
