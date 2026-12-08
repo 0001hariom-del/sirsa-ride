@@ -41,6 +41,80 @@ footer{text-align:center;padding:20px;color:#64748b}
 .captain-nav button.active{background:#0759c7;color:#fff}
 .captain-panel.hidden{display:none}
 .profile-line{padding:11px 0;border-bottom:1px solid #e2e8f0;font-size:14px}.profile-line:last-child{border-bottom:0}
+
+/* RAPIDO-INSPIRED CAPTAIN EXPERIENCE — navy/orange premium system */
+:root{--cap-navy:#102344;--cap-blue:#1c4778;--cap-orange:#f58a27;--cap-ink:#17243b;--cap-muted:#718097;--cap-line:#e5eaf1;--cap-bg:#f3f6fa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--cap-bg);color:var(--cap-ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:50;background:linear-gradient(112deg,#0d1d39,#17385f 68%,#244d79);padding:15px 18px;box-shadow:0 7px 22px #0c1b342b}
+.header-inner{max-width:920px}
+header h2{font-size:20px;letter-spacing:.5px;font-weight:900}
+header p{font-size:11px;color:#d6e2f0;letter-spacing:.2px}
+.back-customer{border:1px solid #ffffff36;border-radius:12px;background:#ffffff13;color:#fff;padding:10px 13px;font-size:12px}
+.back-customer:hover{background:#ffffff24}
+main{max-width:920px;margin:22px auto;padding:0 14px 90px}
+.card{padding:20px;border:1px solid var(--cap-line);border-radius:21px;background:#fff;box-shadow:0 9px 28px #142b500c;margin-bottom:15px}
+.card h3{color:var(--cap-navy);font-size:18px;letter-spacing:-.2px;margin:0 0 13px}
+.card p{line-height:1.6;color:#66758c;font-size:13px}
+label{display:block;margin:13px 0 7px;color:#344761;font-size:12px;font-weight:800}
+input:not([type=file]):not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:47px;padding:12px 14px;border:1px solid #dfe6ef;border-radius:13px;background:#fbfcfe;color:#17243b;font:inherit;outline:none;transition:border-color .18s,box-shadow .18s}
+input:focus,select:focus,textarea:focus{border-color:#f29a4d;box-shadow:0 0 0 4px #ff92231b}
+button{min-height:42px;border:0;border-radius:12px;padding:11px 15px;background:linear-gradient(110deg,#e97816,#ffa13f);color:#fff;font-size:12px;font-weight:850;letter-spacing:.1px;box-shadow:0 5px 13px #f0781222;transition:transform .16s,filter .16s}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.52;box-shadow:none;cursor:not-allowed}
+button.green{background:linear-gradient(110deg,#16834a,#2eaa6a);color:#fff}
+button.red{background:#fff0ed;color:#b93828;border:1px solid #f4d2cc;box-shadow:none}
+button.grey{background:#edf1f6;color:#40516a;border:1px solid #e1e7ef;box-shadow:none}
+.hidden{display:none!important}
+#loginSection{max-width:470px;margin:34px auto;padding:26px 23px;border-radius:25px;box-shadow:0 18px 48px #122a4b14}
+#loginSection:before{content:"🏍️ SIRSA RIDE CAPTAIN";display:block;margin-bottom:18px;color:#e98527;font-size:11px;font-weight:900;letter-spacing:1.3px}
+#loginSection h3{font-size:23px}
+#loginForm button{width:100%;min-height:49px;margin:13px 0 0}
+#loginMessage .message{border-radius:12px}
+#dashboard{max-width:920px;margin:0 auto}
+#kycCard{border-top:4px solid #f39a43}
+#kycCard>p{line-height:1.7}
+#kycForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 13px}
+#kycForm label{margin-top:9px}
+#kycForm input[type=file]{width:100%;max-width:100%;font-size:11px;color:#617188}
+#kycForm button{grid-column:1/-1;min-height:48px;margin-top:10px}
+.ride{border:1px solid #e5eaf1;border-radius:17px;padding:16px;margin:12px 0;background:linear-gradient(145deg,#fff,#fbfcfe);box-shadow:0 4px 15px #142b5008}
+.ride h3{margin:0 0 10px;color:#17385f;font-size:15px}
+.status{border-radius:30px;padding:7px 11px;background:#edf4fc;color:#244b79;font-size:11px;font-weight:850}
+.message{border:1px solid #dce8f5;border-radius:13px;padding:12px;background:#eff6ff;color:#244b79;font-size:12px;line-height:1.6}
+.message.error,.error{background:#fff1ef;color:#b42318;border-color:#f4d2cc}
+.gps{border-radius:13px;padding:12px;background:#edf5ff;color:#244b79;font-size:12px;font-weight:750;line-height:1.55}
+.gps.error{background:#fff1ef;color:#b42318}
+.captain-nav{position:sticky;top:66px;z-index:40;display:flex;gap:7px;overflow-x:auto;padding:10px 12px;margin:0 -14px 15px;background:#ffffffed;border-bottom:1px solid #e7ebf1;box-shadow:0 6px 18px #142b5009;backdrop-filter:blur(14px)}
+.captain-nav button{flex:0 0 auto;min-height:38px;border:1px solid #e2e8f0;border-radius:11px;background:#f4f6f9;color:#53627a;box-shadow:none;padding:9px 13px}
+.captain-nav button.active{border-color:#17385f;background:#17385f;color:#fff;box-shadow:0 5px 12px #17385f2b}
+.captain-panel{animation:capPanelIn .2s ease-out}
+.captain-panel.hidden{display:none!important}
+@keyframes capPanelIn{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+.profile-line{padding:13px 0;border-bottom:1px solid #edf0f4;color:#40516a;font-size:13px}
+.profile-line:last-child{border-bottom:0}
+#onlineButton,#offlineButton{min-width:125px;min-height:48px}
+#onlineButton{background:linear-gradient(110deg,#16834a,#2eaa6a)}
+#offlineButton{background:#fff0ed;color:#b93828;border:1px solid #f4d2cc;box-shadow:none}
+#captainMap,#driverMap,#rideMap{border-radius:16px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th,td{padding:11px 9px;border-bottom:1px solid #edf0f4;text-align:left;font-size:12px}
+th{color:#64748b;background:#f8fafc;font-weight:850}
+@media(max-width:560px){
+ main{margin:13px auto;padding:0 11px 90px}
+ .card{padding:16px;border-radius:18px}
+ #loginSection{margin:22px auto;padding:23px 18px}
+ .captain-nav{top:62px;margin-left:-11px;margin-right:-11px}
+ #kycForm{grid-template-columns:1fr}
+ #kycForm button{grid-column:auto}
+ .header-inner{align-items:flex-start}
+ header h2{font-size:18px}
+ .back-customer{font-size:11px;padding:9px 10px}
+ .ride{padding:13px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.captain-panel{animation:none}button,input{transition:none}}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/theme.css">
