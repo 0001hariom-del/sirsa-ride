@@ -250,6 +250,7 @@ body{background:#edf2f8}
 #bookingCard #toggleDropMapBtn{width:100%;margin-top:9px;padding:12px;border:1px dashed #9bb9e3;border-radius:13px;background:#f4f8ff;color:#185bb3;font-size:12px;font-weight:800}
 #bookingCard #dropMapPanel{margin-top:10px;padding:9px;border:1px solid #dce6f3;border-radius:15px;background:#f7faff}
 #bookingCard #dropMap{height:205px;border-radius:11px}
+#bookingCard #dropoffInfo{margin-top:8px;padding:9px 10px;border-radius:10px;background:#f4f8ff;line-height:1.45}#bookingCard #confirmDropLocationBtn{width:100%;margin-top:8px;padding:13px;border-radius:12px}#bookingCard #dropMap{height:260px;border-radius:11px}
 #bookingCard .pickup-info{font-size:11px;color:#60718a}
 #bookingCard .vehicle{display:flex!important;margin-top:15px;padding:12px;border:1px solid #e0e8f3;border-radius:15px;background:#f8faff}
 #bookingCard .vehicle-icon{background:#e4efff;color:#1455b8}
@@ -603,7 +604,7 @@ body{background:var(--sr-paper);color:#172033}
    <input id="dropoff" maxlength="250" required autocomplete="off" placeholder="Drop खोजें — जैसे Ellenabad, Sirsa">
    <div id="dropSuggestions"></div>
    <button class="secondary map-toggle" type="button" id="toggleDropMapBtn">🗺️ Map पर Drop Pin चुनें</button>
-   <div id="dropMapPanel" class="hidden"><div id="dropMap"></div><div class="map-view-tools" id="dropMapTools"><button type="button" data-map-view="road" class="active">🗺️ Road</button><button type="button" data-map-view="satellite">🛰️ Satellite</button><button type="button" data-map-view="street">👁️ Street View</button><button type="button" data-map-view="traffic">🚦 Live Traffic</button></div><div class="pickup-info" id="dropoffInfo">Sirsa–Ellenabad क्षेत्र में Drop Pin चुनें।</div></div>
+   <div id="dropMapPanel" class="hidden"><div id="dropMap"></div><div class="map-view-tools" id="dropMapTools"><button type="button" data-map-view="road" class="active">🗺️ Road</button><button type="button" data-map-view="satellite">🛰️ Satellite</button><button type="button" data-map-view="street">👁️ Street View</button><button type="button" data-map-view="traffic">🚦 Live Traffic</button></div></div><div class="pickup-info" id="dropoffInfo" role="status" aria-live="polite">अपनी Drop Location खोजें या Map पर pin रखें।</div><button class="primary hidden" type="button" id="confirmDropLocationBtn" disabled>✓ Confirm Drop Location</button>
    <div class="fare">
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
@@ -718,17 +719,25 @@ body{background:var(--sr-paper);color:#172033}
 <script>
 const $ = id => document.getElementById(id);
 const SIRSA = [29.5349,75.0288];
-const SIRSA_CORRIDOR_CENTER = [29.49,74.84];
-const SIRSA_CORRIDOR_BOUNDS = [[29.30,74.55],[29.68,75.15]];
-function isSirsaCorridor(lat,lng){return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=29.30&&lat<=29.68&&lng>=74.55&&lng<=75.15;}
+const SIRSA_CORRIDOR_CENTER = [29.5349,75.0288];
+const SIRSA_CORRIDOR_BOUNDS = [[29.12,74.20],[30.22,75.42]];
+function isSirsaCorridor(lat,lng){return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=27&&lat<=33&&lng>=72&&lng<=79;}
 
 let homeMapInstance = null;
 let pickupMap = null;
 let pickupMarker = null;
 let pickupCoords = null;
+let customerGpsCoords = null;
+let pickupPlaceMetadata = null;
 let dropoffMap = null;
 let dropoffMarker = null;
 let dropoffCoords = null;
+let dropoffPlaceMetadata = null;
+let dropoffConfirmed = false;
+let dropoffRouteLine = null;
+let dropoffPickupMarker = null;
+let dropoffTargetMarker = null;
+let routePreviewRequest = 0;
 let map = null;
 let driverMarker = null;
 let driverRouteLine = null;
