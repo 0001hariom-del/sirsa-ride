@@ -1447,10 +1447,31 @@ app.get("/api/maps/route",async(req,res)=>{
   const data=await upstream.json();
   const routes=(data.routes||[]).filter(x=>Number(x.distance)>0).map((x,i)=>({id:i+1,distance_m:Number(x.distance),distance_km:Number(x.distance)/1000,duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"}));
   if(data.code!=="Ok"||!routes.length)throw new Error("No road routes");
-  const trafficConfigured=Boolean(process.env.TOMTOM_API_KEY);
+  const trafficConfigured=false;
   return res.json({ok:true,...routes[0],routes,provider:"OSRM",traffic_available:trafficConfigured,traffic_provider:trafficConfigured?"TomTom":null,traffic_message:trafficConfigured?null:"Live Traffic API key अभी configure नहीं है। ETA अभी road-network estimate है।"});
  }catch(error){console.error("Multiple route error:",error);return res.status(502).json({error:"इस रास्ते के लिए सड़क के विकल्प नहीं मिल पाए।"});}
 });
+app.get("/api/driver/navigation-route",requireDriver,async(req,res)=>{
+  const ip=req.ip||req.socket.remoteAddress||"unknown";
+  if(!mapRateLimit(mapReverseRateLimits,ip,40))return res.status(429).json({error:"Navigation route limit पूरी हुई।"});
+  const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];
+  if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid navigation coordinates"});
+  if(!getServiceArea(b[0],b[1]))return res.status(403).json({error:"Customer Pickup/Drop Sirsa या Ellenabad service area में होना चाहिए।"});
+  if(distanceMeters(a[0],a[1],b[0],b[1])>30000)return res.status(403).json({error:"Captain की मौजूदा GPS location destination से 30 km से अधिक दूर है।"});
+  try{
+   const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?alternatives=3&overview=full&geometries=geojson&steps=false";
+   const upstream=await fetch(url,{signal:AbortSignal.timeout(12000)});
+   if(!upstream.ok)throw new Error("OSRM navigation "+upstream.status);
+   const data=await upstream.json();
+   const routes=(data.routes||[]).filter(x=>Number(x.distance)>0).map((x,i)=>({id:i+1,distance_m:Number(x.distance),distance_km:Number(x.distance)/1000,duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"}));
+   if(data.code!=="Ok"||!routes.length)throw new Error("No navigation routes");
+   routes.sort((x,y)=>(x.duration_s??Infinity)-(y.duration_s??Infinity)||x.distance_m-y.distance_m);
+   const shortestIndex=routes.reduce((best,x,i)=>x.distance_m<routes[best].distance_m?i:best,0);
+   routes.forEach((x,i)=>{x.fastest=i===0;x.shortest=i===shortestIndex;});
+   return res.json({ok:true,...routes[0],routes,provider:"OSRM",traffic_available:false,traffic_message:"In-app Live Traffic अभी उपलब्ध नहीं है। ETA सड़क के सामान्य अनुमान पर है; Google Maps Navigation में उपलब्ध होने पर live traffic देखें।"});
+  }catch(error){console.error("Captain navigation route error:",error);return res.status(502).json({error:"Captain के लिए सड़क के रास्ते अभी नहीं मिल पाए।"});}
+});
+
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
   try{return res.json(await readAppSettings());}
   catch(error){console.error(error);return res.status(500).json({error:"Settings load नहीं हुईं।"});}
