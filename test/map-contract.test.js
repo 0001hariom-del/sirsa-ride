@@ -102,6 +102,6 @@ test('fast local POI search merges nearby named businesses with geocoder suggest
   assert.ok(server.includes('shop="convenience"'));
 });
 test('pickup and drop autocomplete use a 500ms debounce', () => {
-  assert.match(customer, /pickupSearchTimer=setTimeout\\(searchPickupText,500\\)/);
-  assert.match(customer, /dropoffSearchTimer=setTimeout\\(searchDropoffText,500\\)/);
+  assert.match(customer, /pickupSearchTimer=setTimeout\(searchPickupText,500\)/);
+  assert.match(customer, /dropoffSearchTimer=setTimeout\(searchDropoffText,500\)/);
 });
