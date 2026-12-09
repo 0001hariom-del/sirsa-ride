@@ -128,6 +128,48 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .permission-primary{background:#1455d9;color:#fff}
 .permission-secondary{background:#eef2f8;color:#26364d}
 
+
+/* CUSTOMER HOME — polished mobile-first layout */
+.customer-home{max-width:570px;min-height:100vh;margin:auto;padding:20px 16px 28px;background:#f4f7fc}
+.home-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.home-topline .home-brand{text-align:left;font-size:21px;letter-spacing:.2px}
+.home-topline .home-tag{text-align:left;margin:3px 0 0;font-size:10px}
+.home-profile-shortcut{width:42px;height:42px;border:1px solid #dce7f7;border-radius:14px;background:#fff;font-size:20px;box-shadow:0 4px 14px #17365d0a}
+.home-greeting{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:25px 2px 17px}
+.home-kicker{font-size:9px;font-weight:850;letter-spacing:1.25px;color:#1455d9}
+.customer-home .home-greeting h1{font-size:23px;margin:5px 0 4px;line-height:1.25}
+.home-greeting-copy p{margin:0;color:#66758c;font-size:13px}
+.home-greeting-art{font-size:53px;filter:drop-shadow(0 7px 5px #17365d20);transform:rotate(-7deg);padding-right:7px}
+.home-main-book{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:17px 15px;border:0;border-radius:19px;background:linear-gradient(120deg,#082d76,#1455d9 72%,#2585ef);color:#fff;box-shadow:0 10px 24px #1455d936}
+.home-main-icon{width:53px;height:53px;display:grid;place-items:center;border-radius:16px;background:#ffffff20;font-size:29px;flex-shrink:0}
+.home-main-copy{display:grid;gap:4px;flex:1}
+.home-main-copy b{font-size:16px}
+.home-main-copy small{font-size:11px;color:#dbeafe}
+.home-main-copy em{font-size:11px;font-style:normal;font-weight:800;color:#fff;margin-top:5px}
+.home-main-copy em strong{font-size:15px;margin-left:4px}
+.home-main-arrow{font-size:30px;color:#dbeafe}
+.home-section-heading{display:flex;align-items:center;justify-content:space-between;margin:24px 2px 12px}
+.home-section-heading h2{font-size:16px;margin:0 0 3px}
+.home-section-heading p{font-size:11px;color:#718096;margin:0}
+.home-city-pill{font-size:10px;font-weight:800;color:#1455d9;background:#e8f1ff;padding:8px 10px;border-radius:20px}
+.home-service-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home-service{display:grid;justify-items:start;gap:5px;min-height:119px;padding:13px;border:1px solid #e3eaf4;border-radius:16px;background:#fff;color:#17365d;text-align:left;box-shadow:0 5px 16px #17365d08}
+.home-service:active,.home-profile-shortcut:active{transform:scale(.98)}
+.home-service-icon{width:37px;height:37px;display:grid;place-items:center;border-radius:12px;background:#edf4ff;font-size:20px;margin-bottom:2px}
+.home-service b{font-size:13px}
+.home-service small{font-size:10px;color:#718096}
+.home-help-strip{display:flex;align-items:center;gap:10px;margin-top:15px;padding:13px;border:1px solid #e4eaf3;border-radius:15px;background:#fff}
+.home-help-icon{width:37px;height:37px;display:grid;place-items:center;background:#f0f5ff;border-radius:12px;font-size:19px}
+.home-help-strip>span:nth-child(2){display:grid;gap:3px;flex:1}
+.home-help-strip b{font-size:12px}
+.home-help-strip small{font-size:10px;color:#718096}
+.home-help-strip button{border:0;background:#edf4ff;color:#1455d9;border-radius:10px;padding:9px 11px;font-size:11px;font-weight:850}
+.home-footer-links{display:flex;align-items:center;justify-content:center;gap:10px;margin:21px 0 4px;color:#a0aaba;font-size:11px}
+.home-footer-links button,.home-footer-links a{border:0;background:none;padding:4px;color:#64748b;text-decoration:none;font:inherit}
+.home-footer-links .home-logout-inline{color:#b42318}
+@media(min-width:600px){.customer-home{padding-top:28px}.home-greeting{margin-top:34px}}
+@media(max-width:360px){.customer-home{padding-left:12px;padding-right:12px}.home-main-book{padding:14px 12px}.home-main-copy b{font-size:14px}}
+
 </style>
 </head>
 <body>
@@ -175,21 +217,28 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 <div id="appShell" class="hidden">
 
 <section id="customerHome" class="customer-home">
- <div class="home-brand">🏍️ SIRSA RIDE</div>
- <p class="home-tag">अपनी सवारी • अपना शहर • अपना ऐप</p>
- <h1>नमस्ते, <span id="homeCustomerName">Customer</span>!</h1>
- <p class="home-sub">आप क्या करना चाहते हैं?</p>
- <div class="home-menu">
-  <button type="button" class="home-option" data-open="booking">🏍️<span><b>Bike Taxi बुक करें</b><small>अपनी मंजिल तक सफर बुक करें</small></span><i>›</i></button>
-  <button type="button" class="home-option" data-open="parcel">📦<span><b>Parcel Delivery</b><small>अपना Parcel भेजें</small></span><i>›</i></button>
-  <button type="button" class="home-option" data-open="rides">🧾<span><b>My Rides</b><small>सभी Booking और उनका Status</small></span><i>›</i></button>
-  <button type="button" class="home-option" data-open="wallet">💳<span><b>My Wallet & Payments</b><small>Payment और Refund Status</small></span><i>›</i></button>
-  <button type="button" class="home-option" data-open="tracking">📍<span><b>Track Booking</b><small>Booking ID से Live Status देखें</small></span><i>›</i></button>
-  <button type="button" class="home-option" data-open="profile">👤<span><b>My Profile</b><small>अपनी जानकारी देखें</small></span><i>›</i></button>
-  <button type="button" class="home-option" data-open="support">🛟<span><b>Help & Support</b><small>Booking से जुड़ी शिकायत दर्ज करें</small></span><i>›</i></button>
-  <a class="home-option" href="/driver.html">🤝<span><b>Captain Login</b><small>Captain Dashboard खोलें</small></span><i>›</i></a>
+ <div class="home-topline">
+  <div><div class="home-brand">🏍️ SIRSA RIDE</div><div class="home-tag">अपनी सवारी • अपना शहर • अपना ऐप</div></div>
+  <button type="button" class="home-profile-shortcut" data-open="profile" aria-label="My Profile">👤</button>
  </div>
- <button type="button" id="customerLogout" class="home-logout">Logout</button>
+ <div class="home-greeting">
+  <div class="home-greeting-copy"><span class="home-kicker">WELCOME TO YOUR CITY RIDE</span><h1>नमस्ते, <span id="homeCustomerName">Customer</span>!</h1><p>आज कहाँ जाना है?</p></div>
+  <div class="home-greeting-art" aria-hidden="true">🛵</div>
+ </div>
+ <button type="button" class="home-main-book" data-open="booking">
+  <span class="home-main-icon">🏍️</span>
+  <span class="home-main-copy"><b>Bike Taxi बुक करें</b><small>Pickup और Destination चुनें</small><em>अभी बुक करें <strong>→</strong></em></span>
+  <span class="home-main-arrow">›</span>
+ </button>
+ <div class="home-section-heading"><div><h2>हमारी सेवाएँ</h2><p>जो चाहिए, बस चुनें</p></div><span class="home-city-pill">📍 Sirsa</span></div>
+ <div class="home-service-grid">
+  <button type="button" class="home-service home-service-parcel" data-open="parcel"><span class="home-service-icon">📦</span><b>Parcel</b><small>सामान भेजें</small></button>
+  <button type="button" class="home-service" data-open="rides"><span class="home-service-icon">🧾</span><b>My Rides</b><small>Booking History</small></button>
+  <button type="button" class="home-service" data-open="tracking"><span class="home-service-icon">📍</span><b>Track Ride</b><small>Live Status देखें</small></button>
+  <button type="button" class="home-service" data-open="wallet"><span class="home-service-icon">💳</span><b>Wallet</b><small>Payments & Refunds</small></button>
+ </div>
+ <div class="home-help-strip"><span class="home-help-icon">🛟</span><span><b>मदद चाहिए?</b><small>हमारी Support Team से संपर्क करें</small></span><button type="button" data-open="support">Help <strong>→</strong></button></div>
+ <div class="home-footer-links"><button type="button" data-open="profile">My Profile</button><span>•</span><a href="/driver.html">Captain Login</a><span>•</span><button type="button" id="customerLogout" class="home-logout-inline">Logout</button></div>
 </section>
 <nav id="sectionNav" class="section-nav hidden"><button type="button" id="backHome">← Home</button><span id="sectionTitle">Sirsa Ride</span></nav>
 
