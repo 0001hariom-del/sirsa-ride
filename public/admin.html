@@ -521,6 +521,11 @@ async function showCaptainRideHistory(captainId){
         <td>${rideDate.time}</td>
         <td>${escapeHTML((ride.payment_method||"—").toUpperCase())}</td>
         <td>${escapeHTML(ride.payment_status||"unpaid")}</td>
+        <td>₹${Number(ride.fare||0).toLocaleString("en-IN")}</td>
+        <td>₹${Number(ride.platform_commission??Math.round(Number(ride.fare||0)*.15)).toLocaleString("en-IN")}</td>
+        <td>₹${Number(ride.captain_share??(Number(ride.fare||0)-Math.round(Number(ride.fare||0)*.15))).toLocaleString("en-IN")}</td>
+        <td>${ride.rating?("★".repeat(Number(ride.rating))+" ("+Number(ride.rating)+"/5)"):"—"}</td>
+        <td>${escapeHTML(ride.customer_feedback||"—")}</td>
         <td>${ride.driver_latitude!=null&&ride.driver_longitude!=null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">Last GPS</a>':"—"}</td>
       </tr>`}).join(""):'<tr><td colspan="18">No rides found for this Captain.</td></tr>';
   }catch(error){host.innerHTML='<tr><td colspan="18">'+escapeHTML(error.message)+'</td></tr>';}
