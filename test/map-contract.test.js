@@ -84,3 +84,10 @@ test('booking requires a confirmed drop and valid coordinates before creation', 
   assert.ok(customer.includes('if(!dropoffConfirmed)'));
 });
 
+
+test('drop pin reverse-geocode responses cannot overwrite a newer selected drop location', () => {
+  assert.ok(customer.includes('dropoffReverseSeq=0'));
+  assert.ok(customer.includes('const reverseRequest=++dropoffReverseSeq'));
+  assert.ok(customer.includes('reverseGeocodeDropoff(lat,lng,reverseRequest)'));
+  assert.ok(customer.includes('if(request!==dropoffReverseSeq)return'));
+});
