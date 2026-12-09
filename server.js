@@ -1449,7 +1449,7 @@ app.get("/api/maps/route",async(req,res)=>{
   const routes=(data.routes||[]).filter(x=>Number(x.distance)>0).map((x,i)=>({id:i+1,distance_m:Number(x.distance),distance_km:Number(x.distance)/1000,duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"}));
   if(data.code!=="Ok"||!routes.length)throw new Error("No road routes");
   const trafficConfigured=false;
-  return res.json({ok:true,...routes[0],routes,provider:"OSRM",traffic_available:trafficConfigured,traffic_provider:trafficConfigured?"TomTom":null,traffic_message:trafficConfigured?null:"Live Traffic API key अभी configure नहीं है। ETA अभी road-network estimate है।"});
+  return res.json({ok:true,...routes[0],routes,provider:"OSRM",traffic_available:trafficConfigured,traffic_provider:trafficConfigured?"TomTom":null,traffic_message:"In-app Live Traffic अभी integrated नहीं है। ETA सड़क के सामान्य अनुमान पर है।"});
  }catch(error){console.error("Multiple route error:",error);return res.status(502).json({error:"इस रास्ते के लिए सड़क के विकल्प नहीं मिल पाए।"});}
 });
 app.get("/api/driver/navigation-route",requireDriver,async(req,res)=>{
