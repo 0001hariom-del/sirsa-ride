@@ -1448,7 +1448,7 @@ app.get("/api/maps/route",async(req,res)=>{
  if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});
  const startArea=getServiceArea(a[0],a[1]),endArea=getServiceArea(b[0],b[1]);if(!startArea||!endArea||startArea.id!==endArea.id)return res.status(403).json({error:"Local Ride का Pickup और Drop एक ही शहर — Sirsa या Ellenabad — में होना चाहिए।"});
  try{
-  const route=await fetchRoadRoute(a[0],a[1],b[0],b[1],"motorcycle");
+  const requestedMode=String(req.query.mode||"motorcycle");const route=await fetchRoadRoute(a[0],a[1],b[0],b[1],requestedMode==="drive"?"drive":"motorcycle");
   return res.json({ok:true,...route,distance_km:route.distance_m/1000,provider:route.source,vehicle_mode:route.mode,traffic_available:false,traffic_message:"Live Traffic अभी उपलब्ध नहीं है। ETA route provider के सामान्य अनुमान पर है।"});
  }catch(error){console.error("Motorcycle route error:",error);return res.status(502).json({error:"इस रास्ते के लिए सड़क का Route नहीं मिल पाया। GPS pin सड़क के पास चुनें।"});}
 });
@@ -2645,7 +2645,7 @@ app.post("/api/rides", async (req, res) => {
     }
     if(req.body?.dropoff_confirmed!==true)return res.status(400).json({error:"Drop Location को Confirm करना जरूरी है।"});
     let selectedRoute;
-    try{selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude);}
+    try{selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude,rideVehicleType==="auto"?"drive":"motorcycle");}
     catch(routeError){console.error("Booking route unavailable:",routeError);return res.status(400).json({error:"इस Pickup और Drop के बीच सड़क का भरोसेमंद Route नहीं मिल पाया। Pin को सड़क के पास चुनें और दोबारा कोशिश करें।"});}
     const distanceMeters=selectedRoute.distance_m;
     const routeDistanceKm=distanceMeters/1000;
