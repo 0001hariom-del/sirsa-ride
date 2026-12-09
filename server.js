@@ -1227,16 +1227,16 @@ async function fetchMapSearch(query,lat,lon){
 const localPoiMemoryCache = new Map();
 async function fetchLocalNamedPlaces(query,lat,lon){
  const q=String(query||"").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
- if(q.length<2)return [];
+ if(q.length<3)return [];
  const key=q.toLowerCase()+"|"+lat.toFixed(2)+"|"+lon.toFixed(2),cached=localPoiMemoryCache.get(key);
  if(cached&&cached.expires>Date.now())return cached.results;
  const lower=q.toLowerCase();
  const categoryFilters=[];
- if(/medical|chemist|pharmacy|medicine|दवा|मेडिकल|दवाई/.test(lower))categoryFilters.push('[shop="chemist"]','[amenity="pharmacy"]');
- if(/hospital|हॉस्पिटल|अस्पताल/.test(lower))categoryFilters.push('[amenity="hospital"]','[healthcare="hospital"]');
- if(/clinic|क्लिनिक|क्लिनिक/.test(lower))categoryFilters.push('[amenity="clinic"]','[healthcare="clinic"]');
- if(/restaurant|रेस्टोरेंट|ढाबा|hotel|होटल/.test(lower))categoryFilters.push('[amenity="restaurant"]','[amenity="fast_food"]');
- if(/general|grocery| किराना|किराना|store|दुकान/.test(lower))categoryFilters.push('[shop="convenience"]','[shop="supermarket"]','[shop="general"]');
+ if(/med|chemist|pharm|medicine|दवा|मेडिकल|दवाई/.test(lower))categoryFilters.push('[shop="chemist"]','[amenity="pharmacy"]');
+ if(/hosp|हॉस्पिटल|अस्पताल/.test(lower))categoryFilters.push('[amenity="hospital"]','[healthcare="hospital"]');
+ if(/clin|क्लिनिक/.test(lower))categoryFilters.push('[amenity="clinic"]','[healthcare="clinic"]');
+ if(/rest|रेस्टोरेंट|ढाबा|hotel|होटल/.test(lower))categoryFilters.push('[amenity="restaurant"]','[amenity="fast_food"]');
+ if(/gen|grocer|किराना|store|दुकान/.test(lower))categoryFilters.push('[shop="convenience"]','[shop="supermarket"]','[shop="general"]');
  const selectors=[
   'nwr(around:8000,'+lat+','+lon+')[name~"'+q+'",i]',
   ...categoryFilters.map(filter=>'nwr(around:8000,'+lat+','+lon+')'+filter+'[name]')
