@@ -170,6 +170,48 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 @media(min-width:600px){.customer-home{padding-top:28px}.home-greeting{margin-top:34px}}
 @media(max-width:360px){.customer-home{padding-left:12px;padding-right:12px}.home-main-book{padding:14px 12px}.home-main-copy b{font-size:14px}}
 
+
+/* CUSTOMER BOOKING — clearer location-first mobile flow */
+#bookingCard{background:#fff;border:1px solid #e7edf6;box-shadow:0 10px 30px #17365d0d}
+#bookingCard .booking-screen-head{margin:-1px -1px 18px;padding:15px 16px;border-radius:17px}
+.booking-intro{margin:0 2px 17px}
+.booking-eyebrow{display:inline-block;color:#1455d9;font-size:9px;font-weight:900;letter-spacing:1.2px}
+.booking-intro h2{font-size:23px;line-height:1.2;margin:5px 0 5px;color:#17243b}
+.booking-intro .section-sub{margin:0;color:#718096;font-size:12px}
+.booking-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:17px;padding:5px;border-radius:15px;background:#f0f4fa}
+.booking-mode-switch button{min-height:46px;border-radius:11px;font-size:12px;font-weight:850}
+#bookingCard form>label{display:block;margin:13px 0 7px;color:#34435a;font-size:12px;font-weight:800}
+#bookingCard input:not([type=hidden]):not([type=checkbox]),#bookingCard select,#bookingCard textarea{width:100%;min-height:46px;padding:12px 13px;border:1px solid #dce4ef;border-radius:12px;background:#fbfcff;color:#17243b;font:inherit;font-size:13px;outline:none}
+#bookingCard input:focus,#bookingCard select:focus,#bookingCard textarea:focus{border-color:#5b8bea;box-shadow:0 0 0 3px #1455d91a}
+#bookingCard .muted{font-size:10px;line-height:1.5;color:#718096}
+#bookingCard .map-label{display:flex;align-items:center;gap:10px;margin:20px 0 10px;padding-bottom:9px;border-bottom:1px solid #edf1f7;color:#17243b;font-size:13px;font-weight:850}
+#bookingCard .map-label>span{width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:#eaf2ff;color:#1455d9;font-size:12px}
+#bookingCard .map-label>div{display:grid;gap:2px}
+#bookingCard .map-label b{font-size:13px}
+#bookingCard .map-label small{font-size:10px;font-weight:500;color:#718096}
+#bookingCard .pickup-auto{border:1px solid #dce8fa;border-radius:14px;background:#f5f9ff;padding:12px;gap:10px}
+#bookingCard .pickup-auto-icon{width:37px;height:37px;display:grid;place-items:center;border-radius:11px;background:#e5efff;font-size:18px}
+#bookingCard .pickup-auto-copy strong{font-size:12px}
+#bookingCard .pickup-auto-copy .muted{margin-top:3px}
+#bookingCard .pickup-auto button,#bookingCard .address-tools button{min-height:39px;border-radius:10px;font-size:10px;font-weight:800;padding:9px 10px}
+#bookingCard .address-tools{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}
+#bookingCard .address-tools button{flex:1;min-width:105px}
+#bookingCard #dropoff{margin-bottom:8px}
+#bookingCard #pickupMapPanel,#bookingCard #dropMapPanel{padding:9px;border:1px solid #e0e9f6;border-radius:15px;background:#f8fbff;margin-top:9px}
+#bookingCard .pickup-info{font-size:11px;line-height:1.45;padding:8px 3px 2px}
+#bookingCard .vehicle{margin:19px 0 10px;padding:13px;border:1px solid #e3eaf4;border-radius:14px;background:#fbfcff}
+#bookingCard .vehicle-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#eaf2ff;font-size:22px}
+#bookingCard .vehicle-copy strong{font-size:13px}
+#bookingCard .vehicle .status{font-size:10px}
+.booking-summary-label{margin:19px 0 8px;font-size:12px;font-weight:850;color:#34435a}
+#bookingCard .fare{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;padding:15px;border:1px solid #cfe0ff;border-radius:15px;background:linear-gradient(120deg,#f2f7ff,#eaf2ff)}
+#bookingCard .fare span{font-size:12px;font-weight:800;color:#34527d}
+#bookingCard .fare strong{font-size:22px;color:#0b3d9b;white-space:nowrap}
+.booking-fare-note{margin:5px 2px 13px;font-size:10px;line-height:1.5;color:#718096}
+#bookingCard #bookBtn{width:100%;min-height:54px;border-radius:14px;font-size:15px;font-weight:900;letter-spacing:.1px}
+#bookingCard #notice{margin-top:12px}
+@media(max-width:380px){.booking-mode-switch button{font-size:11px;padding:10px 6px}#bookingCard .address-tools button{min-width:92px;font-size:9px}}
+
 </style>
 </head>
 <body>
@@ -256,11 +298,10 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 
  <div class="card hidden" id="bookingCard">
   <div class="booking-screen-head"><div><strong>🏍️ SIRSA RIDE</strong><small>अपनी सवारी • अपना शहर • अपना ऐप</small></div><div class="booking-mark">📍</div></div>
-  <h2>अपनी Ride बुक करें</h2>
-  <p class="section-sub">Pickup GPS से अपने आप आएगी। Drop Location चुनें और बुक करें।</p>
+  <div class="booking-intro"><span class="booking-eyebrow">YOUR RIDE, YOUR CITY</span><h2>कहाँ जाना है आज?</h2><p class="section-sub">Pickup और Drop चुनें। किराया बुकिंग से पहले देखें।</p></div>
 
   <form id="bookingForm">
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px">
+   <div class="booking-mode-switch">
     <button type="button" class="primary" id="rideModeBtn" aria-pressed="true">🏍️ Bike Taxi</button>
     <button type="button" class="secondary" id="parcelModeBtn" aria-pressed="false">📦 Parcel Delivery</button>
    </div>
@@ -288,7 +329,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <p class="muted" aria-live="polite">अभी booking के लिए मोबाइल नंबर जरूरी है। OTP verification बाद में जोड़ी जाएगी।</p>
    <p class="muted" id="customerProfileStatus" aria-live="polite">पहली बार नाम और मोबाइल सेव करें — अगली बार अपने आप भर जाएंगे।</p>
 
-   <div class="map-label"><span>1</span> Pickup Location</div>
+   <div class="map-label"><span>1</span><div><b>Pickup Location</b><small>आपको कहाँ से लेना है?</small></div></div>
    <input id="pickup" type="hidden" maxlength="250">
    <div class="pickup-auto">
     <div class="pickup-auto-icon">📍</div>
@@ -304,7 +345,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
     </div>
    </div>
 
-   <div class="map-label"><span>2</span> Drop Location</div>
+   <div class="map-label"><span>2</span><div><b>Drop Location</b><small>आपको कहाँ जाना है?</small></div></div>
    <input id="dropoff" maxlength="250" required autocomplete="street-address" placeholder="Drop address टाइप करें या Map से Pin चुनें">
    <div class="address-tools"><button class="secondary" type="button" id="dropVoiceBtn">🎙️ बोलकर लिखें</button><button class="secondary" type="button" id="toggleDropMapBtn">🗺️ Map से Drop चुनें</button></div><div id="dropSuggestions"></div>
    <div id="dropMapPanel" class="hidden">
@@ -312,6 +353,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
     <div class="pickup-info" id="dropoffInfo">Drop Map पर टैप करें या Pin खींचकर मंजिल चुनें।</div>
    </div>
 
+   <div class="booking-summary-label">आपकी Ride का विवरण</div>
    <div class="vehicle">
     <div class="vehicle-icon">🏍️</div>
     <div class="vehicle-copy"><strong>Bike Taxi</strong><div class="muted">Sirsa Ride Bike Service</div></div>
@@ -321,7 +363,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
    <div class="fare">
     <span>अनुमानित किराया</span>    <strong id="farePreview">₹99 से</strong>
    </div>
-   <p class="muted">Base fare और उसके बाद प्रति KM का किराया Admin Settings के अनुसार। अंतिम किराया सड़क की दूरी से तय होगा।</p>
+   <p class="booking-fare-note">अंतिम किराया उपलब्ध सड़क दूरी और लागू किराया सेटिंग के अनुसार होगा।</p>
 
    <button class="primary" id="bookBtn" type="submit">🏍️ बाइक बुक करें</button>
   </form>
