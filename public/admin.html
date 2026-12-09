@@ -208,8 +208,8 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
       <button type="button" class="secondary" id="closeCaptainHistory">Close Details</button>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Booking ID</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Date</th><th>Month</th><th>Time</th><th>Payment Mode</th><th>Payment Status</th><th>GPS</th></tr></thead>
-      <tbody id="captainHistoryBody"><tr><td colspan="13">Select a Captain to view rides.</td></tr></tbody>
+      <thead><tr><th>Booking ID</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>KM</th><th>Fare</th><th>Status</th><th>Date</th><th>Month</th><th>Time</th><th>Payment Mode</th><th>Payment Status</th><th>Gross Fare</th><th>15% Commission</th><th>Captain 85%</th><th>Customer Rating</th><th>Review</th><th>GPS</th></tr></thead>
+      <tbody id="captainHistoryBody"><tr><td colspan="18">Select a Captain to view rides.</td></tr></tbody>
     </table></div>
   </div>
 </section>
@@ -499,8 +499,8 @@ async function showCaptainRideHistory(captainId){
   if(!captain)return;
   const host=$("captainHistoryBody");
   $("captainHistoryTitle").textContent=captain.name+" — Complete Ride History";
-  $("captainHistorySummary").textContent=Number(captain.total_rides||0)+" rides · "+Number(captain.completed_rides||0)+" completed · "+Number(captain.total_km||0).toFixed(2)+" km";
-  host.innerHTML='<tr><td colspan="13">Loading ride details...</td></tr>';
+  const completedFare=allRides.filter(r=>String(r.driver_id)===String(captainId)&&r.status==="completed").reduce((n,r)=>n+Number(r.fare||0),0); const commission=Math.round(completedFare*.15); const money=v=>"₹"+Number(v||0).toLocaleString("en-IN"); $("captainHistorySummary").textContent=Number(captain.total_rides||0)+" rides · "+Number(captain.completed_rides||0)+" completed · "+Number(captain.total_km||0).toFixed(2)+" km · Gross "+money(completedFare)+" · Commission "+money(commission)+" · Captain share "+money(completedFare-commission);
+  host.innerHTML='<tr><td colspan="18">Loading ride details...</td></tr>';
   $("captainHistoryPanel").classList.remove("hidden");
   $("captainHistoryPanel").scrollIntoView({behavior:"smooth",block:"start"});
   try{
@@ -522,8 +522,8 @@ async function showCaptainRideHistory(captainId){
         <td>${escapeHTML((ride.payment_method||"—").toUpperCase())}</td>
         <td>${escapeHTML(ride.payment_status||"unpaid")}</td>
         <td>${ride.driver_latitude!=null&&ride.driver_longitude!=null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(ride.driver_latitude+','+ride.driver_longitude)+'">Last GPS</a>':"—"}</td>
-      </tr>`}).join(""):'<tr><td colspan="13">No rides found for this Captain.</td></tr>';
-  }catch(error){host.innerHTML='<tr><td colspan="13">'+escapeHTML(error.message)+'</td></tr>';}
+      </tr>`}).join(""):'<tr><td colspan="18">No rides found for this Captain.</td></tr>';
+  }catch(error){host.innerHTML='<tr><td colspan="18">'+escapeHTML(error.message)+'</td></tr>';}
 }
 
 function renderRides() {
