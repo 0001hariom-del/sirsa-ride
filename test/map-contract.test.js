@@ -208,3 +208,45 @@ test('one captain cannot receive multiple active ride offers simultaneously', ()
   assert.ok(dispatch.includes('let dispatchQueue = Promise.resolve()'));
   assert.ok(dispatch.includes('pg_advisory_xact_lock'));
 });
+
+
+test('captain ride lifecycle enforces requested → accepted → started → completed transitions', () => {
+  const start = server.indexOf('app.patch(\n  "/api/driver/rides/:id/status"');
+  const end = server.indexOf('// DRIVER LIVE GPS LOCATION', start);
+  const lifecycle = server.slice(start, end);
+  assert.ok(lifecycle.includes('requested: "accepted"'));
+  assert.ok(lifecycle.includes('accepted: "started"'));
+  assert.ok(lifecycle.includes('started: "completed"'));
+  assert.ok(lifecycle.includes('offer_expires_at > NOW()'));
+  assert.ok(lifecycle.includes('status=$4'));
+});
+
+test('captain live GPS accepts only fresh valid coordinates for its own started ride', () => {
+  const start = server.indexOf('"/api/driver/rides/:id/location"');
+  const end = server.indexOf('//', start);
+  const gps = server.slice(start, server.indexOf('app.', start + 10) > -1 ? server.indexOf('app.', start + 10) : start + 5000);
+  assert.ok(gps.includes('latitude < -90 || latitude > 90'));
+  assert.ok(gps.includes('longitude < -180 || longitude > 180'));
+  assert.ok(gps.includes('Date.now() - positionTimestamp > 20000'));
+  assert.ok(gps.includes("status='started'"));
+  assert.ok(gps.includes('driver_id=$2'));
+});
+
+test('ride completion requires fresh GPS within 200 metres of the confirmed drop pin', () => {
+  const start = server.indexOf('app.patch(\n  "/api/driver/rides/:id/status"');
+  const end = server.indexOf('// DRIVER LIVE GPS LOCATION', start);
+  const lifecycle = server.slice(start, end);
+  assert.ok(lifecycle.includes('gpsAgeMs > 30000'));
+  assert.ok(lifecycle.includes('distanceToDrop > 200'));
+  assert.ok(lifecycle.includes('distanceMeters('));
+});
+
+test('customer tracking endpoint returns driver coordinates only after booking-token verification', () => {
+  const start = server.indexOf('app.get("/api/rides/:id/tracking"');
+  const end = server.indexOf('app.', start + 20);
+  const tracking = server.slice(start, end > start ? end : start + 10000);
+  assert.ok(tracking.includes('x-booking-token'));
+  assert.ok(tracking.includes('customer_token_hash'));
+  assert.ok(tracking.includes('driver_latitude'));
+  assert.ok(tracking.includes('driver_longitude'));
+});
