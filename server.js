@@ -252,6 +252,8 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS customer_blocks (phone TEXT PRIMARY KEY, reason TEXT NOT NULL, blocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), blocked_by TEXT NOT NULL DEFAULT 'admin')`);
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS rc_expiry_date DATE");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_expiry_date DATE");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS kyc_reviewed_at TIMESTAMPTZ");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS kyc_reviewed_by TEXT");
   await pool.query("CREATE INDEX IF NOT EXISTS customer_blocks_phone_idx ON customer_blocks(phone)");
   await pool.query("CREATE INDEX IF NOT EXISTS customer_profiles_created_idx ON customer_profiles(created_at DESC)");
   await pool.query(`CREATE TABLE IF NOT EXISTS admin_activity_logs (id BIGSERIAL PRIMARY KEY, action TEXT NOT NULL, route TEXT NOT NULL, method TEXT NOT NULL, ip_address TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
@@ -542,7 +544,7 @@ async function allDrivers() {
       `SELECT id, name, phone, vehicle_type,
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
        number_plate_photo, dl_front, dl_back, selfie_photo, aadhaar_front, aadhaar_back,
-       rc_expiry_date,dl_expiry_date,daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
+       rc_expiry_date,dl_expiry_date,kyc_reviewed_at,kyc_reviewed_by,daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
        FROM drivers ORDER BY created_at DESC`
     );
     return result.rows;
@@ -1714,7 +1716,7 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
     for (const [field,value] of [["rc_expiry_date",rc_expiry_date],["dl_expiry_date",dl_expiry_date]]) {
       if (value !== undefined) {
         const date=String(value||"").trim();
-        if (date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return res.status(400).json({error:"Expiry date must be YYYY-MM-DD"});
+        if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00Z")) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date)) return res.status(400).json({error:"Expiry date must be a real date in YYYY-MM-DD format"});
         updates[field]=date||null;
       }
     }
@@ -1990,17 +1992,19 @@ app.patch("/api/admin/drivers/:id/kyc", requireAdmin, async (req,res) => {
   try {
     const id=String(req.params.id||""), status=String(req.body?.status||"");
     const note=String(req.body?.note||"").trim().slice(0,500);
+    const reviewer=String(process.env.ADMIN_USERNAME||"admin").trim().slice(0,80);
     if(!/^[0-9]+$/.test(id)||!["approved","rejected"].includes(status)) return res.status(400).json({error:"Invalid KYC decision"});
     if(pool){
-      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND ($2='rejected' OR (aadhaar_front IS NOT NULL AND aadhaar_back IS NOT NULL AND rc_front IS NOT NULL AND rc_back IS NOT NULL AND number_plate_photo IS NOT NULL AND dl_front IS NOT NULL AND dl_back IS NOT NULL AND selfie_photo IS NOT NULL)) RETURNING id,kyc_status,kyc_note",[id,status,note||null]);
-      if(!result.rowCount)return res.status(404).json({error:"Driver not found"});
+      const result=await pool.query("UPDATE drivers SET kyc_status=$2,kyc_note=$3,kyc_reviewed_at=NOW(),kyc_reviewed_by=$4,is_online=FALSE,latitude=NULL,longitude=NULL,location_updated_at=NULL WHERE id=$1 AND ($2='rejected' OR (aadhaar_front IS NOT NULL AND aadhaar_back IS NOT NULL AND rc_front IS NOT NULL AND rc_back IS NOT NULL AND number_plate_photo IS NOT NULL AND dl_front IS NOT NULL AND dl_back IS NOT NULL AND selfie_photo IS NOT NULL)) RETURNING id,kyc_status,kyc_note,kyc_reviewed_at,kyc_reviewed_by",[id,status,note||null,reviewer]);
+      if(!result.rowCount)return res.status(409).json({error:"Captain नहीं मिला या सभी 8 KYC documents जमा नहीं हैं।"});
+      await pool.query("INSERT INTO admin_activity_logs(action,route,method,ip_address) VALUES($1,$2,'PATCH',$3)",["Captain #"+id+" KYC "+status+" by "+reviewer,"/api/admin/drivers/"+id+"/kyc",String(req.headers["x-forwarded-for"]||req.socket?.remoteAddress||"").slice(0,120)]);
       return res.json({ok:true,driver:result.rows[0]});
     }
     const driver=await getDriver(id);
     if(!driver)return res.status(404).json({error:"Driver not found"});
     if(status==="approved"&&["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(key=>!driver[key]))return res.status(409).json({error:"सभी KYC documents upload होने के बाद ही approve कर सकते हैं।"});
-    Object.assign(driver,{kyc_status:status,kyc_note:note||null,is_online:false,latitude:null,longitude:null,location_updated_at:null});
-    return res.json({ok:true,driver:{id:driver.id,kyc_status:status,kyc_note:driver.kyc_note}});
+    Object.assign(driver,{kyc_status:status,kyc_note:note||null,kyc_reviewed_at:new Date().toISOString(),kyc_reviewed_by:reviewer,is_online:false,latitude:null,longitude:null,location_updated_at:null});
+    return res.json({ok:true,driver:{id:driver.id,kyc_status:status,kyc_note:driver.kyc_note,kyc_reviewed_at:driver.kyc_reviewed_at,kyc_reviewed_by:reviewer}});
   }catch(error){console.error(error);res.status(500).json({error:"KYC status update failed"});}
 });
 
