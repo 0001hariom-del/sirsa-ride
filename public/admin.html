@@ -218,6 +218,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <form id="loginForm">
 <input id="password" type="password" placeholder="Enter admin password" autocomplete="current-password" required>
 <input id="adminOtp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit Authenticator OTP (when enabled)" autocomplete="one-time-code">
+<p class="small-text">Two-step login is enforced when the server has ADMIN_OTP_REQUIRED=true and a valid ADMIN_TOTP_SECRET.</p>
 <button type="submit">Login</button>
 </form>
 <p id="message"></p>
