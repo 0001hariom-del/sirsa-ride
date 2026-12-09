@@ -1242,7 +1242,7 @@ function isSirsaServicePoint(lat,lon,label=""){
  const area=getServiceArea(lat,lon);if(!area)return false;
  const text=String(label||"").toLowerCase();
  if(area.id==="sirsa"&&/\b(ellenabad|ellnabad|dabwali|rori|kalanwali|baragudha|fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
- if(area.id==="ellenabad"&&/\b(sirsa|dabwali|rori|kalanwali|baragudha|fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
+ if(area.id==="ellenabad"&&/\b(dabwali|rori|kalanwali|baragudha|fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
  return true;
 }
 
@@ -2630,6 +2630,8 @@ app.post("/api/rides", async (req, res) => {
     const dropoffLatitude = req.body?.dropoff_latitude == null || req.body.dropoff_latitude === "" ? null : Number(req.body.dropoff_latitude);
     const dropoffLongitude = req.body?.dropoff_longitude == null || req.body.dropoff_longitude === "" ? null : Number(req.body.dropoff_longitude);
     if (pickupLatitude === null || pickupLongitude === null || dropoffLatitude === null || dropoffLongitude === null || !Number.isFinite(dropoffLatitude) || !Number.isFinite(dropoffLongitude) || dropoffLatitude < -90 || dropoffLatitude > 90 || dropoffLongitude < -180 || dropoffLongitude > 180) return res.status(400).json({ error: "Pickup और Drop दोनों Map पर चुनना जरूरी है।" });
+    const pickupArea=getServiceArea(pickupLatitude,pickupLongitude),dropoffArea=getServiceArea(dropoffLatitude,dropoffLongitude);
+    if(!pickupArea||!dropoffArea||pickupArea.id!==dropoffArea.id)return res.status(403).json({error:"Local Ride का Pickup और Drop एक ही शहर — Sirsa या Ellenabad — में होना चाहिए।"});
     if(req.body?.dropoff_confirmed!==true)return res.status(400).json({error:"Drop Location को Confirm करना जरूरी है।"});
     let selectedRoute;
     try{selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude);}
