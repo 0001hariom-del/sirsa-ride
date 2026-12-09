@@ -651,19 +651,20 @@ function addRideMap(card,ride){
     const target=(ride.status==="requested"||ride.status==="accepted")?{lat:pickupLat,lon:pickupLng,label:"Customer Pickup"}:((hasDrop&&valid(dropLat,dropLng))?{lat:dropLat,lon:dropLng,label:"Customer Drop"}:{lat:pickupLat,lon:pickupLng,label:"Customer Pickup"});
     routeStatus.textContent="सभी उपलब्ध सड़क के रास्ते खोज रहे हैं…";
     try{
-     const response=await fetch("/api/maps/route?fromLat="+fromLat+"&fromLon="+fromLon+"&toLat="+target.lat+"&toLon="+target.lon,{credentials:"same-origin"});
+     const response=await fetch("/api/driver/navigation-route?fromLat="+fromLat+"&fromLon="+fromLon+"&toLat="+target.lat+"&toLon="+target.lon,{credentials:"same-origin"});
      const result=await response.json();if(!response.ok)throw new Error(result.error||"Route नहीं मिला");
      routeOptions.innerHTML="";
      const mapRoutes=result.routes||[];
      mapRoutes.forEach((route,index)=>{
       const item=document.createElement("div");item.className="captain-route-option"+(index===0?" recommended":"");
       const mins=route.duration_s==null?"समय उपलब्ध नहीं":Math.max(1,Math.round(route.duration_s/60))+" मिनट";
-      item.innerHTML='<div><b>Route '+(index+1)+(index===0?' · Recommended':'')+'</b><small>'+ (route.distance_km).toFixed(1)+' km · '+mins+'</small></div>';
+      const routeLabels=[route.fastest?"⚡ Fastest":"",route.shortest?"📏 Shortest":""].filter(Boolean).join(" · ");
+      item.innerHTML='<div><b>Route '+(index+1)+(index===0?' · Recommended':'')+(routeLabels?' · '+routeLabels:'')+'</b><small>'+ (route.distance_km).toFixed(1)+' km · '+mins+'</small></div>';
       const choose=document.createElement("button");choose.type="button";choose.textContent=index===0?"Navigate":"यह रास्ता चुनें";
       choose.onclick=()=>{const points=(route.geometry?.coordinates||[]).map(p=>[p[1],p[0]]);if(window.L&&points.length>1){if(window.captainRouteLine)m.removeLayer(window.captainRouteLine);window.captainRouteLine=L.polyline(points,{color:index===0?"#16a34a":"#e58a22",weight:6,opacity:.9}).addTo(m);m.fitBounds(window.captainRouteLine.getBounds(),{padding:[25,25]});}window.open("https://www.google.com/maps/dir/?api=1&origin="+fromLat+","+fromLon+"&destination="+target.lat+","+target.lon+"&travelmode=driving","_blank","noopener");};
       item.appendChild(choose);routeOptions.appendChild(item);
      });
-     routeStatus.textContent=(mapRoutes.length||0)+" सड़क के विकल्प मिले · "+target.label+(result.traffic_available?" · Traffic layer configured":" · Live Traffic उपलब्ध नहीं; ETA अनुमानित");
+     routeStatus.textContent=(mapRoutes.length||0)+" सड़क के विकल्प मिले · "+target.label+" · Live Traffic in-app नहीं; Google Maps में उपलब्ध traffic देखें।";
     }catch(error){routeStatus.textContent=error.message;}
    },err=>{routeStatus.textContent="GPS अनुमति दें और Captain App में Location चालू करें: "+err.message;},{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
   }
