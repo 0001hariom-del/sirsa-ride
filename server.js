@@ -1227,15 +1227,28 @@ function transliterateHindiToLatin(input){
  return out.replace(/aa/g,"a").replace(/ee/g,"i").replace(/oo/g,"u").replace(/\s+/g," ").trim();
 }
 function mapRateLimit(map,ip,max){const now=Date.now(),entry=map.get(ip);if(!entry||now-entry.started>=60000){map.set(ip,{started:now,count:1});return true;}entry.count++;return entry.count<=max;}
+
+// Sirsa Ride service geography: Sirsa district including Ellenabad.
+// Deliberately bounded to the local operating region; never search all India.
+const SIRSA_SERVICE_BOUNDS={south:29.10,north:30.05,west:74.20,east:75.55};
+function isSirsaServicePoint(lat,lon,label=""){
+ const y=Number(lat),x=Number(lon);
+ if(!Number.isFinite(y)||!Number.isFinite(x)||y<SIRSA_SERVICE_BOUNDS.south||y>SIRSA_SERVICE_BOUNDS.north||x<SIRSA_SERVICE_BOUNDS.west||x>SIRSA_SERVICE_BOUNDS.east)return false;
+ const text=String(label||"").toLowerCase();
+ // If a provider explicitly identifies a different district/state, reject it.
+ if(/\b(fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
+ return true;
+}
+
 async function fetchMapSearch(query,lat,lon){
  const text=String(query||"").trim(),latin=transliterateHindiToLatin(text);
  const queries=[...new Set([text,latin].filter(Boolean).map(x=>x.trim()).filter(Boolean))].slice(0,2);
- const normalize=(items,source)=>items.map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:String(p.display_name||p.formatted||[p.name,p.address_line1,p.street,p.suburb,p.city||p.town||p.village,p.county||p.state,p.postcode,p.country].filter(Boolean).join(", ")||"Location"),name:String(p.name||p.address_line1||""),type:String(p.type||p.result_type||p.osm_value||p.osm_key||"place"),place_id:p.place_id||p.osm_id||null,source})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>=-90&&p.lat<=90&&p.lon>=-180&&p.lon<=180);
+ const normalize=(items,source)=>items.map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:String(p.display_name||p.formatted||[p.name,p.address_line1,p.street,p.suburb,p.city||p.town||p.village,p.county||p.district,p.state,p.postcode,p.country].filter(Boolean).join(", ")||"Location"),name:String(p.name||p.address_line1||""),type:String(p.type||p.result_type||p.osm_value||p.osm_key||"place"),place_id:p.place_id||p.osm_id||null,source})).filter(p=>isSirsaServicePoint(p.lat,p.lon,p.display_name));
  const merge=lists=>{const seen=new Set(),out=[];for(const list of lists)for(const p of list){const key=p.lat.toFixed(5)+","+p.lon.toFixed(5);if(!seen.has(key)){seen.add(key);out.push(p);}}return out.slice(0,20);};
  if(process.env.GEOAPIFY_API_KEY){
   try{
    for(const q of queries){
-    const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(q)+"&format=json&limit=10&filter=countrycode:in&bias=proximity:"+lon+","+lat+"&lang=en&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+    const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(q)+"&format=json&limit=10&filter=rect:74.20,29.10,75.55,30.05&bias=proximity:"+lon+","+lat+"&lang=en&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
     const response=await fetch(url,{signal:AbortSignal.timeout(8500),headers:{Accept:"application/json"}});
     if(!response.ok)throw new Error("Geoapify search HTTP "+response.status);
     const data=await response.json(),results=normalize(data.results||[],"Geoapify");
@@ -1262,7 +1275,7 @@ async function fetchMapSearch(query,lat,lon){
  // identify this application and keep requests bounded to avoid hammering the public service.
  for(const q of queries){
   try{
-   const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=in&q="+encodeURIComponent(q)+"&viewbox="+(lon-0.8)+","+(lat+0.8)+","+(lon+0.8)+","+(lat-0.8);
+   const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=in&q="+encodeURIComponent(q)+"&viewbox=74.20,30.05,75.55,29.10&bounded=1";
    const response=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 location-search"}});
    if(!response.ok)throw new Error("Nominatim search HTTP "+response.status);
    const data=await response.json();
@@ -1280,7 +1293,7 @@ const localPoiMemoryCache = new Map();
 async function fetchLocalNamedPlaces(query,lat,lon){
  const q=String(query||"").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
  if(q.length<3)return [];
- const key=q.toLowerCase()+"|"+lat.toFixed(2)+"|"+lon.toFixed(2),cached=localPoiMemoryCache.get(key);
+ const key="sirsa-local-v2|"+q.toLowerCase()+"|"+lat.toFixed(2)+"|"+lon.toFixed(2),cached=localPoiMemoryCache.get(key);
  if(cached&&cached.expires>Date.now())return cached.results;
  const lower=q.toLowerCase();
  const categoryFilters=[];
@@ -1299,7 +1312,7 @@ async function fetchLocalNamedPlaces(query,lat,lon){
  const data=await response.json(),seen=new Set(),results=[];
  for(const item of data.elements||[]){
   const tags=item.tags||{},center=item.center||{},pLat=Number(item.lat??center.lat),pLon=Number(item.lon??center.lon),name=String(tags.name||"").trim();
-  if(!name||!Number.isFinite(pLat)||!Number.isFinite(pLon))continue;
+  if(!name||!isSirsaServicePoint(pLat,pLon,[tags["addr:district"],tags["addr:state"],tags["addr:city"],tags["is_in"],name].filter(Boolean).join(" ")))continue;
   const id=(item.type||"n")+":"+(item.id||name)+":"+pLat.toFixed(5)+":"+pLon.toFixed(5);if(seen.has(id))continue;seen.add(id);
   const kind=tags.amenity||tags.shop||tags.healthcare||tags.tourism||"place";
   const address=[tags["addr:street"],tags["addr:suburb"],tags["addr:city"]||tags["addr:town"],tags["addr:postcode"]].filter(Boolean).join(", ");
@@ -1355,7 +1368,7 @@ app.get("/api/maps/search",async(req,res)=>{
  const query=String(req.query.q||"").trim().replace(/\s+/g," ");
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
- const centerLat=valid?lat:29.53,centerLon=valid?lon:75.02,key=query.toLowerCase()+"|"+centerLat.toFixed(2)+"|"+centerLon.toFixed(2);
+ const centerLat=valid&&isSirsaServicePoint(lat,lon)?lat:29.53,centerLon=valid&&isSirsaServicePoint(lat,lon)?lon:75.02,key="sirsa-local-v2|"+query.toLowerCase()+"|"+centerLat.toFixed(2)+"|"+centerLon.toFixed(2);
  // Cache is an optimization only; database/cache failures must not disable live search.
  if(pool&&!process.env.GEOAPIFY_API_KEY){
   try{const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
@@ -1404,7 +1417,7 @@ app.post("/api/maps/selections",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,50))return res.status(429).json({error:"बहुत सारी location selections हुई हैं। कुछ देर बाद कोशिश करें।"});
  const body=req.body||{},role=String(body.role||"");if(!["pickup","dropoff"].includes(role))return res.status(400).json({error:"Invalid location role"});
  const lat=Number(body.latitude),lon=Number(body.longitude),address=String(body.complete_address||"").trim().slice(0,500),name=String(body.place_name||"").trim().slice(0,180),source=String(body.source||"customer_pin").slice(0,40);
- if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180||!address)return res.status(400).json({error:"Confirmed coordinates and address are required"});
+ if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180||!address)return res.status(400).json({error:"Confirmed coordinates and address are required"});\n  if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop केवल Sirsa जिले और Ellenabad क्षेत्र में चुनें।"});
  let phone=String(body.customer_phone||"").trim().replace(/[\s()-]/g,"");if(/^\d{10}$/.test(phone))phone="+91"+phone;if(phone&&!/^\+91[6-9]\d{9}$/.test(phone))phone=null;
  const accuracy=body.accuracy_m==null?null:Number(body.accuracy_m);if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>100000))return res.status(400).json({error:"Invalid GPS accuracy"});
  try{if(pool){const result=await pool.query("INSERT INTO customer_location_selections(customer_phone,location_role,place_name,complete_address,latitude,longitude,source,accuracy_m) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,selected_at",[phone||null,role,name,address,lat,lon,source,accuracy]);return res.status(201).json({ok:true,id:result.rows[0].id,selected_at:result.rows[0].selected_at});}return res.status(503).json({error:"Location history database unavailable"});}
@@ -1412,7 +1425,7 @@ app.post("/api/maps/selections",async(req,res)=>{
 });
 app.get("/api/maps/route",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Route search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
- const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});
+ const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});\n  if(!isSirsaServicePoint(a[0],a[1])||!isSirsaServicePoint(b[0],b[1]))return res.status(403).json({error:"Sirsa Ride navigation केवल Sirsa जिले और Ellenabad क्षेत्र में उपलब्ध है।"});
  try{
   const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?alternatives=3&overview=full&geometries=geojson&steps=false";
   const upstream=await fetch(url,{signal:AbortSignal.timeout(12000)});
