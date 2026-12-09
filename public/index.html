@@ -429,6 +429,60 @@ body{background:var(--sr-paper);color:#172033}
 @media(prefers-reduced-motion:reduce){.auth-card input{transition:none}}
 
  .ride-vehicle-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 14px}.ride-vehicle-option{display:flex;align-items:center;gap:8px;min-width:0;padding:11px 9px;border:1px solid #e3e9f2;border-radius:14px;background:#fff;color:#24344d;text-align:left}.ride-vehicle-option.selected{border:2px solid #f28b2e;background:#fff7ef;box-shadow:0 3px 12px #ed8a2820}.ride-vehicle-option:disabled{opacity:.45}.vehicle-choice-icon{font-size:25px}.ride-vehicle-option span:nth-child(2){display:grid;gap:3px;flex:1}.ride-vehicle-option small{font-size:10px;color:#6d7b90}.ride-vehicle-option strong{font-size:14px;color:#d86c0b;white-space:nowrap}
+
+/* SIRSA RIDE — refreshed yellow booking experience */
+:root{--sr-orange:#f5c400;--sr-navy:#111827;--sr-blue:#18243b;--sr-paper:#f5f6f8}
+body,.customer-home{background:#f5f6f8;color:#111827}
+.home-map-wrap{height:25vh;min-height:190px;max-height:250px}
+.home-map-brand{background:#111827;color:#ffd21a;border-radius:14px;font-size:14px;font-weight:950}
+.home-location-pill{border:1px solid #e8eaf0;background:#fff}
+.home-location-pill span{color:#16a36a}
+.home-sheet{top:22vh;padding:12px 16px 116px;border-radius:25px 25px 0 0;background:#f5f6f8;box-shadow:0 -8px 28px #10182718}
+.home-sheet-handle{margin-bottom:13px}
+.sr-home-book{width:100%;display:flex;align-items:center;gap:13px;padding:16px 15px;border:0;border-radius:17px;background:linear-gradient(110deg,#ffd51b,#ffbf00);color:#111827;text-align:left;box-shadow:0 8px 20px #d6a90030}
+.sr-home-bike{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:#fff8d8;font-size:27px;flex-shrink:0}
+.sr-home-book span:nth-child(2){display:grid;gap:4px;flex:1}
+.sr-home-book b{font-size:15px;font-weight:950}
+.sr-home-book small{font-size:10px;color:#4c4630;line-height:1.4}
+.sr-home-book>strong{font-size:25px}
+.home-search{margin-top:13px;border:1px solid #e6e9ef;border-radius:15px;background:#fff;box-shadow:0 5px 18px #1018270d}
+.home-search-icon{background:#fff5c9;color:#b58b00}
+.home-speak{background:#111827;color:#ffd21a}
+.home-place-grid{margin-top:16px}
+.home-place{border:1px solid #e6e9ef;border-radius:15px;background:#fff;box-shadow:0 4px 13px #10182709}
+.place-photo{background:#fff5ce!important;border-radius:11px}
+.home-bottom-caption{color:#667085}
+.home-logout{background:#fff;border:1px solid #e4e7ec;color:#b42318}
+.bottom-nav{background:#fff;border-top:1px solid #e7e9ee}
+.bottom-nav button.active{color:#111827}
+.bottom-nav button.active strong{background:#fff2b8;color:#9a7600}
+.section-nav{background:#fff}
+.section-nav button{background:#fff2b8;color:#725900}
+#bookingCard{border:1px solid #e8eaf0;border-radius:23px;background:#fff;box-shadow:0 10px 30px #10182712;padding:15px 14px 22px}
+#bookingCard .booking-screen-head{background:#111827;color:#fff;border-radius:15px}
+#bookingCard .booking-screen-head small{color:#e5e7eb}
+#bookingCard .booking-mark{background:#ffd21a;color:#111827}
+#bookingCard .ride-launch{background:linear-gradient(120deg,#111827,#293449);border:1px solid #354052}
+#bookingCard .launch-title em{color:#ffd21a}
+#bookingCard .launch-caption{color:#f5df83}
+#bookingCard h2{color:#111827!important}
+#bookingCard .section-sub{color:#697386}
+#bookingCard #rideModeBtn,#bookingCard #parcelModeBtn{border-radius:13px}
+#bookingCard #rideModeBtn[aria-pressed=true],#bookingCard #parcelModeBtn[aria-pressed=true]{background:#fff4bf!important;border:1px solid #f0ca32!important;color:#554300!important}
+#bookingCard .booking-field-label{color:#263244!important}
+#bookingCard #pickupInfo{background:#fffdf3;border-color:#f1e5ad;color:#4d4937}
+#bookingCard #currentLocationBtn,#bookingCard .map-toggle{background:#fff8d9!important;border-color:#f0df91!important;color:#5b4b08!important}
+#bookingCard input#dropoff,#bookingCard #parcelFields input,#bookingCard #parcelFields select,#bookingCard #parcelFields textarea{border-color:#e1e5eb!important;background:#fff!important}
+#bookingCard input#dropoff:focus{border-color:#e1b900!important;box-shadow:0 0 0 3px #ffd21a30!important}
+#bookingCard #pickupMap,#bookingCard #dropMap{border-color:#e5e7eb!important}
+#bookingCard .vehicle{background:#fffdf5!important;border-color:#eee5c5!important}
+#bookingCard .vehicle-icon{background:#fff1a8!important;color:#6b5200!important}
+#bookingCard .fare{background:#fff9dc!important;border-color:#f2dc75!important}
+#bookingCard .fare strong{color:#171717!important}
+#bookingCard #bookBtn{background:linear-gradient(110deg,#ffd21a,#ffbf00)!important;color:#111827!important;box-shadow:0 8px 18px #d6a90038!important}
+#bookingCard #bookBtn:disabled{opacity:.6}
+@media(max-width:600px){.home-map-wrap{height:23vh;min-height:175px}.home-sheet{top:20vh;padding-left:14px;padding-right:14px}.sr-home-book{padding:14px 12px}.sr-home-book b{font-size:14px}}
+
 </style>
 <link rel="stylesheet" href="/theme.css">
 </head>
@@ -487,6 +541,7 @@ body{background:var(--sr-paper);color:#172033}
  <div class="home-map-wrap"><div id="homeMap" class="home-map"></div><div class="home-location-pill"><span>●</span><b id="homeLocationText">Sirsa, Haryana</b><small>⌄</small></div><div class="home-map-brand">🏍️ SIRSA RIDE</div></div>
  <div class="home-sheet">
   <div class="home-sheet-handle"></div>
+  <button type="button" class="sr-home-book" data-open="booking"><span class="sr-home-bike">🏍️</span><span><b>अपनी Bike Taxi Book करें</b><small>Pickup और destination चुनें • कुछ ही सेकंड में बुकिंग</small></span><strong>→</strong></button>
   <button type="button" class="home-search" data-open="booking"><span class="home-search-icon">⌕</span><span>Where are you going?</span><span class="home-speak" id="homeSpeakBtn">🎙 Speak</span></button>
     <div class="home-place-grid">
    <button type="button" class="home-place" data-destination="Railway Colony Sirsa"><span class="place-photo place-rail">🚉</span><b>Railway Colony<br>Sirsa</b></button>
