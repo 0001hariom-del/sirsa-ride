@@ -1247,7 +1247,9 @@ function isSirsaServicePoint(lat,lon,label=""){
 }
 
 async function fetchMapSearch(query,lat,lon){
- const text=String(query||"").trim(),latin=transliterateHindiToLatin(text);
+ const text=String(query||"").trim(),latin=transliterateHindiToLatin(text),area=getServiceArea(lat,lon);
+ if(!area)return [];
+ const b=area.bounds,rect=[b.west,b.south,b.east,b.north].join(",");
  const queries=[...new Set([text,latin].filter(Boolean).map(x=>x.trim()).filter(Boolean))].slice(0,2);
  const normalize=(items,source)=>items.map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:String(p.display_name||p.formatted||[p.name,p.address_line1,p.street,p.suburb,p.city||p.town||p.village,p.county||p.district,p.state,p.postcode,p.country].filter(Boolean).join(", ")||"Location"),name:String(p.name||p.address_line1||""),type:String(p.type||p.result_type||p.osm_value||p.osm_key||"place"),place_id:p.place_id||p.osm_id||null,source})).filter(p=>isSirsaServicePoint(p.lat,p.lon,p.display_name));
  const merge=lists=>{const seen=new Set(),out=[];for(const list of lists)for(const p of list){const key=p.lat.toFixed(5)+","+p.lon.toFixed(5);if(!seen.has(key)){seen.add(key);out.push(p);}}return out.slice(0,20);};
