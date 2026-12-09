@@ -250,3 +250,21 @@ test('customer tracking endpoint returns driver coordinates only after booking-t
   assert.ok(tracking.includes('driver_latitude'));
   assert.ok(tracking.includes('driver_longitude'));
 });
+
+
+test('captain app sends fresh GPS timestamp with each active ride location update', () => {
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(driver.includes('"/location"'));
+  assert.ok(driver.includes('position_timestamp:latestPosition.timestamp'));
+  assert.ok(driver.includes('method:"PATCH"'));
+});
+
+test('captain ride history API does not expose customer mobile number', () => {
+  const start = server.indexOf('app.get("/api/driver/rides"');
+  const end = server.indexOf('// DRIVER EARNINGS', start);
+  const history = server.slice(start, end);
+  assert.ok(history.includes('SELECT id,customer_name,pickup,dropoff'));
+  assert.ok(!history.includes('customer_phone'));
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(!driver.includes('ride.customer_phone'));
+});
