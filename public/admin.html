@@ -858,6 +858,59 @@ document.addEventListener("click",event=>{
 });
 $("closeCaptainHistory").addEventListener("click",()=>$("captainHistoryPanel").classList.add("hidden"));
 
+
+/* Admin usability tools: live search, status filters and CSV export. */
+(function(){
+  const ridesHost=$("ridesBody"),driversHost=$("driversBody");if(!ridesHost||!driversHost)return;
+  const makeToolbar=(id,placeholder)=>{
+    const bar=document.createElement("div");bar.className="admin-tools";bar.id=id;
+    const search=document.createElement("input");search.type="search";search.placeholder=placeholder;search.setAttribute("aria-label",placeholder);
+    const filter=document.createElement("select");filter.setAttribute("aria-label","Filter by status");
+    bar.append(search,filter);return {bar,search,filter};
+  };
+  const rideTools=makeToolbar("rideAdminTools","Booking ID, customer, pickup, drop या Captain खोजें…");
+  [["all","All statuses"],["requested","Pending"],["accepted","Accepted"],["started","Ongoing"],["completed","Completed"],["cancelled","Cancelled"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;rideTools.filter.append(o);});
+  const exportBtn=document.createElement("button");exportBtn.type="button";exportBtn.className="secondary";exportBtn.textContent="⬇ Export CSV";rideTools.bar.append(exportBtn);
+  ridesHost.closest(".table-wrap").parentNode.insertBefore(rideTools.bar,ridesHost.closest(".table-wrap"));
+  const driverTools=makeToolbar("captainAdminTools","Captain name, mobile या vehicle number खोजें…");
+  [["all","All Captains"],["online","Online"],["offline","Offline"],["pending","KYC Pending"],["approved","KYC Approved"],["rejected","KYC Rejected"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;driverTools.filter.append(o);});
+  driversHost.closest(".table-wrap").parentNode.insertBefore(driverTools.bar,driversHost.closest(".table-wrap"));
+  const oldRenderRides=renderRides;
+  renderRides=function(){
+    oldRenderRides();
+    const q=rideTools.search.value.trim().toLowerCase(),status=rideTools.filter.value;
+    [...ridesHost.rows].forEach(row=>{
+      const ride=allRides.find(x=>String(x.id)===row.cells[0]?.textContent.trim());
+      row.hidden=Boolean((q&&!row.textContent.toLowerCase().includes(q))||(status!=="all"&&ride?.status!==status));
+    });
+  };
+  const oldRenderDrivers=renderDrivers;
+  renderDrivers=function(){
+    oldRenderDrivers();
+    const q=driverTools.search.value.trim().toLowerCase(),filter=driverTools.filter.value;
+    [...driversHost.rows].forEach(row=>{
+      const driver=allDrivers.find(x=>String(x.id)===row.cells[0]?.textContent.replace("#","").trim());
+      const online=Boolean(driver?.is_online),kyc=String(driver?.kyc_status||"pending").toLowerCase();
+      const matches=filter==="all"||(filter==="online"&&online)||(filter==="offline"&&!online)||(filter===kyc);
+      row.hidden=Boolean((q&&!row.textContent.toLowerCase().includes(q))||!matches);
+    });
+  };
+  [rideTools.search,rideTools.filter].forEach(el=>el.addEventListener("input",renderRides));
+  [driverTools.search,driverTools.filter].forEach(el=>el.addEventListener("input",renderDrivers));
+  exportBtn.addEventListener("click",()=>{
+    const status=rideTools.filter.value,q=rideTools.search.value.trim().toLowerCase();
+    const rows=allRides.filter(r=>(status==="all"||r.status===status)&&(!q||[r.id,r.customer_name,r.pickup,r.dropoff,r.driver_name,r.status].join(" ").toLowerCase().includes(q)));
+    const fields=["Booking ID","Customer","Pickup","Drop","Captain","Service","Vehicle","Status","Fare INR","Payment Method","Payment Status","Created At"];
+    const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+    const csv=[fields.map(quote).join(","),...rows.map(r=>[r.id,r.customer_name,r.pickup,r.dropoff,r.driver_name,r.service_type,r.ride_vehicle_type,r.status,r.fare,r.payment_method,r.payment_status,r.created_at].map(quote).join(","))].join("\r\n");
+    const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="sirsa-ride-bookings-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  });
+  const style=document.createElement("style");
+  style.textContent=".admin-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}.admin-tools input{flex:1 1 240px;min-width:180px;margin:0}.admin-tools select{flex:0 1 175px;margin:0}.admin-tools button{flex:0 0 auto}.admin-tools [hidden],tbody tr[hidden]{display:none!important}@media(max-width:560px){.admin-tools input,.admin-tools select,.admin-tools button{width:100%;flex:1 1 100%}}";
+  document.head.appendChild(style);renderRides();renderDrivers();
+})();
+
 </script>
 </body>
 </html>
