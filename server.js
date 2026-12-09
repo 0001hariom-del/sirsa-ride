@@ -1228,14 +1228,21 @@ function transliterateHindiToLatin(input){
 }
 function mapRateLimit(map,ip,max){const now=Date.now(),entry=map.get(ip);if(!entry||now-entry.started>=60000){map.set(ip,{started:now,count:1});return true;}entry.count++;return entry.count<=max;}
 
-// Sirsa Ride operates only inside Sirsa City (not the full district).
-// City operating fence centered on Sirsa; adjust only after validating the official city boundary.
-const SIRSA_SERVICE_BOUNDS={south:29.48,north:29.61,west:74.94,east:75.13};
+// GPS-based local service areas. These are operational search fences, not surveyed municipal polygons.
+const SERVICE_AREAS={
+ sirsa:{id:"sirsa",name:"Sirsa",center:{lat:29.5349,lon:75.0288},bounds:{south:29.48,north:29.61,west:74.94,east:75.13}},
+ ellenabad:{id:"ellenabad",name:"Ellenabad",center:{lat:29.4520,lon:74.6610},bounds:{south:29.39,north:29.52,west:74.59,east:74.74}}
+};
+function getServiceArea(lat,lon){
+ const y=Number(lat),x=Number(lon);if(!Number.isFinite(y)||!Number.isFinite(x))return null;
+ for(const area of Object.values(SERVICE_AREAS)){const b=area.bounds;if(y>=b.south&&y<=b.north&&x>=b.west&&x<=b.east)return area;}
+ return null;
+}
 function isSirsaServicePoint(lat,lon,label=""){
- const y=Number(lat),x=Number(lon);
- if(!Number.isFinite(y)||!Number.isFinite(x)||y<SIRSA_SERVICE_BOUNDS.south||y>SIRSA_SERVICE_BOUNDS.north||x<SIRSA_SERVICE_BOUNDS.west||x>SIRSA_SERVICE_BOUNDS.east)return false;
+ const area=getServiceArea(lat,lon);if(!area)return false;
  const text=String(label||"").toLowerCase();
- if(/\b(ellenabad|ellnabad|dabwali|rori|kalanwali|baragudha|fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
+ if(area.id==="sirsa"&&/\b(ellenabad|ellnabad|dabwali|rori|kalanwali|baragudha|fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
+ if(area.id==="ellenabad"&&/\b(sirsa|dabwali|rori|kalanwali|baragudha|fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
  return true;
 }
 
@@ -1247,7 +1254,7 @@ async function fetchMapSearch(query,lat,lon){
  if(process.env.GEOAPIFY_API_KEY){
   try{
    for(const q of queries){
-    const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(q)+"&format=json&limit=10&filter=rect:74.94,29.48,75.13,29.61&bias=proximity:"+lon+","+lat+"&lang=en&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+    const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(q)+"&format=json&limit=10&filter=rect:"+rect+"&bias=proximity:"+lon+","+lat+"&lang=en&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
     const response=await fetch(url,{signal:AbortSignal.timeout(8500),headers:{Accept:"application/json"}});
     if(!response.ok)throw new Error("Geoapify search HTTP "+response.status);
     const data=await response.json(),results=normalize(data.results||[],"Geoapify");
@@ -1258,7 +1265,7 @@ async function fetchMapSearch(query,lat,lon){
  }
  // allSettled preserves original-query results if Hindi transliteration fails.
  const settled=await Promise.allSettled(queries.map(async q=>{
-  const url="https://photon.komoot.io/api/?limit=15&lang=en&lat="+29.5349+"&lon="+75.0288+"&bbox=74.94,29.48,75.13,29.61&q="+encodeURIComponent(q);
+  const url="https://photon.komoot.io/api/?limit=15&lang=en&lat="+29.5349+"&lon="+75.0288+"&bbox="+rect+"&q="+encodeURIComponent(q);
   const response=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{Accept:"application/json"}});
   if(!response.ok)throw new Error("Photon search HTTP "+response.status);
   const data=await response.json();
@@ -1274,7 +1281,7 @@ async function fetchMapSearch(query,lat,lon){
  // identify this application and keep requests bounded to avoid hammering the public service.
  for(const q of queries){
   try{
-   const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=in&q="+encodeURIComponent(q)+"&viewbox=74.20,30.05,75.55,29.10&bounded=1";
+   const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=in&q="+encodeURIComponent(q)+"&viewbox="+b.west+","+b.north+","+b.east+","+b.south+"&bounded=1";
    const response=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 location-search"}});
    if(!response.ok)throw new Error("Nominatim search HTTP "+response.status);
    const data=await response.json();
@@ -1292,7 +1299,7 @@ const localPoiMemoryCache = new Map();
 async function fetchLocalNamedPlaces(query,lat,lon){
  const q=String(query||"").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
  if(q.length<3)return [];
- const key="sirsa-local-v2|"+q.toLowerCase()+"|"+lat.toFixed(2)+"|"+lon.toFixed(2),cached=localPoiMemoryCache.get(key);
+ const area=getServiceArea(lat,lon);if(!area)return [];\n const key=area.id+"-local-v3|"+q.toLowerCase()+"|"+lat.toFixed(2)+"|"+lon.toFixed(2),cached=localPoiMemoryCache.get(key);
  if(cached&&cached.expires>Date.now())return cached.results;
  const lower=q.toLowerCase();
  const categoryFilters=[];
@@ -1311,7 +1318,7 @@ async function fetchLocalNamedPlaces(query,lat,lon){
  const data=await response.json(),seen=new Set(),results=[];
  for(const item of data.elements||[]){
   const tags=item.tags||{},center=item.center||{},pLat=Number(item.lat??center.lat),pLon=Number(item.lon??center.lon),name=String(tags.name||"").trim();
-  if(!name||!isSirsaServicePoint(pLat,pLon,[tags["addr:district"],tags["addr:state"],tags["addr:city"],tags["is_in"],name].filter(Boolean).join(" ")))continue;
+  if(!name||getServiceArea(pLat,pLon)?.id!==area.id||!isSirsaServicePoint(pLat,pLon,[tags["addr:district"],tags["addr:state"],tags["addr:city"],tags["is_in"],name].filter(Boolean).join(" ")))continue;
   const id=(item.type||"n")+":"+(item.id||name)+":"+pLat.toFixed(5)+":"+pLon.toFixed(5);if(seen.has(id))continue;seen.add(id);
   const kind=tags.amenity||tags.shop||tags.healthcare||tags.tourism||"place";
   const address=[tags["addr:street"],tags["addr:suburb"],tags["addr:city"]||tags["addr:town"],tags["addr:postcode"]].filter(Boolean).join(", ");
@@ -1367,7 +1374,7 @@ app.get("/api/maps/search",async(req,res)=>{
  const query=String(req.query.q||"").trim().replace(/\s+/g," ");
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
- const centerLat=valid&&isSirsaServicePoint(lat,lon)?lat:29.5349,centerLon=valid&&isSirsaServicePoint(lat,lon)?lon:75.0288,key="sirsa-city-v3|"+query.toLowerCase()+"|"+centerLat.toFixed(3)+"|"+centerLon.toFixed(3);
+ const area=valid?getServiceArea(lat,lon):null;if(!area)return res.status(403).json({error:"GPS Location Sirsa या Ellenabad service area में होनी चाहिए।"});\n const centerLat=lat,centerLon=lon,key=area.id+"-local-search-v4|"+query.toLowerCase()+"|"+centerLat.toFixed(3)+"|"+centerLon.toFixed(3);
  // Cache is an optimization only; database/cache failures must not disable live search.
  if(pool&&!process.env.GEOAPIFY_API_KEY){
   try{const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
@@ -1397,13 +1404,13 @@ app.get("/api/maps/search",async(req,res)=>{
 app.get("/api/maps/nearby",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapSearchRateLimits,ip,35))return res.status(429).json({error:"Nearby search limit पूरी हुई।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),radius=Math.min(2000,Math.max(200,Number(req.query.radius)||1200));if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)return res.status(400).json({error:"Invalid nearby coordinates"});
- if(!isSirsaServicePoint(lat,lon))return res.status(403).json({error:"Nearby search केवल Sirsa और Ellenabad क्षेत्र में उपलब्ध है।"});
- const key="sirsa-nearby-v2|"+lat.toFixed(3)+"|"+lon.toFixed(3)+"|"+radius;
+ const area=getServiceArea(lat,lon);if(!area)return res.status(403).json({error:"Nearby search केवल Sirsa या Ellenabad local area में उपलब्ध है।"});
+ const key=area.id+"-nearby-v3|"+lat.toFixed(3)+"|"+lon.toFixed(3)+"|"+radius;
  try{
   if(pool){const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
   const query="[out:json][timeout:12];(nwr(around:"+radius+","+lat+","+lon+")[name][~\"^(amenity|tourism|historic|leisure|shop|public_transport|railway|office|healthcare)$\"~\".\"];);out center tags 35;";
   const response=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},body:"data="+encodeURIComponent(query),signal:AbortSignal.timeout(14000)});if(!response.ok)throw new Error("Overpass "+response.status);
-  const data=await response.json(),results=(data.elements||[]).map(item=>{const tags=item.tags||{},center=item.center||{},pLat=Number(item.lat??center.lat),pLon=Number(item.lon??center.lon);return {name:tags.name||"",lat:pLat,lon:pLon,type:tags.amenity||tags.shop||tags.tourism||tags.healthcare||tags.leisure||tags.public_transport||"place",tags,distance_m:Math.round(6371000*2*Math.asin(Math.sqrt(Math.sin((pLat-lat)*Math.PI/360)**2+Math.cos(lat*Math.PI/180)*Math.cos(pLat*Math.PI/180)*Math.sin((pLon-lon)*Math.PI/360)**2))),source:"OpenStreetMap"};}).filter(p=>p.name&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)).sort((a,b)=>a.distance_m-b.distance_m).slice(0,35);
+  const data=await response.json(),results=(data.elements||[]).map(item=>{const tags=item.tags||{},center=item.center||{},pLat=Number(item.lat??center.lat),pLon=Number(item.lon??center.lon);return {name:tags.name||"",lat:pLat,lon:pLon,type:tags.amenity||tags.shop||tags.tourism||tags.healthcare||tags.leisure||tags.public_transport||"place",tags,distance_m:Math.round(6371000*2*Math.asin(Math.sqrt(Math.sin((pLat-lat)*Math.PI/360)**2+Math.cos(lat*Math.PI/180)*Math.cos(pLat*Math.PI/180)*Math.sin((pLon-lon)*Math.PI/360)**2))),source:"OpenStreetMap"};}).filter(p=>p.name&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&getServiceArea(p.lat,p.lon)?.id===area.id).sort((a,b)=>a.distance_m-b.distance_m).slice(0,35);
   if(pool)await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);
   return res.json({results,cached:false,source:"OpenStreetMap"});
  }catch(error){console.error("Nearby places error:",error);return res.status(502).json({error:"Nearby places अभी उपलब्ध नहीं हैं।"});}
