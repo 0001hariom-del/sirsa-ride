@@ -1115,6 +1115,34 @@ document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&!$("dashboard").classList.contains("hidden"))loadDashboard();
 });
 window.addEventListener("pagehide",()=>{stopGps();stopBookingAlert();stopBookingVibration();});
+
+/* Captain ride overview and quick search. No change to accept/reject/complete actions. */
+(function(){
+  const host=$("ridesList");if(!host)return;
+  const toolsBox=document.createElement("div");toolsBox.id="captainRideOverview";toolsBox.className="captain-ride-overview";
+  const search=document.createElement("input");search.type="search";search.placeholder="Booking ID, pickup या drop खोजें…";search.setAttribute("aria-label","Search my rides");
+  const counts=document.createElement("div");counts.className="captain-ride-counts";toolsBox.append(counts,search);
+  host.parentNode.insertBefore(toolsBox,host);
+  function updateOverview(){
+    const rides=latestCaptainRides||[],requested=rides.filter(r=>r.status==="requested").length;
+    const ongoing=rides.filter(r=>["accepted","started"].includes(r.status)).length,completed=rides.filter(r=>r.status==="completed").length;
+    counts.innerHTML="";
+    [["New Requests",requested],["Ongoing",ongoing],["Completed",completed]].forEach(([label,value])=>{
+      const item=document.createElement("div");item.className="captain-ride-count";
+      const strong=document.createElement("b");strong.textContent=String(value);
+      const small=document.createElement("small");small.textContent=label;item.append(strong,small);counts.appendChild(item);
+    });
+    const q=search.value.trim().toLowerCase();
+    [...host.children].forEach(card=>{card.hidden=Boolean(q&&!card.textContent.toLowerCase().includes(q));});
+  }
+  search.addEventListener("input",updateOverview);
+  const previousLoadRides=loadRides;
+  loadRides=async function(){await previousLoadRides();updateOverview();};
+  const style=document.createElement("style");
+  style.textContent=".captain-ride-overview{margin:10px 0 14px}.captain-ride-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}.captain-ride-count{padding:11px;border:1px solid #e5eaf1;border-radius:13px;background:#f8fafc}.captain-ride-count b{display:block;font-size:21px;color:#17385f}.captain-ride-count small{display:block;margin-top:3px;font-size:10px;color:#718097;font-weight:750}#captainRideOverview input{width:100%;margin:0}#ridesList>[hidden]{display:none!important}";
+  document.head.appendChild(style);updateOverview();
+})();
+
 </script>
 
 </body>
