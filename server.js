@@ -1228,15 +1228,14 @@ function transliterateHindiToLatin(input){
 }
 function mapRateLimit(map,ip,max){const now=Date.now(),entry=map.get(ip);if(!entry||now-entry.started>=60000){map.set(ip,{started:now,count:1});return true;}entry.count++;return entry.count<=max;}
 
-// Sirsa Ride service geography: Sirsa district including Ellenabad.
-// Deliberately bounded to the local operating region; never search all India.
-const SIRSA_SERVICE_BOUNDS={south:29.10,north:30.05,west:74.20,east:75.55};
+// Sirsa Ride operates only inside Sirsa City (not the full district).
+// City operating fence centered on Sirsa; adjust only after validating the official city boundary.
+const SIRSA_SERVICE_BOUNDS={south:29.48,north:29.61,west:74.94,east:75.13};
 function isSirsaServicePoint(lat,lon,label=""){
  const y=Number(lat),x=Number(lon);
  if(!Number.isFinite(y)||!Number.isFinite(x)||y<SIRSA_SERVICE_BOUNDS.south||y>SIRSA_SERVICE_BOUNDS.north||x<SIRSA_SERVICE_BOUNDS.west||x>SIRSA_SERVICE_BOUNDS.east)return false;
  const text=String(label||"").toLowerCase();
- // If a provider explicitly identifies a different district/state, reject it.
- if(/\b(fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
+ if(/\b(ellenabad|ellnabad|dabwali|rori|kalanwali|baragudha|fatehabad|hanumangarh|bathinda|muktsar|ganganagar|churu|hisar|bhiwani)\b/.test(text))return false;
  return true;
 }
 
@@ -1248,7 +1247,7 @@ async function fetchMapSearch(query,lat,lon){
  if(process.env.GEOAPIFY_API_KEY){
   try{
    for(const q of queries){
-    const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(q)+"&format=json&limit=10&filter=rect:74.20,29.10,75.55,30.05&bias=proximity:"+lon+","+lat+"&lang=en&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+    const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(q)+"&format=json&limit=10&filter=rect:74.94,29.48,75.13,29.61&bias=proximity:"+lon+","+lat+"&lang=en&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
     const response=await fetch(url,{signal:AbortSignal.timeout(8500),headers:{Accept:"application/json"}});
     if(!response.ok)throw new Error("Geoapify search HTTP "+response.status);
     const data=await response.json(),results=normalize(data.results||[],"Geoapify");
@@ -1259,7 +1258,7 @@ async function fetchMapSearch(query,lat,lon){
  }
  // allSettled preserves original-query results if Hindi transliteration fails.
  const settled=await Promise.allSettled(queries.map(async q=>{
-  const url="https://photon.komoot.io/api/?limit=15&lang=en&lat="+lat+"&lon="+lon+"&location_bias_scale=0.2&q="+encodeURIComponent(q);
+  const url="https://photon.komoot.io/api/?limit=15&lang=en&lat="+29.5349+"&lon="+75.0288+"&bbox=74.94,29.48,75.13,29.61&q="+encodeURIComponent(q);
   const response=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{Accept:"application/json"}});
   if(!response.ok)throw new Error("Photon search HTTP "+response.status);
   const data=await response.json();
@@ -1368,7 +1367,7 @@ app.get("/api/maps/search",async(req,res)=>{
  const query=String(req.query.q||"").trim().replace(/\s+/g," ");
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
- const centerLat=valid&&isSirsaServicePoint(lat,lon)?lat:29.53,centerLon=valid&&isSirsaServicePoint(lat,lon)?lon:75.02,key="sirsa-local-v2|"+query.toLowerCase()+"|"+centerLat.toFixed(2)+"|"+centerLon.toFixed(2);
+ const centerLat=valid&&isSirsaServicePoint(lat,lon)?lat:29.5349,centerLon=valid&&isSirsaServicePoint(lat,lon)?lon:75.0288,key="sirsa-city-v3|"+query.toLowerCase()+"|"+centerLat.toFixed(3)+"|"+centerLon.toFixed(3);
  // Cache is an optimization only; database/cache failures must not disable live search.
  if(pool&&!process.env.GEOAPIFY_API_KEY){
   try{const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
@@ -1420,7 +1419,7 @@ app.post("/api/maps/selections",async(req,res)=>{
  const body=req.body||{},role=String(body.role||"");if(!["pickup","dropoff"].includes(role))return res.status(400).json({error:"Invalid location role"});
  const lat=Number(body.latitude),lon=Number(body.longitude),address=String(body.complete_address||"").trim().slice(0,500),name=String(body.place_name||"").trim().slice(0,180),source=String(body.source||"customer_pin").slice(0,40);
  if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180||!address)return res.status(400).json({error:"Confirmed coordinates and address are required"});
-  if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop केवल Sirsa जिले और Ellenabad क्षेत्र में चुनें।"});
+  if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop केवल Sirsa City में चुनें।"});
   if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop केवल Sirsa जिले और Ellenabad क्षेत्र में चुनें।"});
  let phone=String(body.customer_phone||"").trim().replace(/[\s()-]/g,"");if(/^\d{10}$/.test(phone))phone="+91"+phone;if(phone&&!/^\+91[6-9]\d{9}$/.test(phone))phone=null;
  const accuracy=body.accuracy_m==null?null:Number(body.accuracy_m);if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>100000))return res.status(400).json({error:"Invalid GPS accuracy"});
@@ -1430,7 +1429,7 @@ app.post("/api/maps/selections",async(req,res)=>{
 app.get("/api/maps/route",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Route search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
  const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});
-  if(!isSirsaServicePoint(a[0],a[1])||!isSirsaServicePoint(b[0],b[1]))return res.status(403).json({error:"Sirsa Ride navigation केवल Sirsa जिले और Ellenabad क्षेत्र में उपलब्ध है।"});
+  if(!isSirsaServicePoint(a[0],a[1])||!isSirsaServicePoint(b[0],b[1]))return res.status(403).json({error:"Sirsa Ride navigation केवल Sirsa City में उपलब्ध है।"});
   if(!isSirsaServicePoint(a[0],a[1])||!isSirsaServicePoint(b[0],b[1]))return res.status(403).json({error:"Sirsa Ride navigation केवल Sirsa जिले और Ellenabad क्षेत्र में उपलब्ध है।"});
  try{
   const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?alternatives=3&overview=full&geometries=geojson&steps=false";
