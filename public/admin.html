@@ -216,7 +216,9 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <section id="loginPanel" class="panel">
 <h2>Admin Login</h2>
 <form id="loginForm">
-<input id="password" type="password" placeholder="Enter admin password" required>
+<input id="password" type="password" placeholder="Enter admin password" autocomplete="current-password" required>
+<input id="adminOtp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit Authenticator OTP (when enabled)" autocomplete="one-time-code">
+<p class="small-text">Two-step login is enforced when the server has ADMIN_OTP_REQUIRED=true and a valid ADMIN_TOTP_SECRET.</p>
 <button type="submit">Login</button>
 </form>
 <p id="message"></p>
@@ -239,6 +241,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
  <button type="button" data-admin-view="support">🛟 Support</button>
  <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
+ <button type="button" data-admin-view="activity">🧾 Activity Log</button>
 </nav>
 
 <div class="cards admin-panel" data-admin-panel="dashboard">
@@ -271,6 +274,23 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 </table></div>
 </div>
 
+<div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
+ <div class="section-title"><div><h2>🩺 Business Health & Alerts</h2><p class="small-text">Live operational checks from rides, captains, payments and support.</p></div><button type="button" class="secondary" id="refreshHealthBtn">Refresh Alerts</button></div>
+ <div class="cards" id="businessHealthCards">
+  <div class="card"><small>Unassigned Requests</small><h2 id="healthUnassigned">—</h2></div>
+  <div class="card"><small>KYC Pending / Incomplete</small><h2 id="healthKyc">—</h2></div>
+  <div class="card"><small>Payment Follow-up</small><h2 id="healthPayments">—</h2></div>
+  <div class="card"><small>Open Support Tickets</small><h2 id="healthSupport">—</h2></div>
+  <div class="card"><small>Online Captains</small><h2 id="healthOnline">—</h2></div>
+ </div>
+ <div id="businessHealthMessages" class="small-text" style="margin-top:12px">Loading operational alerts…</div>
+</div>
+
+<div class="panel admin-panel hidden" data-admin-panel="activity" style="margin-top:20px">
+ <div class="section-title"><div><h2>🧾 Admin Activity Log</h2><p class="small-text">Admin dashboard पर किए गए requests का audit trail। Latest 300 events.</p></div><button type="button" class="secondary" id="refreshActivityBtn">Refresh Log</button></div>
+ <div class="table-wrap"><table style="min-width:800px"><thead><tr><th>Time</th><th>Action</th><th>Route</th><th>Method</th><th>IP</th></tr></thead><tbody id="activityLogBody"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+</div>
+
 <div class="panel admin-panel hidden" data-admin-panel="rides" style="margin-top:20px">
 <h2>All Ride Bookings</h2>
 <div class="table-wrap">
@@ -295,7 +315,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 </div>
 
 <div class="panel admin-panel hidden" data-admin-panel="finance" style="margin-top:20px">
- <div class="section-title"><div><h2>📒 Sirsa Ride — Finance & Captain Ledger</h2><p class="small-text">हर Captain का lifetime हिसाब, ride-wise ledger, customer rating और payout reconciliation।</p></div><button class="secondary" id="refreshFinanceBtn">Refresh Finance</button></div>
+ <div class="section-title"><div><h2>📒 Sirsa Ride — Finance & Captain Ledger</h2><p class="small-text">हर Captain का lifetime हिसाब, ride-wise ledger, customer rating और payout reconciliation।</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="financeExportPeriod" aria-label="Finance export period"><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="all" selected>All Time</option></select><button class="secondary" id="exportFinanceBtn">⬇ Export Finance CSV</button><button class="secondary" id="refreshFinanceBtn">Refresh Finance</button></div></div>
  <div class="cards" style="margin:14px 0">
   <div class="card"><small>Completed Rides</small><h2 id="finCompleted">0</h2></div>
   <div class="card"><small>Completed Route KM</small><h2 id="finKm">0 km</h2></div>
@@ -318,8 +338,9 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <div class="panel admin-panel hidden" data-admin-panel="customers" style="margin-top:20px">
  <div class="section-title"><div><h2>👥 Customer Database</h2><p class="small-text">OTP-verified customer profiles और booking records। Personal details केवल Admin को दिखती हैं।</p></div><button class="secondary" id="refreshCustomersBtn">Refresh</button></div>
  <div class="cards" style="margin:14px 0"><div class="card"><small>Total Customer Records</small><h2 id="customerDbCount">0</h2></div><div class="card"><small>Total Bookings</small><h2 id="customerDbBookings">0</h2></div><div class="card"><small>Emails Available</small><h2 id="customerDbEmails">0</h2></div></div>
- <input id="customerDbSearch" type="search" placeholder="नाम, मोबाइल या Email से खोजें" style="width:100%;margin:8px 0 14px;padding:12px">
- <div class="table-wrap"><table style="min-width:1050px"><thead><tr><th>Customer</th><th>Mobile</th><th>Email</th><th>Joined</th><th>Last Login</th><th>Total Bookings</th><th>Completed</th><th>Total Spend</th><th>Last Booking</th></tr></thead><tbody id="customerDbBody"><tr><td colspan="9">Refresh दबाएँ।</td></tr></tbody></table></div>
+ <input id="customerDbSearch" type="search" placeholder="नाम, मोबाइल या Email से खोजें" style="width:100%;margin:8px 0 14px;padding:12px"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="secondary" id="reviewCustomerDuplicatesBtn">Review Possible Duplicate Profiles</button><span class="small-text" id="customerDuplicateSummary"></span></div><div id="customerDuplicatesPanel" class="panel hidden"><h3>Possible duplicate OTP profiles</h3><div id="customerDuplicatesList" class="small-text"></div></div>
+ <div class="table-wrap"><table style="min-width:1050px"><thead><tr><th>Customer</th><th>Mobile</th><th>Email</th><th>Joined</th><th>Last Login</th><th>Total Bookings</th><th>Completed</th><th>Total Spend</th><th>Last Booking</th><th>Actions</th></tr></thead><tbody id="customerDbBody"><tr><td colspan="9">Refresh दबाएँ।</td></tr></tbody></table></div>
+ <div id="customerHistoryPanel" class="panel hidden" style="margin-top:16px"><div class="section-title"><div><h3 id="customerHistoryTitle">Customer Booking History</h3><p class="small-text" id="customerHistorySummary"></p></div><button type="button" class="secondary" id="closeCustomerHistory">Close History</button></div><div class="table-wrap"><table style="min-width:1000px"><thead><tr><th>Booking</th><th>Date</th><th>Pickup</th><th>Drop</th><th>Captain</th><th>Status</th><th>KM</th><th>Fare</th><th>Payment</th></tr></thead><tbody id="customerHistoryBody"><tr><td colspan="9">Select a customer.</td></tr></tbody></table></div></div>
  <p class="small-text">यहाँ OTP-verified accounts और booking records दिखेंगे। पुराने device-only accounts का नाम/फोन तभी जुड़ पाएगा जब वे OTP verify करके consent के साथ profile sync करें।</p>
 </div>
 <div class="panel admin-panel hidden" data-admin-panel="referrals" style="margin-top:20px">
@@ -455,7 +476,7 @@ function showAdminView(view){
   document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
   document.querySelectorAll("[data-admin-view]").forEach(button=>button.classList.toggle("active",button.dataset.adminView===view));
 }
-document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>showAdminView(button.dataset.adminView)));
+document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>{showAdminView(button.dataset.adminView);if(button.dataset.adminView==="activity")loadActivityLog();}));
 
 function showDashboard() {
   $("loginPanel").classList.add("hidden");
@@ -573,11 +594,13 @@ function renderDrivers() {
         <td>#${escapeHTML(driver.id)}</td><td><strong>${escapeHTML(driver.name)}</strong><br><small>${escapeHTML(driver.phone)}</small></td>
         <td>${escapeHTML(driver.vehicle_type)}<br><small>${escapeHTML(driver.vehicle_number)}</small></td>
         <td><span class="admin-pill ${active?"pill-active":"pill-inactive"}">${escapeHTML(driver.status)}</span></td>
-        <td><span class="admin-pill ${kycBadge}">${escapeHTML(kyc)}</span><br><small>${uploaded}/8 documents</small></td>
+        <td><span class="admin-pill ${kycBadge}">${escapeHTML(kyc)}</span><br><small>${uploaded}/8 documents</small>${driver.kyc_reviewed_at?'<br><small>Reviewed: '+escapeHTML(new Date(driver.kyc_reviewed_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}))+' by '+escapeHTML(driver.kyc_reviewed_by||"admin")+'</small>':""}</td>
         <td><details class="kyc-documents"><summary>View documents (${uploaded}/8)</summary><div>${docs}${driver.kyc_note?'<p class="kyc-note">Admin note: '+escapeHTML(driver.kyc_note)+'</p>':""}</div></details></td>
         <td class="captain-actions">
           <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
           <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
+          <button class="secondary" data-action="expiry" data-id="${escapeHTML(driver.id)}">Set RC/DL Expiry</button>
+          <small>${driver.rc_expiry_date?"RC: "+escapeHTML(String(driver.rc_expiry_date).slice(0,10)):"RC expiry not set"} · ${driver.dl_expiry_date?"DL: "+escapeHTML(String(driver.dl_expiry_date).slice(0,10)):"DL expiry not set"}</small>
           ${driver.status==="cancelled"?'<b class="danger">Permanently Cancelled</b>':'<button class="'+(active?"danger":"success")+'" data-action="toggle" data-id="'+escapeHTML(driver.id)+'" data-status="'+escapeHTML(driver.status)+'">'+(active?"Suspend ID":"Reactivate ID")+'</button>'}
           ${driver.status!=="cancelled"?'<button class="danger" data-action="cancel-id" data-id="'+escapeHTML(driver.id)+'">Cancel Permanently</button>':""}
           ${kyc==="approved"?'<button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Revoke KYC</button>':'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'" '+(uploaded!==8?'disabled title="All 8 documents are required"':'')+'>Approve KYC</button><button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Reject KYC</button>'}
@@ -721,7 +744,7 @@ let customerDirectory=[];
 function renderCustomerDirectory(){
  const q=String($("customerDbSearch").value||"").trim().toLowerCase();
  const rows=customerDirectory.filter(c=>[c.name,c.phone,c.email].some(v=>String(v||"").toLowerCase().includes(q)));
- $("customerDbBody").innerHTML=rows.length?rows.map(c=>'<tr><td><strong>'+escapeHTML(c.name||"Customer")+'</strong></td><td>'+escapeHTML(c.phone||"—")+'</td><td>'+escapeHTML(c.email||"—")+'</td><td>'+escapeHTML(c.joined_at?new Date(c.joined_at).toLocaleDateString("en-IN"):"Booking record")+'</td><td>'+escapeHTML(c.last_login_at?new Date(c.last_login_at).toLocaleString("en-IN"):"—")+'</td><td>'+Number(c.total_bookings||0)+'</td><td>'+Number(c.completed_rides||0)+'</td><td>₹'+Number(c.total_spend||0).toLocaleString("en-IN")+'</td><td>'+escapeHTML(c.last_booking?new Date(c.last_booking).toLocaleString("en-IN"):"—")+'</td></tr>').join(""):'<tr><td colspan="9">कोई customer record नहीं मिला।</td></tr>';
+ $("customerDbBody").innerHTML=rows.length?rows.map(c=>'<tr><td><strong>'+escapeHTML(c.name||"Customer")+'</strong></td><td>'+escapeHTML(c.phone||"—")+'</td><td>'+escapeHTML(c.email||"—")+'</td><td>'+escapeHTML(c.joined_at?new Date(c.joined_at).toLocaleDateString("en-IN"):"Booking record")+'</td><td>'+escapeHTML(c.last_login_at?new Date(c.last_login_at).toLocaleString("en-IN"):"—")+'</td><td>'+Number(c.total_bookings||0)+'</td><td>'+Number(c.completed_rides||0)+'</td><td>₹'+Number(c.total_spend||0).toLocaleString("en-IN")+'</td><td>'+escapeHTML(c.last_booking?new Date(c.last_booking).toLocaleString("en-IN"):"—")+'</td><td>'+(c.is_blocked?'<span class="admin-pill pill-inactive">Blocked</span>':'<span class="admin-pill pill-active">Active</span>')+(c.phone?'<button type="button" class="secondary" data-customer-phone="'+escapeHTML(c.phone)+'" data-customer-name="'+escapeHTML(c.name||"Customer")+'">View Bookings</button><button type="button" class="'+(c.is_blocked?'success':'danger')+'" data-customer-toggle="'+escapeHTML(c.phone)+'" data-blocked="'+(c.is_blocked?'true':'false')+'">'+(c.is_blocked?'Unblock':'Block')+'</button>':'—')+'</td></tr>').join(''):'<tr><td colspan="10">कोई customer record नहीं मिला।</td></tr>';
 }
 async function loadCustomers(){
  try{
@@ -733,7 +756,10 @@ async function loadCustomers(){
  }catch(e){$("customerDbBody").innerHTML='<tr><td colspan="9">'+escapeHTML(e.message)+'</td></tr>';}
 }
 $("refreshCustomersBtn").addEventListener("click",loadCustomers);
+$("reviewCustomerDuplicatesBtn").addEventListener("click",async()=>{try{const groups=await api("/api/admin/customer-duplicates");$("customerDuplicateSummary").textContent=groups.length+" possible group(s)";$("customerDuplicatesList").innerHTML=groups.length?groups.map(g=>"<p><strong>"+escapeHTML(g.customer_name)+"</strong> — "+g.profiles+" profiles<br>"+g.phones.map(escapeHTML).join(", ")+"</p>").join(""):"No exact-name duplicate OTP profiles found. Same-name matches are suggestions only.";$("customerDuplicatesPanel").classList.remove("hidden");}catch(e){alert(e.message);}});
 $("customerDbSearch").addEventListener("input",renderCustomerDirectory);
+$("customerDbBody").addEventListener("click",async event=>{const toggle=event.target.closest("[data-customer-toggle]");if(toggle){const blocked=toggle.dataset.blocked==="true";const reason=blocked?"":(prompt("Customer block करने का कारण:")||"").trim();if(!blocked&&!reason)return alert("कारण जरूरी है।");if(!confirm(blocked?"इस Customer को unblock करें?":"इस Customer को block करें?"))return;try{await api("/api/admin/customers/"+encodeURIComponent(toggle.dataset.customerToggle)+"/block",{method:"PATCH",body:JSON.stringify({blocked:!blocked,reason})});await loadCustomers();}catch(e){alert(e.message);}return;}const btn=event.target.closest("[data-customer-phone]");if(!btn)return;try{const rows=await api("/api/admin/customers/"+encodeURIComponent(btn.dataset.customerPhone)+"/rides");$("customerHistoryTitle").textContent=(btn.dataset.customerName||"Customer")+" — Booking History";$("customerHistorySummary").textContent=rows.length+" booking(s)";$("customerHistoryBody").innerHTML=rows.length?rows.map(r=>"<tr><td>#"+escapeHTML(r.id)+"</td><td>"+escapeHTML(r.created_at?new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—")+"</td><td>"+escapeHTML(r.pickup)+"</td><td>"+escapeHTML(r.dropoff)+"</td><td>"+escapeHTML(r.driver_name||"Unassigned")+"</td><td>"+escapeHTML(r.status)+"</td><td>"+Number(r.route_distance_km||0).toFixed(2)+" km</td><td>₹"+Number(r.fare||0).toLocaleString("en-IN")+"</td><td>"+escapeHTML((r.payment_method||"—")+" / "+(r.payment_status||"—"))+"</td></tr>").join(""):'<tr><td colspan="9">इस customer की कोई booking नहीं मिली।</td></tr>';$("customerHistoryPanel").classList.remove("hidden");$("customerHistoryPanel").scrollIntoView({behavior:"smooth",block:"start"});}catch(error){alert(error.message);}});
+$("closeCustomerHistory").addEventListener("click",()=>$("customerHistoryPanel").classList.add("hidden"));
 
 async function loadFinance(){
  try{
@@ -761,6 +787,17 @@ async function loadFinance(){
   $("financeEfficiencyBody").innerHTML=efficiency.length?efficiency.map(d=>'<tr><td>'+escapeHTML(d.name)+'</td><td>'+Number(d.completed_rides)+'</td><td>'+(Number(d.total_km||0)/Number(d.completed_rides||1)).toFixed(2)+' km</td><td>'+Number(d.average_rating||0).toFixed(2)+'</td><td>Average distance per completed ride — speed ranking नहीं</td></tr>').join(""):'<tr><td colspan="5">अभी पर्याप्त completed rides नहीं हैं।</td></tr>';
  }catch(e){$("financeCaptainBody").innerHTML='<tr><td colspan="12">'+escapeHTML(e.message)+'</td></tr>';}
 }
+$("exportFinanceBtn").addEventListener("click",async()=>{
+ try{
+  const period=$("financeExportPeriod").value;
+  const report=await api("/api/admin/finance/export?period="+encodeURIComponent(period));
+  const fields=["Booking ID","Customer","Pickup","Drop","Captain","Captain ID","Service","Vehicle","KM","Gross Fare INR","Platform Commission 15% INR","Captain Share 85% INR","Payment Method","Payment Status","Booking Date"];
+  const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const csv=[fields.map(quote).join(","),...report.rows.map(r=>[r.id,r.customer_name,r.pickup,r.dropoff,r.driver_name,r.driver_id,r.service_type,r.ride_vehicle_type,r.route_distance_km,r.fare,r.platform_commission,r.captain_share,r.payment_method,r.payment_status,r.created_at].map(quote).join(","))].join("\r\n");
+  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="sirsa-ride-finance-"+period+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ }catch(error){alert(error.message);}
+});
 $("refreshFinanceBtn").addEventListener("click",loadFinance);
 
 async function loadDashboard() {
@@ -789,11 +826,13 @@ async function loadDashboard() {
     renderOngoingRides();
     renderCaptainStats();
     renderDrivers();
+    await renderBusinessHealth();
     await loadWithdrawals();
     await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings(),loadPaymentLedger(),loadFinance(),loadCustomers()]);
     await loadSupport();
     await loadSettings();
     await loadReferralReport();
+    if(document.querySelector('[data-admin-panel="activity"]:not(.hidden)')) await loadActivityLog();
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
@@ -801,6 +840,34 @@ async function loadDashboard() {
     $("message").textContent = error.message;
   }
 }
+
+async function renderBusinessHealth(){
+ try{
+  const tickets=await api("/api/admin/support");
+  const unassigned=allRides.filter(r=>r.status==="requested"&&!r.driver_id).length;
+  const incomplete=allDrivers.filter(d=>d.kyc_status!=="approved"||["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(k=>!d[k])).length;
+  const pendingPayments=allRides.filter(r=>r.status==="completed"&&r.payment_status!=="paid"&&r.payment_method!=="cash"&&r.payment_status!=="cash_collected_customer_confirmed").length;
+  const openTickets=tickets.filter(t=>t.status!=="resolved").length;
+  const online=allDrivers.filter(d=>d.status==="active"&&d.is_online).length;
+  const today=new Date();today.setHours(0,0,0,0);
+  const expirySoon=allDrivers.filter(d=>[d.rc_expiry_date,d.dl_expiry_date].some(value=>{if(!value)return false;const date=new Date(String(value).slice(0,10)+"T00:00:00");const days=Math.ceil((date-today)/86400000);return days<=30;})).length;
+  $("healthUnassigned").textContent=unassigned;$("healthKyc").textContent=incomplete;$("healthPayments").textContent=pendingPayments;$("healthSupport").textContent=openTickets;$("healthOnline").textContent=online;
+  const alerts=[];
+  if(unassigned)alerts.push(unassigned+" ride request(s) are not assigned to a captain.");
+  if(incomplete)alerts.push(incomplete+" captain account(s) have pending KYC or missing documents.");
+  if(expirySoon)alerts.push(expirySoon+" captain(s) have RC/DL expired or expiring within 30 days. Update dates in Captains.");
+  if(pendingPayments)alerts.push(pendingPayments+" payment record(s) need reconciliation.");
+  if(openTickets)alerts.push(openTickets+" support ticket(s) are still open.");
+  $("businessHealthMessages").textContent=alerts.length?alerts.join(" • "):"कोई critical operational alert नहीं है।";
+ }catch(error){$("businessHealthMessages").textContent="Alerts load नहीं हुए: "+error.message;}
+}
+$("refreshHealthBtn").addEventListener("click",renderBusinessHealth);
+
+async function loadActivityLog(){
+ try{const rows=await api("/api/admin/activity");$("activityLogBody").innerHTML=rows.length?rows.map(x=>`<tr><td>${escapeHTML(x.created_at?new Date(x.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—")}</td><td>${escapeHTML(x.action)}</td><td>${escapeHTML(x.route)}</td><td>${escapeHTML(x.method)}</td><td>${escapeHTML(x.ip_address||"—")}</td></tr>`).join(""):'<tr><td colspan="5">अभी कोई activity दर्ज नहीं है।</td></tr>';}
+ catch(error){$("activityLogBody").innerHTML='<tr><td colspan="5">'+escapeHTML(error.message)+'</td></tr>';}
+}
+$("refreshActivityBtn").addEventListener("click",loadActivityLog);
 
 async function loadDrivers() {
   try {
@@ -925,6 +992,17 @@ $("driversBody").addEventListener("click", async event => {
       alert("Driver details updated.");
     }
 
+    if (action === "expiry") {
+      const current=allDrivers.find(d=>String(d.id)===String(id))||{};
+      const rc=prompt("RC expiry date (YYYY-MM-DD; blank to clear):",current.rc_expiry_date?String(current.rc_expiry_date).slice(0,10):"");
+      if(rc===null)return;
+      const dl=prompt("Driving Licence expiry date (YYYY-MM-DD; blank to clear):",current.dl_expiry_date?String(current.dl_expiry_date).slice(0,10):"");
+      if(dl===null)return;
+      for(const value of [rc,dl])if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value))return alert("Date YYYY-MM-DD format में दर्ज करें।");
+      await api("/api/admin/drivers/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({rc_expiry_date:rc,dl_expiry_date:dl})});
+      alert("Captain document expiry dates updated. Expired documents block online availability and dispatch.");
+    }
+
     if (action === "pin") {
       const pin = prompt("Enter new 4–6 digit Driver PIN:");
       if (pin === null) return;
@@ -974,10 +1052,11 @@ $("loginForm").addEventListener("submit", async event => {
   try {
     await api("/api/admin/login", {
       method: "POST",
-      body: JSON.stringify({ password: $("password").value })
+      body: JSON.stringify({ password: $("password").value, otp: $("adminOtp").value.trim() })
     });
 
     $("password").value = "";
+    $("adminOtp").value = "";
     $("message").textContent = "";
     showDashboard();
     await loadDashboard();
