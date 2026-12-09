@@ -79,3 +79,19 @@ test("breaks equal-distance ties deterministically by captain ID", () => {
   });
   assert.equal(selected.id, 2);
 });
+
+test("Auto booking selects only the nearest eligible Auto captain", () => {
+  const selected = selectNearestEligibleDriver({
+    pickupLatitude: 29.534,
+    pickupLongitude: 75.03,
+    requiredVehicleType: "auto",
+    candidates: [
+      driver(1, 29.535, 75.031, { vehicle_type: "Bike" }),
+      driver(2, 29.54, 75.04, { vehicle_type: "Auto" }),
+      driver(3, 29.55, 75.05, { vehicle_type: "Auto" })
+    ],
+    nowMs: now
+  });
+  assert.equal(selected.id, 2);
+  assert.equal(selected.vehicle_type, "Auto");
+});
