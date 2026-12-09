@@ -239,6 +239,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
  <button type="button" data-admin-view="support">🛟 Support</button>
  <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
+ <button type="button" data-admin-view="activity">🧾 Activity Log</button>
 </nav>
 
 <div class="cards admin-panel" data-admin-panel="dashboard">
@@ -269,6 +270,23 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <thead><tr><th>Captain</th><th>Total Rides</th><th>Today</th><th>Completed</th><th>Cancelled</th><th>Ongoing</th><th>Average Rating</th><th>Reviews</th><th>Total KM (Estimate)</th><th>Cash Received</th><th>Online Received</th><th>Status</th></tr></thead>
 <tbody id="captainStatsBody"><tr><td colspan="8">Loading...</td></tr></tbody>
 </table></div>
+</div>
+
+<div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
+ <div class="section-title"><div><h2>🩺 Business Health & Alerts</h2><p class="small-text">Live operational checks from rides, captains, payments and support.</p></div><button type="button" class="secondary" id="refreshHealthBtn">Refresh Alerts</button></div>
+ <div class="cards" id="businessHealthCards">
+  <div class="card"><small>Unassigned Requests</small><h2 id="healthUnassigned">—</h2></div>
+  <div class="card"><small>KYC Pending / Incomplete</small><h2 id="healthKyc">—</h2></div>
+  <div class="card"><small>Payment Follow-up</small><h2 id="healthPayments">—</h2></div>
+  <div class="card"><small>Open Support Tickets</small><h2 id="healthSupport">—</h2></div>
+  <div class="card"><small>Online Captains</small><h2 id="healthOnline">—</h2></div>
+ </div>
+ <div id="businessHealthMessages" class="small-text" style="margin-top:12px">Loading operational alerts…</div>
+</div>
+
+<div class="panel admin-panel hidden" data-admin-panel="activity" style="margin-top:20px">
+ <div class="section-title"><div><h2>🧾 Admin Activity Log</h2><p class="small-text">Admin dashboard पर किए गए requests का audit trail। Latest 300 events.</p></div><button type="button" class="secondary" id="refreshActivityBtn">Refresh Log</button></div>
+ <div class="table-wrap"><table style="min-width:800px"><thead><tr><th>Time</th><th>Action</th><th>Route</th><th>Method</th><th>IP</th></tr></thead><tbody id="activityLogBody"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
 </div>
 
 <div class="panel admin-panel hidden" data-admin-panel="rides" style="margin-top:20px">
@@ -789,11 +807,13 @@ async function loadDashboard() {
     renderOngoingRides();
     renderCaptainStats();
     renderDrivers();
+    await renderBusinessHealth();
     await loadWithdrawals();
     await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings(),loadPaymentLedger(),loadFinance(),loadCustomers()]);
     await loadSupport();
     await loadSettings();
     await loadReferralReport();
+    if(document.querySelector('[data-admin-panel="activity"]:not(.hidden)')) await loadActivityLog();
 
     $("updatedAt").textContent =
       "Last updated: " + new Date().toLocaleString();
@@ -801,6 +821,31 @@ async function loadDashboard() {
     $("message").textContent = error.message;
   }
 }
+
+async function renderBusinessHealth(){
+ try{
+  const [tickets,upi]=await Promise.all([api("/api/admin/support"),api("/api/admin/upi-payments")]);
+  const unassigned=allRides.filter(r=>r.status==="requested"&&!r.driver_id).length;
+  const incomplete=allDrivers.filter(d=>d.kyc_status!=="approved"||["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(k=>!d[k])).length;
+  const pendingPayments=allRides.filter(r=>r.status==="completed"&&r.payment_status!=="paid"&&r.payment_method!=="cash"&&r.payment_status!=="cash_collected_customer_confirmed").length+upi.length;
+  const openTickets=tickets.filter(t=>t.status!=="resolved").length;
+  const online=allDrivers.filter(d=>d.status==="active"&&d.is_online).length;
+  $("healthUnassigned").textContent=unassigned;$("healthKyc").textContent=incomplete;$("healthPayments").textContent=pendingPayments;$("healthSupport").textContent=openTickets;$("healthOnline").textContent=online;
+  const alerts=[];
+  if(unassigned)alerts.push(unassigned+" ride request(s) are not assigned to a captain.");
+  if(incomplete)alerts.push(incomplete+" captain account(s) have pending KYC or missing documents.");
+  if(pendingPayments)alerts.push(pendingPayments+" payment record(s) need reconciliation.");
+  if(openTickets)alerts.push(openTickets+" support ticket(s) are still open.");
+  $("businessHealthMessages").textContent=alerts.length?alerts.join(" • "):"कोई critical operational alert नहीं है।";
+ }catch(error){$("businessHealthMessages").textContent="Alerts load नहीं हुए: "+error.message;}
+}
+$("refreshHealthBtn").addEventListener("click",renderBusinessHealth);
+
+async function loadActivityLog(){
+ try{const rows=await api("/api/admin/activity");$("activityLogBody").innerHTML=rows.length?rows.map(x=>`<tr><td>${escapeHTML(x.created_at?new Date(x.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—")}</td><td>${escapeHTML(x.action)}</td><td>${escapeHTML(x.route)}</td><td>${escapeHTML(x.method)}</td><td>${escapeHTML(x.ip_address||"—")}</td></tr>`).join(""):'<tr><td colspan="5">अभी कोई activity दर्ज नहीं है।</td></tr>';}
+ catch(error){$("activityLogBody").innerHTML='<tr><td colspan="5">'+escapeHTML(error.message)+'</td></tr>';}
+}
+$("refreshActivityBtn").addEventListener("click",loadActivityLog);
 
 async function loadDrivers() {
   try {
