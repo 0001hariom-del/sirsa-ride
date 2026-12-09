@@ -842,7 +842,7 @@ function setupDropMap(){
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
 }
-let dropoffSearchTimer=null,dropoffSearchSeq=0,dropoffSearchResults=[];let pickupSearchTimer=null,pickupSearchSeq=0,pickupSearchResults=[];
+let dropoffSearchTimer=null,dropoffSearchSeq=0,dropoffSearchResults=[],dropoffReverseSeq=0;let pickupSearchTimer=null,pickupSearchSeq=0,pickupSearchResults=[];
 function openDropMap(){
  $("dropMapPanel").classList.remove("hidden");
  $("toggleDropMapBtn").textContent="✕ Map बंद करें";
@@ -862,6 +862,7 @@ function showDropSearchResults(results){
 }
 function setDropoffPoint(lat,lng,reverse=true){
  lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat>90||lng < -180||lng>180)return;
+ const reverseRequest=++dropoffReverseSeq;
  dropoffCoords={latitude:lat,longitude:lng};dropoffConfirmed=false;
  const confirm=$("confirmDropLocationBtn");if(confirm){confirm.classList.remove("hidden");confirm.disabled=Boolean(reverse);confirm.textContent=reverse?"Finding exact address...":"✓ Confirm Drop Location";}
  if(reverse)dropoffPlaceMetadata=null;
@@ -869,7 +870,7 @@ function setDropoffPoint(lat,lng,reverse=true){
  if(!dropoffMarker){dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}
  else dropoffMarker.setLatLng(p);
  dropoffMap.setView(p,17,{animate:true,duration:.35});
- if(reverse)reverseGeocodeDropoff(lat,lng);
+ if(reverse)reverseGeocodeDropoff(lat,lng,reverseRequest);
  else{$("dropoffInfo").textContent="Pin map पर zoom करके दिखाया गया है। सही जगह की पुष्टि करें और Confirm Drop Location दबाएँ।";updateFarePreview();}
 }
 async function geocodeAddress(query,seq,isPickup){
@@ -935,12 +936,13 @@ async function startAddressVoice(fieldId,buttonId,isPickup){
   await new Promise((resolve,reject)=>{const recognition=new SR();recognition.lang="hi-IN";recognition.interimResults=false;recognition.continuous=false;recognition.onresult=e=>{const spoken=e.results?.[0]?.[0]?.transcript||"";if(spoken){$(fieldId).value=spoken;$(fieldId).dispatchEvent(new Event("input",{bubbles:true}));}resolve();};recognition.onerror=e=>reject(new Error(e.error==="not-allowed"?"Microphone permission Allow करें।":"Voice समझ नहीं आई।"));recognition.onend=resolve;recognition.start();});
  }catch(e){info.textContent=e.message||"Voice सुविधा शुरू नहीं हो सकी।";}finally{button.textContent=original;}
 }
-async function reverseGeocodeDropoff(lat,lng){
+async function reverseGeocodeDropoff(lat,lng,request=dropoffReverseSeq){
  const info=$("dropoffInfo"),confirm=$("confirmDropLocationBtn");info.textContent="⏳ इस pin का पूरा पता खोज रहे हैं...";
- try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Address unavailable");
+ try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(request!==dropoffReverseSeq)return;if(!r.ok)throw new Error(d.error||"Address unavailable");
   $("dropoff").value=d.complete_address;dropoffPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:d.source||"OpenStreetMap",accuracy_m:d.accuracy_m??null};
   info.textContent="पता मिला: "+d.complete_address+". Pin सही जगह पर है तो Confirm Drop Location दबाएँ।";
- }catch(e){dropoffPlaceMetadata={place_name:"Map pin",complete_address:"Map pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("dropoff").value="Map pin (address not verified)";info.textContent="⚠️ इस pin का street address verify नहीं हो पाया। Coordinates exact हैं, लेकिन address की पुष्टि नहीं है। सही जगह पर pin रखकर Confirm करें।";}
+ }catch(e){if(request!==dropoffReverseSeq)return;dropoffPlaceMetadata={place_name:"Map pin",complete_address:"Map pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("dropoff").value="Map pin (address not verified)";info.textContent="⚠️ इस pin का street address verify नहीं हो पाया। Coordinates exact हैं, लेकिन address की पुष्टि नहीं है। सही जगह पर pin रखकर Confirm करें।";}
+ if(request!==dropoffReverseSeq)return;
  if(confirm){confirm.classList.remove("hidden");confirm.disabled=false;}
  updateFarePreview();
 }
