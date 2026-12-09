@@ -233,6 +233,21 @@ async function initDb() {
     )
   `);
 
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS customer_profiles (
+      firebase_uid TEXT PRIMARY KEY,
+      phone TEXT NOT NULL UNIQUE,
+      full_name TEXT NOT NULL,
+      email TEXT,
+      email_consent BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_login_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query("CREATE INDEX IF NOT EXISTS customer_profiles_created_idx ON customer_profiles(created_at DESC)");
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS drivers (
       id BIGSERIAL PRIMARY KEY,
@@ -1055,6 +1070,47 @@ app.get("/api/admin/referrals", requireAdmin, async (_req,res) => {
     console.error("Admin referral report error:",error);
     return res.status(500).json({error:"Referral report load नहीं हो सकी।"});
   }
+});
+
+
+app.post("/api/customer/profile",async(req,res)=>{
+  let customer;
+  try{customer=await getVerifiedCustomer(req);}catch(e){return res.status(e.status||401).json({error:e.message||"मोबाइल OTP verify करना जरूरी है।"});}
+  if(!pool)return res.status(503).json({error:"Customer database उपलब्ध नहीं है।"});
+  const name=String(req.body?.name||"").trim().slice(0,100);
+  const email=String(req.body?.email||"").trim().toLowerCase().slice(0,254);
+  const consent=req.body?.consent===true;
+  if(name.length<2)return res.status(400).json({error:"पूरा नाम दर्ज करें।"});
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({error:"Valid Email ID दर्ज करें।"});
+  if(email&&!consent)return res.status(400).json({error:"Email save करने के लिए consent जरूरी है।"});
+  try{
+    await pool.query(`INSERT INTO customer_profiles(firebase_uid,phone,full_name,email,email_consent)
+      VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT(firebase_uid) DO UPDATE SET phone=EXCLUDED.phone,full_name=EXCLUDED.full_name,
+      email=CASE WHEN EXCLUDED.email_consent THEN EXCLUDED.email ELSE customer_profiles.email END,
+      email_consent=customer_profiles.email_consent OR EXCLUDED.email_consent,
+      updated_at=NOW(),last_login_at=NOW()`,[customer.uid,customer.phone,name,email||null,consent]);
+    return res.json({ok:true});
+  }catch(error){console.error("Customer profile save error:",error);return res.status(500).json({error:"Customer details save नहीं हो पाए।"});}
+});
+app.get("/api/admin/customers",requireAdmin,async(_req,res)=>{
+ if(!pool)return res.status(503).json({error:"Database उपलब्ध नहीं है।"});
+ try{
+  const result=await pool.query(`
+   SELECT COALESCE(cp.firebase_uid,'') AS customer_id,
+    COALESCE(cp.full_name,MAX(r.customer_name),'Customer') AS name,
+    COALESCE(cp.phone,r.customer_phone) AS phone,cp.email,
+    cp.created_at AS joined_at,cp.last_login_at,
+    COUNT(r.id)::int AS total_bookings,
+    COUNT(r.id) FILTER(WHERE r.status='completed')::int AS completed_rides,
+    COALESCE(SUM(r.fare) FILTER(WHERE r.status='completed'),0)::int AS total_spend,
+    MAX(r.created_at) AS last_booking
+   FROM rides r FULL OUTER JOIN customer_profiles cp ON cp.phone=r.customer_phone
+   GROUP BY cp.firebase_uid,cp.full_name,cp.phone,cp.email,cp.created_at,cp.last_login_at,r.customer_phone
+   ORDER BY COALESCE(cp.last_login_at,MAX(r.created_at),cp.created_at) DESC NULLS LAST
+   LIMIT 2000`);
+  return res.json(result.rows);
+ }catch(error){console.error("Admin customer directory error:",error);return res.status(500).json({error:"Customer database load नहीं हो पाया।"});}
 });
 
 // Customer Refer & Earn — all customer endpoints require a verified Firebase phone identity.
