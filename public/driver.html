@@ -373,38 +373,26 @@ function stopBookingVibration(){
   try{if("vibrate" in navigator)navigator.vibrate(0);}catch(error){}
 }
 
+const bookingAlertAudio = new Audio("/captain-booking-alert.mp3");
+bookingAlertAudio.preload="auto";
 function unlockBookingAudio(){
-  try{
-    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    if(!AudioContextClass)return false;
-    if(!bookingAudioContext)bookingAudioContext=new AudioContextClass();
-    if(bookingAudioContext.state==="suspended")bookingAudioContext.resume();
-    audioUnlocked=true;
-    return true;
-  }catch(error){return false;}
+  audioUnlocked=true;
+  return true;
 }
 function playBookingBeep(){
-  if(!soundEnabled||!audioUnlocked||!bookingAudioContext)return;
+  if(!soundEnabled||!audioUnlocked)return;
   try{
-    const ctx=bookingAudioContext;
-    [0,0.22,0.44].forEach((delay,index)=>{
-      const osc=ctx.createOscillator();
-      const gain=ctx.createGain();
-      osc.type="sawtooth";
-      osc.frequency.value=index===1?1120:880;
-      gain.gain.setValueAtTime(0.0001,ctx.currentTime+delay);
-      gain.gain.exponentialRampToValueAtTime(0.32,ctx.currentTime+delay+0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+delay+0.19);
-      osc.connect(gain);gain.connect(ctx.destination);
-      osc.start(ctx.currentTime+delay);osc.stop(ctx.currentTime+delay+0.2);
-    });
+    bookingAlertAudio.pause();
+    bookingAlertAudio.currentTime=0;
+    const playback=bookingAlertAudio.play();
+    if(playback&&typeof playback.catch==="function")playback.catch(()=>{});
   }catch(error){}
 }
 function startBookingAlert(){
   if(!soundEnabled)return;
   if(bookingAlertTimer)clearInterval(bookingAlertTimer);
   playBookingBeep();
-  bookingAlertTimer=setInterval(playBookingBeep,1500);
+  bookingAlertTimer=setInterval(playBookingBeep,3500);
 }
 function stopBookingAlert(){
   if(bookingAlertTimer){clearInterval(bookingAlertTimer);bookingAlertTimer=null;}
