@@ -684,6 +684,7 @@ body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
     <button type="button" class="secondary" id="intercityModeBtn" aria-pressed="false">🚌 Intercity</button>
     <button type="button" class="secondary" id="parcelModeBtn" aria-pressed="false">📦 Parcel</button>
    </div>
+   <button type="button" id="intercityDirectionBtn" class="hidden" style="width:100%;margin:-5px 0 12px;padding:9px;border:1px solid #d7e3f2;border-radius:10px;background:#f5f8fc;color:#214b7a;font-weight:750">⇄ Route बदलें: Ellenabad → Sirsa</button>
    <input type="hidden" id="serviceType" value="ride">
    <div id="rideVehicleChoices" class="ride-vehicle-choices" role="group" aria-label="सवारी चुनें">
     <button type="button" class="ride-vehicle-option selected" id="bikeChoiceBtn" aria-pressed="true"><span class="vehicle-choice-icon">🏍️</span><span><b>Bike</b></span><strong id="bikeFareOption">₹ —</strong></button>
@@ -1701,19 +1702,19 @@ $("autoChoiceBtn").addEventListener("click",()=>selectRideVehicle("auto"));
 $("rideModeBtn").addEventListener("click",()=>{
  const wasIntercity=$("serviceType").value==="intercity";$("serviceType").value="ride";$("parcelFields").classList.add("hidden");
  if(wasIntercity){pickupCoords=null;dropoffCoords=null;pickupPlaceMetadata=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;$("pickup").value="";$("dropoff").value="";$("pickupInfo").textContent="अपनी Pickup खोजें या GPS Location लें।";$("dropoffInfo").textContent="अपनी Drop Location खोजें और Confirm करें।";updateFarePreview();}
- $("rideModeBtn").className="primary";$("intercityModeBtn").className="secondary";$("parcelModeBtn").className="secondary";
+ $("intercityDirectionBtn").classList.add("hidden");$("rideModeBtn").className="primary";$("intercityModeBtn").className="secondary";$("parcelModeBtn").className="secondary";
  $("rideModeBtn").setAttribute("aria-pressed","true");$("intercityModeBtn").setAttribute("aria-pressed","false");$("parcelModeBtn").setAttribute("aria-pressed","false");
  $("rideVehicleChoices").classList.remove("hidden");selectRideVehicle(selectedRideVehicleType);
 });
 $("parcelModeBtn").addEventListener("click",()=>{
  const wasIntercity=$("serviceType").value==="intercity";$("serviceType").value="parcel";$("parcelFields").classList.remove("hidden");
  if(wasIntercity){pickupCoords=null;dropoffCoords=null;pickupPlaceMetadata=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;$("pickup").value="";$("dropoff").value="";$("pickupInfo").textContent="अपनी Pickup खोजें या GPS Location लें।";$("dropoffInfo").textContent="अपनी Drop Location खोजें और Confirm करें।";updateFarePreview();}
- $("rideModeBtn").className="secondary";$("intercityModeBtn").className="secondary";$("parcelModeBtn").className="primary";
+ $("intercityDirectionBtn").classList.add("hidden");$("rideModeBtn").className="secondary";$("intercityModeBtn").className="secondary";$("parcelModeBtn").className="primary";
  $("rideModeBtn").setAttribute("aria-pressed","false");$("intercityModeBtn").setAttribute("aria-pressed","false");$("parcelModeBtn").setAttribute("aria-pressed","true");
  $("rideVehicleChoices").classList.add("hidden");$("bookBtn").textContent="📦 Parcel बुक करें";
 });
 $("intercityModeBtn").addEventListener("click",()=>{
- $("serviceType").value="intercity";$("parcelFields").classList.add("hidden");
+ $("serviceType").value="intercity";$("parcelFields").classList.add("hidden");$("intercityDirectionBtn").classList.remove("hidden");
  $("rideModeBtn").className="secondary";$("intercityModeBtn").className="primary";$("parcelModeBtn").className="secondary";
  $("rideModeBtn").setAttribute("aria-pressed","false");$("intercityModeBtn").setAttribute("aria-pressed","true");$("parcelModeBtn").setAttribute("aria-pressed","false");
  $("rideVehicleChoices").classList.remove("hidden");
@@ -1724,6 +1725,17 @@ $("intercityModeBtn").addEventListener("click",()=>{
  $("pickup").value=pickupPlaceMetadata.complete_address;$("dropoff").value=dropoffPlaceMetadata.complete_address;
  $("pickupInfo").textContent="🚌 Intercity Pickup: Ellenabad Bus Stand";$("dropoffInfo").textContent="🚌 Intercity Drop: Sirsa Bus Stand — fixed terminal";
  $("confirmDropLocationBtn").classList.add("hidden");selectRideVehicle(selectedRideVehicleType);$("bookBtn").textContent="🚌 Intercity बुक करें";updateFarePreview();
+});
+$("intercityDirectionBtn").addEventListener("click",()=>{
+ const fromSirsa=pickupPlaceMetadata?.place_name==="Sirsa Bus Terminal";
+ const from=fromSirsa?{latitude:29.44334,longitude:74.6678}:{latitude:29.53413,longitude:75.04469};
+ const to=fromSirsa?{latitude:29.53413,longitude:75.04469}:{latitude:29.44334,longitude:74.6678};
+ pickupCoords=from;dropoffCoords=to;dropoffConfirmed=true;
+ pickupPlaceMetadata=fromSirsa?{place_name:"Ellenabad Bus Stand",complete_address:"Ellenabad Bus Stand, Ellenabad, Sirsa, Haryana 125102",source:"fixed_intercity_terminal"}:{place_name:"Sirsa Bus Terminal",complete_address:"Sirsa Bus Terminal, M.C. Colony, Sirsa, Haryana 125055",source:"fixed_intercity_terminal"};
+ dropoffPlaceMetadata=fromSirsa?{place_name:"Sirsa Bus Terminal",complete_address:"Sirsa Bus Terminal, M.C. Colony, Sirsa, Haryana 125055",source:"fixed_intercity_terminal"}:{place_name:"Ellenabad Bus Stand",complete_address:"Ellenabad Bus Stand, Ellenabad, Sirsa, Haryana 125102",source:"fixed_intercity_terminal"};
+ $("pickup").value=pickupPlaceMetadata.complete_address;$("dropoff").value=dropoffPlaceMetadata.complete_address;
+ $("pickupInfo").textContent="🚌 Intercity Pickup: "+pickupPlaceMetadata.place_name;$("dropoffInfo").textContent="🚌 Intercity Drop: "+dropoffPlaceMetadata.place_name;
+ $("intercityDirectionBtn").textContent="⇄ Route बदलें: "+(fromSirsa?"Ellenabad → Sirsa":"Sirsa → Ellenabad");updateFarePreview();
 });
 
 /* CUSTOMER PROFILE — saved on this device/browser */
