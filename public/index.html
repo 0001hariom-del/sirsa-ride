@@ -1130,16 +1130,16 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 
 $("pickup").addEventListener("input",()=>{
  pickupCoords=null;pickupPlaceMetadata=null;pickupSearchSeq++;$("pickupSuggestions").innerHTML="";clearTimeout(pickupSearchTimer);updateFarePreview();
- pickupSearchTimer=setTimeout(searchPickupText,500);
+ pickupSearchTimer=setTimeout(searchPickupText,250);
 });
 $("dropoff").addEventListener("focus",()=>{});
 $("dropoff").addEventListener("input",()=>{
  dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;dropoffSearchSeq++;$("dropSuggestions").innerHTML="";
  $("confirmDropLocationBtn").classList.add("hidden");$("confirmDropLocationBtn").disabled=true;$("confirmDropLocationBtn").textContent="✓ Confirm Drop Location";
  clearTimeout(dropoffSearchTimer);
- $("dropoffInfo").textContent="Address लिखते जाएँ — Map अपने आप उस जगह पर जाएगा।";
+ $("dropoffInfo").textContent="दुकान, अस्पताल, मेडिकल, रेस्टोरेंट या जगह का नाम लिखें — आसपास के विकल्प जल्दी दिखेंगे।";
  updateFarePreview();
- dropoffSearchTimer=setTimeout(searchDropoffText,500);
+ dropoffSearchTimer=setTimeout(searchDropoffText,250);
 });
 $("pickup").addEventListener("keydown",e=>{
  if(e.key==="Enter"){e.preventDefault();clearTimeout(pickupSearchTimer);const first=$("pickupSuggestions").querySelector("[data-address-index]");if(first)first.click();else searchPickupText();}
