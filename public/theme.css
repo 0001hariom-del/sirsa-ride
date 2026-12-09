@@ -308,3 +308,71 @@ th{background:#1a2b43!important;color:#b9d7ff!important}
 @media(prefers-reduced-motion:reduce){
  #customerHome *,#bottomNav *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
 }
+
+
+/* SIRSA RIDE — CONSISTENT BLUE/WHITE TAB SYSTEM */
+:root{
+  --sr-tab:#1768d1;
+  --sr-tab-active:#0b4fae;
+  --sr-tab-border:#2d78dc;
+  --sr-tab-text:#ffffff;
+}
+/* Admin and Captain section tabs */
+.admin-nav button,
+.captain-nav button,
+.admin-nav button:hover,
+.captain-nav button:hover{
+  background:var(--sr-tab)!important;
+  color:var(--sr-tab-text)!important;
+  border:1px solid var(--sr-tab-border)!important;
+  box-shadow:none!important;
+}
+.admin-nav button.active,
+.captain-nav button.active,
+.admin-nav button[aria-selected="true"],
+.captain-nav button[aria-selected="true"]{
+  background:var(--sr-tab-active)!important;
+  color:#fff!important;
+  border-color:var(--sr-tab-active)!important;
+  box-shadow:inset 0 0 0 1px #ffffff30!important;
+}
+/* Customer bottom navigation tabs */
+.bottom-nav button,
+#bottomNav button{
+  background:transparent!important;
+  color:#ffffff!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.bottom-nav button.active,
+#bottomNav button.active{
+  background:var(--sr-tab-active)!important;
+  color:#ffffff!important;
+  border-radius:12px!important;
+}
+/* Login/register tabs and in-page section tabs */
+.auth-tabs button,
+.section-nav button{
+  background:var(--sr-tab)!important;
+  color:#fff!important;
+  border:1px solid var(--sr-tab-border)!important;
+  box-shadow:none!important;
+}
+.auth-tabs button.active,
+.section-nav button.active,
+.auth-tabs button[aria-selected="true"],
+.section-nav button[aria-selected="true"]{
+  background:var(--sr-tab-active)!important;
+  color:#fff!important;
+  border-color:var(--sr-tab-active)!important;
+}
+/* Keep tab labels readable and prevent legacy yellow/orange tab colors */
+.admin-nav button,
+.captain-nav button,
+.bottom-nav button,
+#bottomNav button,
+.auth-tabs button,
+.section-nav button{
+  font-weight:800!important;
+  opacity:1!important;
+}
