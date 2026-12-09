@@ -1413,7 +1413,16 @@ app.post("/api/maps/selections",async(req,res)=>{
 app.get("/api/maps/route",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Route search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
  const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});
- try{const route=await fetchRoadRoute(a[0],a[1],b[0],b[1]);return res.json({ok:true,...route,distance_km:route.distance_m/1000});}catch(error){console.error("Map route error:",error);return res.status(502).json({error:"इन दोनों जगहों के बीच सड़क का route नहीं मिल पाया।"});}
+ try{
+  const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?alternatives=3&overview=full&geometries=geojson&steps=false";
+  const upstream=await fetch(url,{signal:AbortSignal.timeout(12000)});
+  if(!upstream.ok)throw new Error("OSRM routing "+upstream.status);
+  const data=await upstream.json();
+  const routes=(data.routes||[]).filter(x=>Number(x.distance)>0).map((x,i)=>({id:i+1,distance_m:Number(x.distance),distance_km:Number(x.distance)/1000,duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"}));
+  if(data.code!=="Ok"||!routes.length)throw new Error("No road routes");
+  const trafficConfigured=Boolean(process.env.TOMTOM_API_KEY);
+  return res.json({ok:true,routes,provider:"OSRM",traffic_available:trafficConfigured,traffic_provider:trafficConfigured?"TomTom":null,traffic_message:trafficConfigured?null:"Live Traffic API key अभी configure नहीं है। ETA अभी road-network estimate है।"});
+ }catch(error){console.error("Multiple route error:",error);return res.status(502).json({error:"इस रास्ते के लिए सड़क के विकल्प नहीं मिल पाए।"});}
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
   try{return res.json(await readAppSettings());}
