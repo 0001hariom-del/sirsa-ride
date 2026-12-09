@@ -117,7 +117,8 @@ test('GPS city scopes local search, maps and local ride endpoints', () => {
 
 test('captain navigation uses an authenticated endpoint and labels fastest and shortest routes', () => {
   assert.ok(server.includes('app.get("/api/driver/navigation-route",requireDriver'));
-  assert.ok(server.includes('const route=await fetchRoadRoute(a[0],a[1],b[0],b[1],"motorcycle")'));
+  assert.ok(server.includes('const types=process.env.GEOAPIFY_API_KEY?["balanced","short"]:["balanced"]'));
+  assert.ok(server.includes('types.map(type=>fetchRoadRoute(a[0],a[1],b[0],b[1],"motorcycle",type))'));
   assert.ok(server.includes('traffic_available:false'));
   assert.ok(customer.includes('dropArea.id!==activeArea.id'));
   const driver = fs.readFileSync('public/driver.html', 'utf8');
@@ -281,7 +282,7 @@ test('captain ride history strips customer phone from the in-memory fallback too
 
 
 test('motorcycle route profile is used for bike bookings when Geoapify is configured', () => {
-  assert.ok(server.includes('&mode="+travelMode+"&type=balanced&details=instruction_details&lang=hi'));
+  assert.ok(server.includes('&mode="+travelMode+"&type="+(routeType==="short"?"short":"balanced")+"&details=instruction_details&lang=hi'));
   assert.ok(server.includes('rideVehicleType==="auto"?"drive":"motorcycle"'));
   assert.ok(server.includes('mode:"driving_fallback"'));
 });
@@ -305,4 +306,11 @@ test('customer live tracking reports road-based route distance and provider ETA'
   assert.ok(index.includes('सीधी दूरी:'));
   assert.ok(index.includes('सड़क की दूरी:'));
   assert.ok(index.includes('data.duration_s'));
+});
+
+
+test('captain navigation renders turn-by-turn instructions returned by the routing provider', () => {
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(driver.includes('route.instructions.slice(0,12)'));
+  assert.ok(driver.includes('captain-turns'));
 });
