@@ -1221,12 +1221,12 @@ function renderProfileDetails(){
 $("profileEditForm").addEventListener("submit",event=>{
  event.preventDefault();
  const name=$("profileEditName").value.trim(),phone=normalizeCustomerPhone($("profileEditPhone").value);
- if(name.length<2||! /^[6-9]\\d{9}$/.test(phone)){$("profileEditNotice").textContent="सही नाम और 10 अंकों का भारतीय मोबाइल नंबर डालें।";return;}
+ if(name.length<2||! /^[6-9]\d{9}$/.test(phone)){$("profileEditNotice").textContent="सही नाम और 10 अंकों का भारतीय मोबाइल नंबर डालें।";return;}
  let profile={};try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}")||{};}catch(e){}
  profile={...profile,customerId:profile.customerId||("SR-"+Math.random().toString(36).slice(2,8).toUpperCase()),name,phone};
  localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));
  $("customerName").value=name;$("customerPhone").value=phone;
- $("homeCustomerName").textContent=name.split(/\\s+/)[0];
+ $("homeCustomerName").textContent=name.split(/\s+/)[0];
  $("profileEditNotice").textContent="✅ Profile अपडेट हो गई।";
  renderProfileDetails();
 });
@@ -1279,7 +1279,7 @@ function openCustomerSection(section){
   $("togglePickupMapBtn").textContent="✕ Map बंद करें";
   setupPickupMap();
   setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),180);
-  if(!pickupCoords)requestPickupGPS(false);
+  if(!pickupCoords&&!$("pickup").value)requestPickupGPS(false);
  }
  if(section==="profile")renderProfileDetails();
  if(section==="support"&&trackedRideId){$("supportRideId").value=trackedRideId;loadCustomerSupport();}if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
