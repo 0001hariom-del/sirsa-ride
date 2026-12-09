@@ -337,7 +337,8 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
  <div class="section-title"><div><h2>👥 Customer Database</h2><p class="small-text">OTP-verified customer profiles और booking records। Personal details केवल Admin को दिखती हैं।</p></div><button class="secondary" id="refreshCustomersBtn">Refresh</button></div>
  <div class="cards" style="margin:14px 0"><div class="card"><small>Total Customer Records</small><h2 id="customerDbCount">0</h2></div><div class="card"><small>Total Bookings</small><h2 id="customerDbBookings">0</h2></div><div class="card"><small>Emails Available</small><h2 id="customerDbEmails">0</h2></div></div>
  <input id="customerDbSearch" type="search" placeholder="नाम, मोबाइल या Email से खोजें" style="width:100%;margin:8px 0 14px;padding:12px">
- <div class="table-wrap"><table style="min-width:1050px"><thead><tr><th>Customer</th><th>Mobile</th><th>Email</th><th>Joined</th><th>Last Login</th><th>Total Bookings</th><th>Completed</th><th>Total Spend</th><th>Last Booking</th></tr></thead><tbody id="customerDbBody"><tr><td colspan="9">Refresh दबाएँ।</td></tr></tbody></table></div>
+ <div class="table-wrap"><table style="min-width:1050px"><thead><tr><th>Customer</th><th>Mobile</th><th>Email</th><th>Joined</th><th>Last Login</th><th>Total Bookings</th><th>Completed</th><th>Total Spend</th><th>Last Booking</th><th>Actions</th></tr></thead><tbody id="customerDbBody"><tr><td colspan="9">Refresh दबाएँ।</td></tr></tbody></table></div>
+ <div id="customerHistoryPanel" class="panel hidden" style="margin-top:16px"><div class="section-title"><div><h3 id="customerHistoryTitle">Customer Booking History</h3><p class="small-text" id="customerHistorySummary"></p></div><button type="button" class="secondary" id="closeCustomerHistory">Close History</button></div><div class="table-wrap"><table style="min-width:1000px"><thead><tr><th>Booking</th><th>Date</th><th>Pickup</th><th>Drop</th><th>Captain</th><th>Status</th><th>KM</th><th>Fare</th><th>Payment</th></tr></thead><tbody id="customerHistoryBody"><tr><td colspan="9">Select a customer.</td></tr></tbody></table></div></div>
  <p class="small-text">यहाँ OTP-verified accounts और booking records दिखेंगे। पुराने device-only accounts का नाम/फोन तभी जुड़ पाएगा जब वे OTP verify करके consent के साथ profile sync करें।</p>
 </div>
 <div class="panel admin-panel hidden" data-admin-panel="referrals" style="margin-top:20px">
@@ -473,7 +474,7 @@ function showAdminView(view){
   document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
   document.querySelectorAll("[data-admin-view]").forEach(button=>button.classList.toggle("active",button.dataset.adminView===view));
 }
-document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>showAdminView(button.dataset.adminView)));
+document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>{showAdminView(button.dataset.adminView);if(button.dataset.adminView==="activity")loadActivityLog();}));
 
 function showDashboard() {
   $("loginPanel").classList.add("hidden");
@@ -739,7 +740,7 @@ let customerDirectory=[];
 function renderCustomerDirectory(){
  const q=String($("customerDbSearch").value||"").trim().toLowerCase();
  const rows=customerDirectory.filter(c=>[c.name,c.phone,c.email].some(v=>String(v||"").toLowerCase().includes(q)));
- $("customerDbBody").innerHTML=rows.length?rows.map(c=>'<tr><td><strong>'+escapeHTML(c.name||"Customer")+'</strong></td><td>'+escapeHTML(c.phone||"—")+'</td><td>'+escapeHTML(c.email||"—")+'</td><td>'+escapeHTML(c.joined_at?new Date(c.joined_at).toLocaleDateString("en-IN"):"Booking record")+'</td><td>'+escapeHTML(c.last_login_at?new Date(c.last_login_at).toLocaleString("en-IN"):"—")+'</td><td>'+Number(c.total_bookings||0)+'</td><td>'+Number(c.completed_rides||0)+'</td><td>₹'+Number(c.total_spend||0).toLocaleString("en-IN")+'</td><td>'+escapeHTML(c.last_booking?new Date(c.last_booking).toLocaleString("en-IN"):"—")+'</td></tr>').join(""):'<tr><td colspan="9">कोई customer record नहीं मिला।</td></tr>';
+ $("customerDbBody").innerHTML=rows.length?rows.map(c=>'<tr><td><strong>'+escapeHTML(c.name||"Customer")+'</strong></td><td>'+escapeHTML(c.phone||"—")+'</td><td>'+escapeHTML(c.email||"—")+'</td><td>'+escapeHTML(c.joined_at?new Date(c.joined_at).toLocaleDateString("en-IN"):"Booking record")+'</td><td>'+escapeHTML(c.last_login_at?new Date(c.last_login_at).toLocaleString("en-IN"):"—")+'</td><td>'+Number(c.total_bookings||0)+'</td><td>'+Number(c.completed_rides||0)+'</td><td>₹'+Number(c.total_spend||0).toLocaleString("en-IN")+'</td><td>'+escapeHTML(c.last_booking?new Date(c.last_booking).toLocaleString("en-IN"):"—")+'</td><td>'+(c.phone?'<button type="button" class="secondary" data-customer-phone="'+escapeHTML(c.phone)+'" data-customer-name="'+escapeHTML(c.name||"Customer")+'">View Bookings</button>':'—')+'</td></tr>').join(''):'<tr><td colspan="10">कोई customer record नहीं मिला।</td></tr>';
 }
 async function loadCustomers(){
  try{
@@ -752,6 +753,8 @@ async function loadCustomers(){
 }
 $("refreshCustomersBtn").addEventListener("click",loadCustomers);
 $("customerDbSearch").addEventListener("input",renderCustomerDirectory);
+$("customerDbBody").addEventListener("click",async event=>{const btn=event.target.closest("[data-customer-phone]");if(!btn)return;try{const rows=await api("/api/admin/customers/"+encodeURIComponent(btn.dataset.customerPhone)+"/rides");$("customerHistoryTitle").textContent=(btn.dataset.customerName||"Customer")+" — Booking History";$("customerHistorySummary").textContent=rows.length+" booking(s)";$("customerHistoryBody").innerHTML=rows.length?rows.map(r=>"<tr><td>#"+escapeHTML(r.id)+"</td><td>"+escapeHTML(r.created_at?new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"—")+"</td><td>"+escapeHTML(r.pickup)+"</td><td>"+escapeHTML(r.dropoff)+"</td><td>"+escapeHTML(r.driver_name||"Unassigned")+"</td><td>"+escapeHTML(r.status)+"</td><td>"+Number(r.route_distance_km||0).toFixed(2)+" km</td><td>₹"+Number(r.fare||0).toLocaleString("en-IN")+"</td><td>"+escapeHTML((r.payment_method||"—")+" / "+(r.payment_status||"—"))+"</td></tr>").join(""):'<tr><td colspan="9">इस customer की कोई booking नहीं मिली।</td></tr>';$("customerHistoryPanel").classList.remove("hidden");$("customerHistoryPanel").scrollIntoView({behavior:"smooth",block:"start"});}catch(error){alert(error.message);}});
+$("closeCustomerHistory").addEventListener("click",()=>$("customerHistoryPanel").classList.add("hidden"));
 
 async function loadFinance(){
  try{
