@@ -779,7 +779,7 @@ app.get("/api/admin/finance/export", requireAdmin, async (req,res) => {
   if(!["today","week","month","all"].includes(period))return res.status(400).json({error:"Invalid finance period"});
   try{
     if(pool){
-      const where=period==="today"?"AND created_at>=date_trunc('day',NOW())":period==="week"?"AND created_at>=date_trunc('week',NOW())":period==="month"?"AND created_at>=date_trunc('month',NOW())":"";
+      const where=period==="today"?"AND created_at>=(date_trunc('day',NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')":period==="week"?"AND created_at>=(date_trunc('week',NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')":period==="month"?"AND created_at>=(date_trunc('month',NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')":"";
       const result=await pool.query("SELECT id,customer_name,pickup,dropoff,driver_name,driver_id,service_type,ride_vehicle_type,status,COALESCE(route_distance_km,0) AS route_distance_km,fare,ROUND(fare*0.15)::int AS platform_commission,(fare-ROUND(fare*0.15)::int) AS captain_share,payment_method,payment_status,created_at FROM rides WHERE status='completed' "+where+" ORDER BY created_at DESC LIMIT 50000");
       return res.json({period,rows:result.rows});
     }
