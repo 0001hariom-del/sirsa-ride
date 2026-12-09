@@ -199,11 +199,11 @@ td a{color:#1d5a99;font-weight:750}
 <thead>
 <tr>
 <th>ID</th><th>Customer</th><th>Pickup</th><th>Drop</th>
-<th>Driver</th><th>Status</th><th>Fare</th>
+<th>Driver</th><th>Status</th><th>Fare</th><th>Admin Action</th>
 </tr>
 </thead>
 <tbody id="ridesBody">
-<tr><td colspan="7">Loading...</td></tr>
+<tr><td colspan="8">Loading...</td></tr>
 </tbody>
 </table>
 </div>
@@ -429,6 +429,9 @@ async function showCaptainRideHistory(captainId){
 function renderRides() {
   $("ridesBody").innerHTML = allRides.length
     ? allRides.map(ride => {
+      const forceComplete = ride.status === "started"
+        ? '<button class="success" data-action="force-complete-ride" data-id="' + escapeHTML(ride.id) + '">Complete Ride</button>'
+        : "—";
       return `
         <tr>
           <td>${escapeHTML(ride.id)}</td>
@@ -438,9 +441,10 @@ function renderRides() {
           <td>${escapeHTML(ride.driver_name || "Not assigned")}</td>
           <td class="status">${escapeHTML(ride.status)}</td>
           <td>₹${escapeHTML(ride.fare)}</td>
+          <td>${forceComplete}</td>
         </tr>`;
     }).join("")
-    : '<tr><td colspan="7">No bookings yet</td></tr>';
+    : '<tr><td colspan="8">No bookings yet</td></tr>';
 }
 
 function renderDrivers() {
@@ -688,6 +692,25 @@ $("driverForm").addEventListener("submit", async event => {
     $("driverMessage").textContent = error.message;
   } finally {
     $("addDriverBtn").disabled = false;
+  }
+});
+
+// Emergency completion for a ride stuck in Started status.
+$("ridesBody").addEventListener("click", async event => {
+  const button = event.target.closest('button[data-action="force-complete-ride"]');
+  if (!button) return;
+  const id = button.dataset.id;
+  const ride = allRides.find(item => String(item.id) === String(id));
+  if (!ride || ride.status !== "started") return alert("यह Ride अब Ongoing नहीं है। Refresh करके दोबारा देखें।");
+  if (!confirm("Booking #" + id + " को Admin द्वारा Complete करें? यह सिर्फ Ride status बदलेगा; Payment Paid नहीं होगी।")) return;
+  button.disabled = true;
+  try {
+    await api("/api/admin/rides/" + encodeURIComponent(id) + "/complete", { method: "PATCH" });
+    alert("Ride Complete हो गई। Payment status अलग से verify करें।");
+    await loadDashboard();
+  } catch (error) {
+    alert(error.message);
+    button.disabled = false;
   }
 });
 
