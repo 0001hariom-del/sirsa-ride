@@ -278,3 +278,22 @@ test('captain ride history strips customer phone from the in-memory fallback too
   const history = server.slice(start, end);
   assert.ok(history.includes('.map(({ customer_phone, ...ride }) => ride)'));
 });
+
+
+test('motorcycle route profile is used for bike bookings when Geoapify is configured', () => {
+  assert.ok(server.includes('&mode="+travelMode+"&type=balanced&details=instruction_details&lang=hi'));
+  assert.ok(server.includes('rideVehicleType==="auto"?"drive":"motorcycle"'));
+  assert.ok(server.includes('mode:"driving_fallback"'));
+});
+
+test('customer map route preview requests the profile matching selected vehicle', () => {
+  const index = fs.readFileSync('public/index.html', 'utf8');
+  assert.ok(index.includes('mode:selectedRideVehicleType==="auto"?"drive":"motorcycle"'));
+  assert.ok(index.includes('bookingMiniRoutePoints'));
+});
+
+test('captain app reports GPS accuracy to help riders improve location quality', () => {
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(driver.includes('position.coords.accuracy'));
+  assert.ok(driver.includes('GPS बेहतर करें'));
+});
