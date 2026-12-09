@@ -1189,7 +1189,7 @@ async function reverseGeocode(lat,lng){
 function selectPickup(lat,lng,accuracyM=null,source="customer_pin"){
  lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return false;
  const area=getClientServiceArea(lat,lng);
- if(!area){if(source==="device_gps")customerGpsCoords=null;$("pickupInfo").textContent="⚠️ Sirsa Ride की Local Ride अभी Sirsa और Ellenabad शहरों में उपलब्ध है। GPS इन शहरों में होना चाहिए।";return false;}
+ if(!area){if(source==="device_gps"){customerGpsCoords=null;pickupCoords=null;pickupPlaceMetadata=null;dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;$("pickup").value="";$("dropoff").value="";if(pickupMarker&&pickupMap)pickupMap.removeLayer(pickupMarker);pickupMarker=null;if(dropoffMarker&&dropoffMap)dropoffMap.removeLayer(dropoffMarker);dropoffMarker=null;updateFarePreview();} $("pickupInfo").textContent="⚠️ Sirsa Ride की Local Ride अभी Sirsa और Ellenabad शहरों में उपलब्ध है। GPS इन शहरों में होना चाहिए।";return false;}
  if(dropoffCoords&&getClientServiceArea(dropoffCoords.latitude,dropoffCoords.longitude)?.id!==area.id){
   dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;$("dropoff").value="";$("dropoffInfo").textContent="Pickup city "+area.name+" set हुई। अब इसी शहर में Drop चुनें।";
  }
