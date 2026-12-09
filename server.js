@@ -892,13 +892,17 @@ app.get("/api/admin/captains/:id/rides", requireAdmin, async (req,res) => {
           pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
           driver_latitude,driver_longitude,driver_location_updated_at,
           route_distance_km,driver_name,driver_id,status,fare,payment_method,payment_status,
-          created_at,service_type
-         FROM rides WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 500`,
+          created_at,service_type,
+          COALESCE(ROUND(fare*0.15),0)::int AS platform_commission,
+          (fare-COALESCE(ROUND(fare*0.15),0))::int AS captain_share,
+          rr.rating,rr.feedback AS customer_feedback
+         FROM rides LEFT JOIN ride_ratings rr ON rr.ride_id=rides.id
+         WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 500`,
         [id]
       );
       return res.json(result.rows);
     }
-    return res.json(memoryRides.filter(r=>String(r.driver_id)===id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)));
+    return res.json(memoryRides.filter(r=>String(r.driver_id)===id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(r=>{const rating=memoryRideRatings.get(String(r.id));const commission=Math.round(Number(r.fare||0)*.15);return {...r,platform_commission:commission,captain_share:Number(r.fare||0)-commission,rating:rating?.rating??null,customer_feedback:rating?.feedback||""};}));
   } catch(error) {
     console.error(error);
     res.status(500).json({error:"Could not load Captain ride details"});
