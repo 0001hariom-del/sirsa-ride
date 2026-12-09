@@ -360,7 +360,7 @@ let dashboardRefreshTimer = null;
 let bookingAudioContext = null;
 let bookingAlertTimer = null;
 let lastRequestedBookingIds = new Set();
-let soundEnabled = false;
+let soundEnabled = true;
 let audioUnlocked = false;
 let captainRideFilter = "all";
 let latestCaptainRides = [];
@@ -396,6 +396,7 @@ function startBookingAlert(){
 }
 function stopBookingAlert(){
   if(bookingAlertTimer){clearInterval(bookingAlertTimer);bookingAlertTimer=null;}
+  try{bookingAlertAudio.pause();bookingAlertAudio.currentTime=0;}catch(error){}
 }
 
 async function api(url, options={}) {
@@ -1134,7 +1135,14 @@ $("logoutButton").onclick=async()=>{
 };
 
 $("refreshButton").onclick=loadDashboard;
-$("onlineButton").onclick=()=>{unlockBookingAudio();goOnline();};
+$("onlineButton").onclick=()=>{
+  soundEnabled=true;
+  $("soundButton").textContent="🔔 Booking Sound: ON";
+  $("soundButton").setAttribute("aria-pressed","true");
+  $("soundButton").className="green";
+  unlockBookingAudio();
+  goOnline();
+};
 $("soundButton").onclick=()=>{
   unlockBookingAudio();
   soundEnabled=!soundEnabled;
