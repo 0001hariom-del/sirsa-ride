@@ -704,7 +704,14 @@ function addRideMap(card,ride){
   refreshRouteButton.type="button";refreshRouteButton.className="secondary";refreshRouteButton.textContent="↻ Route Refresh";
   refreshRouteButton.addEventListener("click",()=>loadCaptainRoutes(true));
   routePanel.appendChild(refreshRouteButton);
+  window.captainRouteRefreshTimers=window.captainRouteRefreshTimers||{};
+  const rideRouteTimerKey=String(ride.id);
+  if(window.captainRouteRefreshTimers[rideRouteTimerKey])clearInterval(window.captainRouteRefreshTimers[rideRouteTimerKey]);
   loadCaptainRoutes();
+  window.captainRouteRefreshTimers[rideRouteTimerKey]=setInterval(()=>{
+   if(document.visibilityState==="hidden")return;
+   loadCaptainRoutes();
+  },15000);
   const streetView=document.createElement("a");
   streetView.href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="+pickupLat+","+pickupLng;
   streetView.target="_blank";streetView.rel="noopener noreferrer";
