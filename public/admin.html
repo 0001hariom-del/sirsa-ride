@@ -827,10 +827,10 @@ async function loadDashboard() {
 
 async function renderBusinessHealth(){
  try{
-  const [tickets,upi]=await Promise.all([api("/api/admin/support"),api("/api/admin/upi-payments")]);
+  const tickets=await api("/api/admin/support");
   const unassigned=allRides.filter(r=>r.status==="requested"&&!r.driver_id).length;
   const incomplete=allDrivers.filter(d=>d.kyc_status!=="approved"||["aadhaar_front","aadhaar_back","rc_front","rc_back","number_plate_photo","dl_front","dl_back","selfie_photo"].some(k=>!d[k])).length;
-  const pendingPayments=allRides.filter(r=>r.status==="completed"&&r.payment_status!=="paid"&&r.payment_method!=="cash"&&r.payment_status!=="cash_collected_customer_confirmed").length+upi.length;
+  const pendingPayments=allRides.filter(r=>r.status==="completed"&&r.payment_status!=="paid"&&r.payment_method!=="cash"&&r.payment_status!=="cash_collected_customer_confirmed").length;
   const openTickets=tickets.filter(t=>t.status!=="resolved").length;
   const online=allDrivers.filter(d=>d.status==="active"&&d.is_online).length;
   $("healthUnassigned").textContent=unassigned;$("healthKyc").textContent=incomplete;$("healthPayments").textContent=pendingPayments;$("healthSupport").textContent=openTickets;$("healthOnline").textContent=online;
