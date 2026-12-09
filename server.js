@@ -1221,6 +1221,44 @@ async function fetchMapSearch(query,lat,lon){
  if(successful.length)return merge(successful);
  throw new Error("All map search providers failed: "+settled.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"provider error").join("; "));
 }
+
+// Search named local businesses (shops, clinics, hospitals, restaurants, etc.) from OSM.
+// This runs alongside autocomplete and is cached so repeated keystrokes stay responsive.
+const localPoiMemoryCache = new Map();
+async function fetchLocalNamedPlaces(query,lat,lon){
+ const q=String(query||"").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\async function fetchMapReverse(lat,lon){");
+ if(q.length<2)return [];
+ const key=q.toLowerCase()+"|"+lat.toFixed(2)+"|"+lon.toFixed(2),cached=localPoiMemoryCache.get(key);
+ if(cached&&cached.expires>Date.now())return cached.results;
+ const lower=q.toLowerCase();
+ const categoryFilters=[];
+ if(/medical|chemist|pharmacy|medicine|दवा|मेडिकल|दवाई/.test(lower))categoryFilters.push('[shop="chemist"]','[amenity="pharmacy"]');
+ if(/hospital|हॉस्पिटल|अस्पताल/.test(lower))categoryFilters.push('[amenity="hospital"]','[healthcare="hospital"]');
+ if(/clinic|क्लिनिक|क्लिनिक/.test(lower))categoryFilters.push('[amenity="clinic"]','[healthcare="clinic"]');
+ if(/restaurant|रेस्टोरेंट|ढाबा|hotel|होटल/.test(lower))categoryFilters.push('[amenity="restaurant"]','[amenity="fast_food"]');
+ if(/general|grocery| किराना|किराना|store|दुकान/.test(lower))categoryFilters.push('[shop="convenience"]','[shop="supermarket"]','[shop="general"]');
+ const selectors=[
+  'nwr(around:8000,'+lat+','+lon+')[name~"'+q+'",i]',
+  ...categoryFilters.map(filter=>'nwr(around:8000,'+lat+','+lon+')'+filter+'[name]')
+ ];
+ const queryText='[out:json][timeout:5];('+selectors.join(';')+';);out center tags 60;';
+ const response=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},body:"data="+encodeURIComponent(queryText),signal:AbortSignal.timeout(5500)});
+ if(!response.ok)throw new Error("Local places search HTTP "+response.status);
+ const data=await response.json(),seen=new Set(),results=[];
+ for(const item of data.elements||[]){
+  const tags=item.tags||{},center=item.center||{},pLat=Number(item.lat??center.lat),pLon=Number(item.lon??center.lon),name=String(tags.name||"").trim();
+  if(!name||!Number.isFinite(pLat)||!Number.isFinite(pLon))continue;
+  const id=(item.type||"n")+":"+(item.id||name)+":"+pLat.toFixed(5)+":"+pLon.toFixed(5);if(seen.has(id))continue;seen.add(id);
+  const kind=tags.amenity||tags.shop||tags.healthcare||tags.tourism||"place";
+  const address=[tags["addr:street"],tags["addr:suburb"],tags["addr:city"]||tags["addr:town"],tags["addr:postcode"]].filter(Boolean).join(", ");
+  results.push({lat:pLat,lon:pLon,name,type:kind,display_name:[name,address].filter(Boolean).join(", "),source:"OpenStreetMap Local Places",place_id:item.id});
+ }
+ results.sort((a,b)=>distanceMeters(lat,lon,a.lat,a.lon)-distanceMeters(lat,lon,b.lat,b.lon));
+ const finalResults=results.slice(0,30);localPoiMemoryCache.set(key,{results:finalResults,expires:Date.now()+15*60*1000});
+ if(localPoiMemoryCache.size>500){const first=localPoiMemoryCache.keys().next().value;localPoiMemoryCache.delete(first);}
+ return finalResults;
+}
+
 async function fetchMapReverse(lat,lon){
  if(process.env.GEOAPIFY_API_KEY){
   try{
@@ -1254,7 +1292,7 @@ async function fetchRoadRoute(fromLat,fromLon,toLat,toLon){
 }
 app.get("/api/maps/search",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";
- if(!mapRateLimit(mapSearchRateLimits,ip,90))return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});
+ if(!mapRateLimit(mapSearchRateLimits,ip,180))return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});
  const query=String(req.query.q||"").trim().replace(/\s+/g," ");
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
@@ -1265,7 +1303,19 @@ app.get("/api/maps/search",async(req,res)=>{
   catch(cacheError){console.warn("Map search cache read skipped:",cacheError.message);}
  }
  try{
-  const results=await fetchMapSearch(query,centerLat,centerLon);
+  const [baseResult,localResult]=await Promise.allSettled([
+   fetchMapSearch(query,centerLat,centerLon),
+   fetchLocalNamedPlaces(query,centerLat,centerLon)
+  ]);
+  const base=baseResult.status==="fulfilled"?baseResult.value:[];
+  const local=localResult.status==="fulfilled"?localResult.value:[];
+  if(localResult.status==="rejected")console.warn("Local POI autocomplete fallback:",localResult.reason?.message||localResult.reason);
+  const seen=new Set(),results=[];
+  for(const place of [...local,...base]){
+   const key=Number(place.lat).toFixed(5)+","+Number(place.lon).toFixed(5);
+   if(!seen.has(key)){seen.add(key);results.push(place);}
+  }
+  if(!results.length&&baseResult.status==="rejected")throw baseResult.reason;
   if(pool&&!process.env.GEOAPIFY_API_KEY){
    try{await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);}
    catch(cacheError){console.warn("Map search cache write skipped:",cacheError.message);}
