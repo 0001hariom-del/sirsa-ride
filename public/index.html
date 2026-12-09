@@ -956,8 +956,8 @@ function setupMapViewTools(mapInstance,toolsId,getPosition){
 function setupPickupMap(){
  if(pickupMap || !window.L)return;
 
- const area=currentBookingServiceArea()||CLIENT_SERVICE_AREAS.sirsa;
- pickupMap=L.map("pickupMap",{maxBounds:area.bounds,maxBoundsViscosity:1}).setView(area.center,13);
+ const area=currentBookingServiceArea()||CLIENT_SERVICE_AREAS.sirsa,point=customerGpsCoords||pickupCoords,center=point?[point.latitude,point.longitude]:area.center;
+ pickupMap=L.map("pickupMap",{maxBounds:area.bounds,maxBoundsViscosity:1}).setView(center,point?16:13);
 
  setupMapViewTools(pickupMap,"pickupMapTools",()=>pickupMarker?pickupMarker.getLatLng():pickupMap.getCenter());
 
@@ -970,8 +970,8 @@ function setupPickupMap(){
 
 function setupDropMap(){
  if(dropoffMap||!window.L)return;
- const area=currentBookingServiceArea()||CLIENT_SERVICE_AREAS.sirsa;
- dropoffMap=L.map("dropMap",{maxBounds:area.bounds,maxBoundsViscosity:1}).setView(area.center,13);
+ const area=currentBookingServiceArea()||CLIENT_SERVICE_AREAS.sirsa,point=customerGpsCoords||pickupCoords,center=point?[point.latitude,point.longitude]:area.center;
+ dropoffMap=L.map("dropMap",{maxBounds:area.bounds,maxBoundsViscosity:1}).setView(center,point?16:13);
  setupMapViewTools(dropoffMap,"dropMapTools",()=>dropoffMarker?dropoffMarker.getLatLng():dropoffMap.getCenter());
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
@@ -996,11 +996,15 @@ function showDropSearchResults(results){
 }
 function setDropoffPoint(lat,lng,reverse=true){
  lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat>90||lng < -180||lng>180)return;
+ const activeArea=currentBookingServiceArea(),dropArea=getClientServiceArea(lat,lng);
+ if(!dropArea||(activeArea&&dropArea.id!==activeArea.id)){
+  $("dropoffInfo").textContent="⚠️ Drop Location आपकी GPS वाली "+(activeArea?.name||"local")+" city के अंदर चुनें।";return;
+ }
  const reverseRequest=++dropoffReverseSeq;
  dropoffCoords={latitude:lat,longitude:lng};dropoffConfirmed=false;refreshBookingMiniMap();
  const confirm=$("confirmDropLocationBtn");if(confirm){confirm.classList.remove("hidden");confirm.disabled=Boolean(reverse);confirm.textContent=reverse?"Finding exact address...":"✓ Confirm Drop Location";}
  if(reverse)dropoffPlaceMetadata=null;
- openDropMap();const p=[lat,lng];
+ openDropMap();dropoffMap.setMaxBounds(dropArea.bounds);const p=[lat,lng];
  if(!dropoffMarker){dropoffMarker=L.marker(p,{draggable:true}).addTo(dropoffMap);dropoffMarker.on("dragend",()=>{const q=dropoffMarker.getLatLng();selectDropoff(q.lat,q.lng);});}
  else dropoffMarker.setLatLng(p);
  dropoffMap.setView(p,17,{animate:true,duration:.35});
@@ -1023,7 +1027,7 @@ async function geocodeAddress(query,seq,isPickup){
  return results.sort((a,b)=>distance(a)-distance(b)).slice(0,12);
 }
 function openPickupMap(){$("pickupMapPanel").classList.remove("hidden");$("togglePickupMapBtn").textContent="✕ Map बंद करें";setupPickupMap();setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),100);}
-function setPickupPoint(lat,lng){refreshBookingMiniMap();const area=getClientServiceArea(lat,lng);if(!area)return;if(pickupMap){pickupMap.setMaxBounds(area.bounds);pickupMap.setView([lat,lng],16,{animate:true,duration:.35});}const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
+function setPickupPoint(lat,lng){refreshBookingMiniMap();const area=getClientServiceArea(lat,lng);if(!area||!pickupMap)return;pickupMap.setMaxBounds(area.bounds);const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
 function renderAddressSuggestions(results,isPickup){
  const list=$(isPickup?"pickupSuggestions":"dropSuggestions"),store=isPickup?pickupSearchResults:dropoffSearchResults;
  store.splice(0,store.length,...results);
@@ -1183,10 +1187,17 @@ async function reverseGeocode(lat,lng){
  }catch(error){pickupPlaceMetadata={place_name:"GPS pin",complete_address:"Pickup pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:pickupPlaceMetadata?.source||"customer_pin",accuracy_m:pickupPlaceMetadata?.accuracy_m??null};$("pickup").value="Pickup pin (address not verified)";$("pickupAutoLabel").textContent="GPS pin: "+Number(lat).toFixed(5)+", "+Number(lng).toFixed(5);$("pickupInfo").textContent="⚠️ Street address verify नहीं हुआ, लेकिन GPS coordinates सुरक्षित हैं ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")."+(pickupPlaceMetadata?.accuracy_m!=null?" GPS accuracy लगभग ±"+Math.round(pickupPlaceMetadata.accuracy_m)+" m है; जरूरत हो तो Map pin adjust करें।":"")+" आप इस pin को इस्तेमाल कर सकते हैं या पास का landmark खोज सकते हैं।";saveCustomerMapSelection("pickup",pickupPlaceMetadata,pickupCoords);}
 }
 function selectPickup(lat,lng,accuracyM=null,source="customer_pin"){
- lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
- pickupCoords={latitude:lat,longitude:lng};pickupPlaceMetadata={place_name:"",complete_address:"",source,accuracy_m:Number.isFinite(Number(accuracyM))?Number(accuracyM):null};
- if(pickupMap)setPickupPoint(lat,lng);
- reverseGeocode(lat,lng);updateFarePreview();
+ lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return false;
+ const area=getClientServiceArea(lat,lng);
+ if(!area){$("pickupInfo").textContent="⚠️ Sirsa Ride की Local Ride अभी Sirsa और Ellenabad शहरों में उपलब्ध है। GPS इन शहरों में होना चाहिए।";return false;}
+ if(dropoffCoords&&getClientServiceArea(dropoffCoords.latitude,dropoffCoords.longitude)?.id!==area.id){
+  dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;$("dropoff").value="";$("dropoffInfo").textContent="Pickup city "+area.name+" set हुई। अब इसी शहर में Drop चुनें।";
+ }
+ pickupCoords={latitude:lat,longitude:lng};
+ if(source==="device_gps")customerGpsCoords={latitude:lat,longitude:lng,accuracy:accuracyM};
+ pickupPlaceMetadata={place_name:"",complete_address:"",source,accuracy_m:Number.isFinite(Number(accuracyM))?Number(accuracyM):null};
+ if(pickupMap){pickupMap.setMaxBounds(area.bounds);setPickupPoint(lat,lng);}
+ reverseGeocode(lat,lng);updateFarePreview();return true;
 }
 
 function requestPickupGPS(auto=false){
@@ -1209,8 +1220,10 @@ function requestPickupGPS(auto=false){
  const success=position=>{
   if(finished)return;finished=true;
   customerGpsCoords={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy};
-  selectPickup(position.coords.latitude,position.coords.longitude,position.coords.accuracy,"device_gps");
-  $("pickupInfo").textContent="✅ Pickup Location मिल गई।";
+  const accepted=selectPickup(position.coords.latitude,position.coords.longitude,position.coords.accuracy,"device_gps");
+  if(!accepted){if(gpsButton){gpsButton.disabled=false;gpsButton.textContent="📍 Current Location";}return;}
+  const area=getClientServiceArea(position.coords.latitude,position.coords.longitude);
+  $("pickupInfo").textContent="✅ "+area.name+" की GPS Pickup Location मिल गई। अब Drop में केवल "+area.name+" की locations दिखेंगी।";
   if(gpsButton){gpsButton.disabled=false;gpsButton.textContent="📍 Current Location";}
  };
  const failure=error=>{
