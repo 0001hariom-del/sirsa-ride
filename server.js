@@ -146,6 +146,9 @@ function requireAdmin(req, res, next) {
 
   try {
     readSession(req, ADMIN_COOKIE, "admin");
+    if (pool && req.path !== "/api/admin/me" && req.path !== "/api/admin/activity") {
+      pool.query("INSERT INTO admin_activity_logs(action,route,method,ip_address) VALUES($1,$2,$3,$4)", [req.method + " " + req.path, req.path, req.method, String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").slice(0,120)]).catch(error => console.error("Admin audit log error:", error));
+    }
     next();
   } catch {
     res.status(401).json({
@@ -247,6 +250,8 @@ async function initDb() {
     )
   `);
   await pool.query("CREATE INDEX IF NOT EXISTS customer_profiles_created_idx ON customer_profiles(created_at DESC)");
+  await pool.query(`CREATE TABLE IF NOT EXISTS admin_activity_logs (id BIGSERIAL PRIMARY KEY, action TEXT NOT NULL, route TEXT NOT NULL, method TEXT NOT NULL, ip_address TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await pool.query("CREATE INDEX IF NOT EXISTS admin_activity_logs_created_idx ON admin_activity_logs(created_at DESC)");
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS drivers (
@@ -756,6 +761,12 @@ app.patch("/api/admin/rides/:id/complete", requireAdmin, async (req, res) => {
 // =====================================
 // ADMIN DASHBOARD
 // =====================================
+
+app.get("/api/admin/activity", requireAdmin, async (_req,res)=>{
+  if(!pool)return res.json([]);
+  try{const result=await pool.query("SELECT id,action,route,method,ip_address,created_at FROM admin_activity_logs ORDER BY created_at DESC LIMIT 300");return res.json(result.rows);}
+  catch(error){console.error("Admin activity log error:",error);return res.status(500).json({error:"Activity log load नहीं हो पाया।"});}
+});
 
 app.get("/api/admin/rides", requireAdmin, async (_req, res) => {
   try {
