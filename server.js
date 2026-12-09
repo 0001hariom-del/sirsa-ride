@@ -249,6 +249,10 @@ async function initDb() {
       last_login_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query(\`CREATE TABLE IF NOT EXISTS customer_blocks (phone TEXT PRIMARY KEY, reason TEXT NOT NULL, blocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), blocked_by TEXT NOT NULL DEFAULT 'admin')\`);
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS rc_expiry_date DATE");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_expiry_date DATE");
+  await pool.query("CREATE INDEX IF NOT EXISTS customer_blocks_phone_idx ON customer_blocks(phone)");
   await pool.query("CREATE INDEX IF NOT EXISTS customer_profiles_created_idx ON customer_profiles(created_at DESC)");
   await pool.query(`CREATE TABLE IF NOT EXISTS admin_activity_logs (id BIGSERIAL PRIMARY KEY, action TEXT NOT NULL, route TEXT NOT NULL, method TEXT NOT NULL, ip_address TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
   await pool.query("CREATE INDEX IF NOT EXISTS admin_activity_logs_created_idx ON admin_activity_logs(created_at DESC)");
@@ -538,7 +542,7 @@ async function allDrivers() {
       `SELECT id, name, phone, vehicle_type,
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
        number_plate_photo, dl_front, dl_back, selfie_photo, aadhaar_front, aadhaar_back,
-       daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
+       rc_expiry_date,dl_expiry_date,daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
        FROM drivers ORDER BY created_at DESC`
     );
     return result.rows;
@@ -579,7 +583,7 @@ async function dispatchRideNow(rideId) {
         `SELECT id,name,latitude,longitude,status,kyc_status,is_online,
                 location_updated_at,vehicle_type
          FROM drivers
-         WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
+         WHERE status='active' AND kyc_status='approved' AND (rc_expiry_date IS NULL OR rc_expiry_date>=CURRENT_DATE) AND (dl_expiry_date IS NULL OR dl_expiry_date>=CURRENT_DATE) AND is_online=TRUE
            AND latitude IS NOT NULL AND longitude IS NOT NULL
            AND location_updated_at>NOW()-INTERVAL '90 seconds'
            AND LOWER(vehicle_type)=LOWER($1)`
@@ -1110,20 +1114,33 @@ app.get("/api/admin/customers",requireAdmin,async(_req,res)=>{
   const result=await pool.query(`
    SELECT COALESCE(cp.firebase_uid,'') AS customer_id,
     COALESCE(cp.full_name,MAX(r.customer_name),'Customer') AS name,
-    COALESCE(cp.phone,r.customer_phone) AS phone,cp.email,
+    COALESCE(cp.phone,r.customer_phone) AS phone,cp.email,(cb.phone IS NOT NULL) AS is_blocked,cb.reason AS block_reason,
     cp.created_at AS joined_at,cp.last_login_at,
     COUNT(r.id)::int AS total_bookings,
     COUNT(r.id) FILTER(WHERE r.status='completed')::int AS completed_rides,
     COALESCE(SUM(r.fare) FILTER(WHERE r.status='completed'),0)::int AS total_spend,
     MAX(r.created_at) AS last_booking
-   FROM rides r FULL OUTER JOIN customer_profiles cp ON cp.phone=r.customer_phone
-   GROUP BY cp.firebase_uid,cp.full_name,cp.phone,cp.email,cp.created_at,cp.last_login_at,r.customer_phone
+   FROM rides r FULL OUTER JOIN customer_profiles cp ON cp.phone=r.customer_phone LEFT JOIN customer_blocks cb ON cb.phone=COALESCE(cp.phone,r.customer_phone)
+   GROUP BY cp.firebase_uid,cp.full_name,cp.phone,cp.email,cp.created_at,cp.last_login_at,r.customer_phone,cb.phone,cb.reason
    ORDER BY COALESCE(cp.last_login_at,MAX(r.created_at),cp.created_at) DESC NULLS LAST
    LIMIT 2000`);
   return res.json(result.rows);
  }catch(error){console.error("Admin customer directory error:",error);return res.status(500).json({error:"Customer database load नहीं हो पाया।"});}
 });
 
+app.patch("/api/admin/customers/:phone/block",requireAdmin,async(req,res)=>{
+ const phone=String(req.params.phone||"").trim(),blocked=req.body?.blocked===true,reason=String(req.body?.reason||"").trim().slice(0,300);
+ if(!/^\+?[0-9]{10,15}$/.test(phone))return res.status(400).json({error:"Invalid customer mobile number"});
+ if(blocked&&!reason)return res.status(400).json({error:"Block करने का कारण दर्ज करें।"});
+ if(!pool)return res.status(503).json({error:"Customer security के लिए database जरूरी है।"});
+ try{if(blocked)await pool.query("INSERT INTO customer_blocks(phone,reason) VALUES($1,$2) ON CONFLICT(phone) DO UPDATE SET reason=EXCLUDED.reason,blocked_at=NOW()",[phone,reason]);else await pool.query("DELETE FROM customer_blocks WHERE phone=$1",[phone]);return res.json({ok:true,blocked,phone});}
+ catch(error){console.error(error);return res.status(500).json({error:"Customer block status update नहीं हुआ।"});}
+});
+app.get("/api/admin/customer-duplicates",requireAdmin,async(_req,res)=>{
+ if(!pool)return res.json([]);
+ try{const q=await pool.query(\`SELECT LOWER(REGEXP_REPLACE(TRIM(full_name),'\\\\s+',' ','g')) AS name_key,MIN(full_name) AS customer_name,ARRAY_AGG(phone ORDER BY phone) AS phones,COUNT(*)::int AS profiles FROM customer_profiles GROUP BY LOWER(REGEXP_REPLACE(TRIM(full_name),'\\\\s+',' ','g')) HAVING COUNT(*)>1 ORDER BY profiles DESC LIMIT 200\`);return res.json(q.rows);}
+ catch(error){console.error(error);return res.status(500).json({error:"Duplicate review load नहीं हुआ।"});}
+});
 app.get("/api/admin/customers/:phone/rides",requireAdmin,async(req,res)=>{
  if(!pool)return res.json([]);
  const phone=String(req.params.phone||"").trim();
@@ -1990,8 +2007,8 @@ app.post("/api/driver/availability",requireDriver,async(req,res)=>{
       return res.status(400).json({error:"Valid GPS coordinates are required"});
     }
     const driverForKyc = await getDriver(req.driverId);
-    if(online && (!driverForKyc || driverForKyc.kyc_status !== "approved")){
-      return res.status(403).json({error:"KYC verification pending. RC, Number Plate और Driving Licence documents upload करें और Admin approval का इंतज़ार करें।"});
+    if(online && (!driverForKyc || driverForKyc.kyc_status !== "approved" || (driverForKyc.rc_expiry_date && String(driverForKyc.rc_expiry_date).slice(0,10)<new Date().toISOString().slice(0,10)) || (driverForKyc.dl_expiry_date && String(driverForKyc.dl_expiry_date).slice(0,10)<new Date().toISOString().slice(0,10)))){
+      return res.status(403).json({error:"KYC pending या RC/Driving Licence expired है। Documents renew करके Admin verification करवाएँ।"});
     }
 
 
@@ -2602,6 +2619,7 @@ app.post("/api/rides", async (req, res) => {
     if (!/^\+91[6-9]\d{9}$/.test(customerPhone)) {
       return res.status(400).json({ error: "कृपया सही 10 अंकों का मोबाइल नंबर डालें।" });
     }
+    if(pool){const blocked=await pool.query("SELECT reason FROM customer_blocks WHERE phone=$1",[customerPhone]);if(blocked.rowCount)return res.status(403).json({error:"यह Customer account Admin द्वारा block किया गया है। Support से संपर्क करें।"});}
     if (useReferralWallet && String(req.body?.service_type || "ride") !== "ride") return res.status(400).json({error:"Referral wallet credit केवल Bike Taxi booking पर लागू होगा।"});
     if (useReferralWallet || process.env.CUSTOMER_OTP_REQUIRED === "true" || Boolean(process.env.FIREBASE_WEB_CONFIG)) {
       const authHeader = String(req.headers.authorization || "");
