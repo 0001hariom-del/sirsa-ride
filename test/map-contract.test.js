@@ -105,3 +105,12 @@ test('pickup and drop autocomplete use a 500ms debounce', () => {
   assert.match(customer, /pickupSearchTimer=setTimeout\(searchPickupText,500\)/);
   assert.match(customer, /dropoffSearchTimer=setTimeout\(searchDropoffText,500\)/);
 });
+
+test('GPS city scopes local search, maps and local ride endpoints', () => {
+  assert.ok(server.includes('const SERVICE_AREAS='));
+  assert.ok(server.includes('function getServiceArea(lat,lon)'));
+  assert.ok(server.includes('startArea.id!==endArea.id'));
+  assert.ok(server.includes('pickupArea.id!==dropoffArea.id'));
+  assert.ok(customer.includes('function currentBookingServiceArea()'));
+  assert.ok(customer.includes('dropArea.id!==activeArea.id'));
+});
