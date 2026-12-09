@@ -841,8 +841,8 @@ body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
 const $ = id => document.getElementById(id);
 const SIRSA = [29.5349,75.0288];
 const SIRSA_CORRIDOR_CENTER = [29.5349,75.0288];
-const SIRSA_CORRIDOR_BOUNDS = [[29.10,74.20],[30.05,75.55]];
-function isSirsaCorridor(lat,lng){return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=29.10&&lat<=30.05&&lng>=74.20&&lng<=75.55;}
+const SIRSA_CORRIDOR_BOUNDS = [[29.48,74.94],[29.61,75.13]];
+function isSirsaCorridor(lat,lng){return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=29.48&&lat<=29.61&&lng>=74.94&&lng<=75.13;}
 
 let homeMapInstance = null;
 let pickupMap = null;
@@ -944,7 +944,7 @@ function setupMapViewTools(mapInstance,toolsId,getPosition){
 function setupPickupMap(){
  if(pickupMap || !window.L)return;
 
- pickupMap=L.map("pickupMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,10);
+ pickupMap=L.map("pickupMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,13);
 
  setupMapViewTools(pickupMap,"pickupMapTools",()=>pickupMarker?pickupMarker.getLatLng():pickupMap.getCenter());
 
@@ -957,7 +957,7 @@ function setupPickupMap(){
 
 function setupDropMap(){
  if(dropoffMap||!window.L)return;
- dropoffMap=L.map("dropMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,11);
+ dropoffMap=L.map("dropMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,13);
  setupMapViewTools(dropoffMap,"dropMapTools",()=>dropoffMarker?dropoffMarker.getLatLng():dropoffMap.getCenter());
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
