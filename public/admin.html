@@ -313,7 +313,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 </div>
 
 <div class="panel admin-panel hidden" data-admin-panel="finance" style="margin-top:20px">
- <div class="section-title"><div><h2>📒 Sirsa Ride — Finance & Captain Ledger</h2><p class="small-text">हर Captain का lifetime हिसाब, ride-wise ledger, customer rating और payout reconciliation।</p></div><button class="secondary" id="refreshFinanceBtn">Refresh Finance</button></div>
+ <div class="section-title"><div><h2>📒 Sirsa Ride — Finance & Captain Ledger</h2><p class="small-text">हर Captain का lifetime हिसाब, ride-wise ledger, customer rating और payout reconciliation।</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="financeExportPeriod" aria-label="Finance export period"><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="all" selected>All Time</option></select><button class="secondary" id="exportFinanceBtn">⬇ Export Finance CSV</button><button class="secondary" id="refreshFinanceBtn">Refresh Finance</button></div></div>
  <div class="cards" style="margin:14px 0">
   <div class="card"><small>Completed Rides</small><h2 id="finCompleted">0</h2></div>
   <div class="card"><small>Completed Route KM</small><h2 id="finKm">0 km</h2></div>
@@ -785,6 +785,17 @@ async function loadFinance(){
   $("financeEfficiencyBody").innerHTML=efficiency.length?efficiency.map(d=>'<tr><td>'+escapeHTML(d.name)+'</td><td>'+Number(d.completed_rides)+'</td><td>'+(Number(d.total_km||0)/Number(d.completed_rides||1)).toFixed(2)+' km</td><td>'+Number(d.average_rating||0).toFixed(2)+'</td><td>Average distance per completed ride — speed ranking नहीं</td></tr>').join(""):'<tr><td colspan="5">अभी पर्याप्त completed rides नहीं हैं।</td></tr>';
  }catch(e){$("financeCaptainBody").innerHTML='<tr><td colspan="12">'+escapeHTML(e.message)+'</td></tr>';}
 }
+$("exportFinanceBtn").addEventListener("click",async()=>{
+ try{
+  const period=$("financeExportPeriod").value;
+  const report=await api("/api/admin/finance/export?period="+encodeURIComponent(period));
+  const fields=["Booking ID","Customer","Pickup","Drop","Captain","Captain ID","Service","Vehicle","KM","Gross Fare INR","Platform Commission 15% INR","Captain Share 85% INR","Payment Method","Payment Status","Booking Date"];
+  const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const csv=[fields.map(quote).join(","),...report.rows.map(r=>[r.id,r.customer_name,r.pickup,r.dropoff,r.driver_name,r.driver_id,r.service_type,r.ride_vehicle_type,r.route_distance_km,r.fare,r.platform_commission,r.captain_share,r.payment_method,r.payment_status,r.created_at].map(quote).join(","))].join("\r\n");
+  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="sirsa-ride-finance-"+period+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ }catch(error){alert(error.message);}
+});
 $("refreshFinanceBtn").addEventListener("click",loadFinance);
 
 async function loadDashboard() {
