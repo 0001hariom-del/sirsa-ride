@@ -549,8 +549,10 @@ async function dispatchRideNow(rideId) {
         return null;
       }
 
+      // Completed rides never make a Captain operationally busy.
+      // Cash settlement remains tracked separately in Payments and must not block dispatch.
       const busyRows = await client.query(
-        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()) OR (status='completed' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','cash_deposit_verified')))"
+        "SELECT DISTINCT driver_id FROM rides WHERE driver_id IS NOT NULL AND (status IN ('accepted','started') OR (status='requested' AND offer_expires_at>NOW()))"
       );
       const busy = new Set(busyRows.rows.map(row => String(row.driver_id)));
       const candidateRows = await client.query(
@@ -599,11 +601,12 @@ async function dispatchRideNow(rideId) {
   );
   if (!ride || ride.pickup_latitude == null || ride.pickup_longitude == null) return null;
   const busy = new Set();
+  // Completed rides (including cash-settlement-pending rides) do not block new offers.
+  // Only an accepted/started ride or a live 30-second offer makes a Captain busy.
   memoryRides.filter(r => r.driver_id &&
     (['accepted','started'].includes(r.status) ||
      (r.status === 'requested' && r.offer_expires_at &&
-      new Date(r.offer_expires_at).getTime() > Date.now()) ||
-     (r.status === 'completed' && !['paid','cash_deposit_verified'].includes(String(r.payment_status || 'unpaid'))))
+      new Date(r.offer_expires_at).getTime() > Date.now()))
   ).forEach(r => busy.add(String(r.driver_id)));
   const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
     ? ride.dispatch_attempted_driver_ids.map(String) : [];
