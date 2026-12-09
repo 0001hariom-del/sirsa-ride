@@ -1360,11 +1360,11 @@ async function fetchMapReverse(lat,lon){
  if(!address)throw new Error("No address found");
  return {lat,lon,place_name:d.name||a.amenity||a.shop||a.road||"",complete_address:address,source:"OpenStreetMap Nominatim",accuracy_m:null};
 }
-async function fetchRoadRoute(fromLat,fromLon,toLat,toLon,mode="motorcycle"){
+async function fetchRoadRoute(fromLat,fromLon,toLat,toLon,mode="motorcycle",routeType="balanced"){
  const travelMode=["motorcycle","scooter","drive"].includes(String(mode))?String(mode):"motorcycle";
  if(process.env.GEOAPIFY_API_KEY){
   try{
-   const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode="+travelMode+"&type=balanced&details=instruction_details&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+   const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode="+travelMode+"&type="+(routeType==="short"?"short":"balanced")+"&details=instruction_details&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
    const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Geoapify routing "+r.status);
    const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);
    if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No motorcycle route");
@@ -1459,9 +1459,15 @@ app.get("/api/driver/navigation-route",requireDriver,async(req,res)=>{
  if(!getServiceArea(b[0],b[1]))return res.status(403).json({error:"Customer Pickup/Drop Sirsa या Ellenabad service area में होना चाहिए।"});
  if(distanceMeters(a[0],a[1],b[0],b[1])>30000)return res.status(403).json({error:"Captain की मौजूदा GPS location destination से 30 km से अधिक दूर है।"});
  try{
-  const route=await fetchRoadRoute(a[0],a[1],b[0],b[1],"motorcycle");
-  const item={id:1,distance_m:route.distance_m,distance_km:route.distance_m/1000,duration_s:route.duration_s,geometry:route.geometry,source:route.source,mode:route.mode,instructions:route.instructions||[],fastest:true,shortest:true};
-  return res.json({ok:true,...item,routes:[item],provider:route.source,vehicle_mode:route.mode,traffic_available:false,traffic_message:"Live Traffic अभी उपलब्ध नहीं है। ETA सामान्य route estimate है।"});
+  const types=process.env.GEOAPIFY_API_KEY?["balanced","short"]:["balanced"];
+  const settled=await Promise.allSettled(types.map(type=>fetchRoadRoute(a[0],a[1],b[0],b[1],"motorcycle",type)));
+  const routes=settled.filter(x=>x.status==="fulfilled").map((x,i)=>({id:i+1,distance_m:x.value.distance_m,distance_km:x.value.distance_m/1000,duration_s:x.value.duration_s,geometry:x.value.geometry,source:x.value.source,mode:x.value.mode,instructions:x.value.instructions||[]}));
+  const unique=routes.filter((route,index)=>routes.findIndex(other=>Math.abs(other.distance_m-route.distance_m)>25)===index);
+  if(!unique.length)throw new Error("No motorcycle route options");
+  unique.sort((x,y)=>(x.duration_s??Infinity)-(y.duration_s??Infinity)||x.distance_m-y.distance_m);
+  const shortestIndex=unique.reduce((best,x,i)=>x.distance_m<unique[best].distance_m?i:best,0);
+  unique.forEach((route,i)=>{route.fastest=i===0;route.shortest=i===shortestIndex;});
+  return res.json({ok:true,...unique[0],routes:unique,provider:unique[0].source,vehicle_mode:unique[0].mode,traffic_available:false,traffic_message:"Live Traffic अभी उपलब्ध नहीं है। ETA सामान्य route estimate है।"});
  }catch(error){console.error("Captain motorcycle navigation error:",error);return res.status(502).json({error:"Captain के लिए Motorcycle road route अभी नहीं मिल पाया।"});}
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
