@@ -715,8 +715,10 @@ function addRideMap(card,ride){
   if(!window.L){const note=document.createElement("p");note.className="message error";note.textContent="Map load नहीं हुआ। Google Maps का button इस्तेमाल करें।";card.appendChild(note);return;}
   const points=[[pickupLat,pickupLng]];
   if(hasDrop&&valid(dropLat,dropLng))points.push([dropLat,dropLng]);
+  window.captainMapInstances=window.captainMapInstances||{};
+  if(window.captainMapInstances[String(ride.id)]){try{window.captainMapInstances[String(ride.id)].remove();}catch(error){}}
   const m=L.map(mapId).setView(points[0],15);
-  window.captainMapInstances=window.captainMapInstances||{};window.captainMapInstances[String(ride.id)]=m;
+  window.captainMapInstances[String(ride.id)]=m;
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
   L.marker(points[0]).addTo(m).bindPopup("📍 Customer Pickup").openPopup();
   if(points.length>1){
