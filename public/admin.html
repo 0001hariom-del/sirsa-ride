@@ -592,7 +592,7 @@ function renderDrivers() {
         <td>#${escapeHTML(driver.id)}</td><td><strong>${escapeHTML(driver.name)}</strong><br><small>${escapeHTML(driver.phone)}</small></td>
         <td>${escapeHTML(driver.vehicle_type)}<br><small>${escapeHTML(driver.vehicle_number)}</small></td>
         <td><span class="admin-pill ${active?"pill-active":"pill-inactive"}">${escapeHTML(driver.status)}</span></td>
-        <td><span class="admin-pill ${kycBadge}">${escapeHTML(kyc)}</span><br><small>${uploaded}/8 documents</small></td>
+        <td><span class="admin-pill ${kycBadge}">${escapeHTML(kyc)}</span><br><small>${uploaded}/8 documents</small>${driver.kyc_reviewed_at?'<br><small>Reviewed: '+escapeHTML(new Date(driver.kyc_reviewed_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}))+' by '+escapeHTML(driver.kyc_reviewed_by||"admin")+'</small>':""}</td>
         <td><details class="kyc-documents"><summary>View documents (${uploaded}/8)</summary><div>${docs}${driver.kyc_note?'<p class="kyc-note">Admin note: '+escapeHTML(driver.kyc_note)+'</p>':""}</div></details></td>
         <td class="captain-actions">
           <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
@@ -836,10 +836,13 @@ async function renderBusinessHealth(){
   const pendingPayments=allRides.filter(r=>r.status==="completed"&&r.payment_status!=="paid"&&r.payment_method!=="cash"&&r.payment_status!=="cash_collected_customer_confirmed").length;
   const openTickets=tickets.filter(t=>t.status!=="resolved").length;
   const online=allDrivers.filter(d=>d.status==="active"&&d.is_online).length;
+  const today=new Date();today.setHours(0,0,0,0);
+  const expirySoon=allDrivers.filter(d=>[d.rc_expiry_date,d.dl_expiry_date].some(value=>{if(!value)return false;const date=new Date(String(value).slice(0,10)+"T00:00:00");const days=Math.ceil((date-today)/86400000);return days<=30;})).length;
   $("healthUnassigned").textContent=unassigned;$("healthKyc").textContent=incomplete;$("healthPayments").textContent=pendingPayments;$("healthSupport").textContent=openTickets;$("healthOnline").textContent=online;
   const alerts=[];
   if(unassigned)alerts.push(unassigned+" ride request(s) are not assigned to a captain.");
   if(incomplete)alerts.push(incomplete+" captain account(s) have pending KYC or missing documents.");
+  if(expirySoon)alerts.push(expirySoon+" captain(s) have RC/DL expired or expiring within 30 days. Update dates in Captains.");
   if(pendingPayments)alerts.push(pendingPayments+" payment record(s) need reconciliation.");
   if(openTickets)alerts.push(openTickets+" support ticket(s) are still open.");
   $("businessHealthMessages").textContent=alerts.length?alerts.join(" • "):"कोई critical operational alert नहीं है।";
