@@ -1107,7 +1107,7 @@ async function updateFarePreview(){
  bookingMiniRoutePoints=[];refreshBookingMiniMap();
  if(!pickupCoords||!dropoffCoords){if(dropoffRouteLine&&dropoffMap){dropoffMap.removeLayer(dropoffRouteLine);dropoffRouteLine=null;}if(dropoffPickupMarker&&dropoffMap){dropoffMap.removeLayer(dropoffPickupMarker);dropoffPickupMarker=null;}if(dropoffTargetMarker&&dropoffMap){dropoffMap.removeLayer(dropoffTargetMarker);dropoffTargetMarker=null;}$("farePreview").textContent="Pickup और Drop चुनें";$("bikeFareOption").textContent="₹ —";$("autoFareOption").textContent="₹ —";return;}
  const request=routePreviewRequest; $("farePreview").textContent="सड़क का Route खोज रहे हैं...";
- try{const a=pickupCoords,b=dropoffCoords,params=new URLSearchParams({fromLat:String(a.latitude),fromLon:String(a.longitude),toLat:String(b.latitude),toLon:String(b.longitude)});
+ try{const a=pickupCoords,b=dropoffCoords,params=new URLSearchParams({fromLat:String(a.latitude),fromLon:String(a.longitude),toLat:String(b.latitude),toLon:String(b.longitude),mode:selectedRideVehicleType==="auto"?"drive":"motorcycle"});
   const r=await fetch("/api/maps/route?"+params.toString(),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Route unavailable");if(request!==routePreviewRequest)return;
   const km=Number(d.distance_km);if(!Number.isFinite(km)||km<=0)throw new Error("Invalid route distance");
   const roadCoordinates=d.geometry?.coordinates||[];bookingMiniRoutePoints=roadCoordinates.length>1?roadCoordinates.map(p=>[Number(p[1]),Number(p[0])]).filter(p=>p.every(Number.isFinite)):[];refreshBookingMiniMap();
