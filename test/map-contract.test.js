@@ -91,3 +91,17 @@ test('drop pin reverse-geocode responses cannot overwrite a newer selected drop 
   assert.ok(customer.includes('reverseGeocodeDropoff(lat,lng,reverseRequest)'));
   assert.ok(customer.includes('if(request!==dropoffReverseSeq)return'));
 });
+
+test('fast local POI search merges nearby named businesses with geocoder suggestions', () => {
+  assert.ok(server.includes('async function fetchLocalNamedPlaces(query,lat,lon)'));
+  assert.ok(server.includes('Local POI autocomplete fallback:'));
+  assert.ok(server.includes('Promise.allSettled(['));
+  assert.ok(server.includes('shop="chemist"'));
+  assert.ok(server.includes('amenity="hospital"'));
+  assert.ok(server.includes('amenity="restaurant"'));
+  assert.ok(server.includes('shop="convenience"'));
+});
+test('pickup and drop autocomplete use a short 250ms debounce', () => {
+  assert.match(customer, /pickupSearchTimer=setTimeout\\(searchPickupText,250\\)/);
+  assert.match(customer, /dropoffSearchTimer=setTimeout\\(searchDropoffText,250\\)/);
+});
