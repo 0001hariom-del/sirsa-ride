@@ -406,16 +406,18 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   <div id="customerWalletList" class="customer-list"><div class="empty-state">Payment records लोड हो रहे हैं।</div></div>
  </div>
  <div class="card hidden" id="supportCard">
-  <h2>🛟 Help & Support</h2><p class="section-sub">अपनी Booking चुनें और समस्या दर्ज करें। शिकायत सीधे Admin Support में जाएगी।</p>
+  <h2>🛟 Help & Support</h2><p class="section-sub">अपनी Booking ID से शिकायत दर्ज करें और उसका status व Admin का जवाब यहीं देखें।</p>
+  <label for="supportRideId">Booking ID</label>
+  <div style="display:flex;gap:8px;align-items:stretch"><input id="supportRideId" inputmode="numeric" pattern="[0-9]*" placeholder="जैसे 123" required style="min-width:0;flex:1"><button class="secondary" type="button" id="supportLookupBtn">शिकायतें देखें</button></div>
+  <p class="muted" style="font-size:11px;margin:7px 0 14px">सुरक्षा के लिए उसी डिवाइस की Booking का secure access token जरूरी है।</p>
   <form id="supportForm">
-   <label>Booking ID</label><input id="supportRideId" inputmode="numeric" placeholder="अपनी Booking ID लिखें" required>
-   <label>समस्या की श्रेणी</label><select id="supportCategory" style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fbfcff">
+   <label for="supportCategory">समस्या की श्रेणी</label><select id="supportCategory" style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fbfcff">
     <option value="captain">Captain / Ride</option><option value="payment">Payment / Refund</option><option value="safety">Safety Concern</option><option value="parcel">Parcel Delivery</option><option value="other">Other</option>
    </select>
-   <label>समस्या का विवरण</label><textarea id="supportMessage" rows="4" maxlength="1500" required placeholder="कृपया अपनी समस्या विस्तार से लिखें..." style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;font:inherit"></textarea>
+   <label for="supportMessage">समस्या का विवरण</label><textarea id="supportMessage" rows="4" minlength="10" maxlength="1500" required placeholder="कृपया कम से कम 10 अक्षरों में समस्या विस्तार से लिखें..." style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;font:inherit"></textarea>
    <button class="primary" id="supportSubmit" type="submit">शिकायत दर्ज करें</button>
   </form>
-  <div id="supportNotice" class="muted" aria-live="polite"></div><h3 style="font-size:14px;margin:18px 0 8px">मेरी शिकायतें</h3>
+  <div id="supportNotice" class="muted" aria-live="polite"></div><h3 style="font-size:14px;margin:18px 0 8px">मेरी शिकायतें और अपडेट</h3>
   <div id="customerSupportList" class="customer-list"><div class="empty-state">Booking ID डालकर शिकायतें देखें।</div></div>
  </div>
  <div class="card hidden" id="captainCard">
@@ -1180,28 +1182,36 @@ document.querySelectorAll("[data-ride-filter]").forEach(btn=>btn.addEventListene
 
 async function loadCustomerSupport(){
  const id=$("supportRideId").value.trim(),box=$("customerSupportList");
- if(!/^\d+$/.test(id)){box.innerHTML='<div class="empty-state">अपनी Booking ID डालें।</div>';return;}
+ if(!/^\\d+$/.test(id)){box.innerHTML='<div class="empty-state">कृपया सही Booking ID डालें।</div>';return;}
  const token=localStorage.getItem("sirsaBookingToken:"+id)||"";
- if(!token){box.innerHTML='<div class="empty-state">इस डिवाइस पर इस Booking का secure access token नहीं मिला। उसी डिवाइस से Booking खोलें।</div>';return;}
+ if(!token){box.innerHTML='<div class="empty-state">इस डिवाइस पर इस Booking का secure access token नहीं मिला। पहले इसी डिवाइस पर Booking को Track / My Rides में खोलें।</div>';return;}
+ box.innerHTML='<div class="empty-state">आपकी शिकायतें लोड हो रही हैं...</div>';
  try{
   const response=await fetch("/api/rides/"+encodeURIComponent(id)+"/support",{headers:{"x-booking-token":token},cache:"no-store"});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"Complaints load नहीं हुईं।");
-  box.innerHTML=data.length?data.map(t=>'<article class="wallet-item"><b>Ticket #'+escapeHTML(t.id)+' · '+escapeHTML(t.category)+'</b><p>'+escapeHTML(t.message)+'<br>Status: '+escapeHTML(({open:"Open",in_progress:"In Progress",resolved:"Resolved"})[t.status]||t.status)+'<br>'+escapeHTML(t.admin_note||"Admin reply अभी नहीं है")+'</p></article>').join(""):'<div class="empty-state">इस Booking पर अभी कोई शिकायत नहीं है।</div>';
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"शिकायतें लोड नहीं हुईं।");
+  const labels={open:"नई शिकायत",in_progress:"काम जारी है",resolved:"समाधान हो गया"};
+  const categoryLabels={captain:"Captain / Ride",payment:"Payment / Refund",safety:"Safety Concern",parcel:"Parcel Delivery",other:"Other"};
+  box.innerHTML=data.length?data.map(t=>{
+   const date=t.created_at?new Date(t.created_at).toLocaleString("en-IN"):"";
+   const status=labels[t.status]||t.status||"स्थिति उपलब्ध नहीं";
+   return '<article class="wallet-item"><b>Ticket #'+escapeHTML(t.id)+' · '+escapeHTML(categoryLabels[t.category]||t.category)+'</b><p style="margin:7px 0;color:#718096;font-size:11px">'+escapeHTML(date)+'</p><p>'+escapeHTML(t.message)+'</p><p style="margin-bottom:0"><b>Status: '+escapeHTML(status)+'</b><br><span style="color:#53627a">'+escapeHTML(t.admin_note||"Admin का जवाब अभी नहीं आया है। अपडेट मिलने पर यहाँ दिखाई देगा।")+'</span></p></article>';
+  }).join(""):'<div class="empty-state">इस Booking पर अभी कोई शिकायत नहीं है। जरूरत हो तो ऊपर से नई शिकायत दर्ज करें।</div>';
  }catch(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';}
 }
 $("supportForm").addEventListener("submit",async event=>{
  event.preventDefault();
  const id=$("supportRideId").value.trim(),token=localStorage.getItem("sirsaBookingToken:"+id)||"",button=$("supportSubmit"),notice=$("supportNotice");
- if(!/^\d+$/.test(id)||!token){notice.textContent="इस Booking का valid access token इस device पर उपलब्ध नहीं है।";return;}
+ if(!/^\\d+$/.test(id)||!token){notice.textContent="इस Booking का valid access token इस device पर उपलब्ध नहीं है।";return;}
  button.disabled=true;notice.textContent="शिकायत दर्ज हो रही है...";
  try{
   const response=await fetch("/api/rides/"+encodeURIComponent(id)+"/support",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":token},body:JSON.stringify({category:$("supportCategory").value,message:$("supportMessage").value.trim()})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"Complaint submit नहीं हुई।");
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"शिकायत दर्ज नहीं हुई।");
   notice.textContent="शिकायत दर्ज हो गई। Ticket ID: #"+data.ticket.id;$("supportMessage").value="";await loadCustomerSupport();
  }catch(error){notice.textContent=error.message;}
  finally{button.disabled=false;}
 });
 $("supportRideId").addEventListener("change",loadCustomerSupport);
+$("supportLookupBtn").addEventListener("click",loadCustomerSupport);
 
 /* PROFILE EDITING + DEVICE-LOCAL SAVED ADDRESSES */
 const SAVED_ADDRESSES_KEY="sirsaSavedAddresses";
