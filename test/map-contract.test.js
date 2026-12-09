@@ -148,3 +148,16 @@ test('captain navigation periodically checks GPS for rerouting while ride is act
   assert.ok(driver.includes('},15000)'));
   assert.ok(driver.includes('loadCaptainRoutes();'));
 });
+
+
+test("Intercity booking is limited to the fixed Ellenabad and Sirsa bus terminals", () => {
+  assert.ok(server.includes('["ride", "parcel", "intercity"]'));
+  assert.ok(server.includes('serviceType==="intercity"'));
+  assert.ok(server.includes('Intercity अभी केवल Ellenabad Bus Stand ↔ Sirsa Bus Stand'));
+  assert.ok(server.includes('["ride","intercity"].includes(serviceType)'));
+  assert.ok(customer.includes('id="intercityModeBtn"'));
+  assert.ok(customer.includes('Ellenabad Bus Stand'));
+  assert.ok(customer.includes('Sirsa Bus Terminal'));
+  assert.ok(customer.includes('$("serviceType").value="intercity"'));
+  assert.ok(customer.includes("const wasIntercity=$(\"serviceType\").value===\"intercity\""));
+});
