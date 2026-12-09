@@ -234,6 +234,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
  <button type="button" data-admin-view="rides">🏍️ Rides</button>
  <button type="button" data-admin-view="captains">🤝 Captains</button>
  <button type="button" data-admin-view="payments">💳 Payments</button>
+  <button type="button" data-admin-view="finance">📒 Finance</button>
  <button type="button" data-admin-view="support">🛟 Support</button>
  <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
@@ -290,6 +291,28 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
  <div class="section-title"><h2>💳 Payment Ledger & Reconciliation</h2><button class="secondary" id="refreshPaymentLedgerBtn">Refresh Ledger</button></div>
  <p class="small-text">Online Razorpay payments, UPI submissions और Captain Cash Deposit की स्थिति। केवल server-verified payment को Paid माना जाएगा।</p>
  <div class="table-wrap"><table style="min-width:1100px"><thead><tr><th>Booking</th><th>Date</th><th>Customer</th><th>Captain</th><th>Payable</th><th>Method</th><th>Payment Status</th><th>UTR / Gateway ID</th><th>Verified At</th></tr></thead><tbody id="paymentLedgerBody"><tr><td colspan="9">Loading payment ledger...</td></tr></tbody></table></div>
+</div>
+
+<div class="panel admin-panel hidden" data-admin-panel="finance" style="margin-top:20px">
+ <div class="section-title"><div><h2>📒 Sirsa Ride — Finance & Captain Ledger</h2><p class="small-text">हर Captain का lifetime हिसाब, ride-wise ledger, customer rating और payout reconciliation।</p></div><button class="secondary" id="refreshFinanceBtn">Refresh Finance</button></div>
+ <div class="cards" style="margin:14px 0">
+  <div class="card"><small>Completed Rides</small><h2 id="finCompleted">0</h2></div>
+  <div class="card"><small>Completed Route KM</small><h2 id="finKm">0 km</h2></div>
+  <div class="card"><small>Gross Fare</small><h2 id="finGross">₹0</h2></div>
+  <div class="card"><small>Platform Commission (15%)</small><h2 id="finCommission">₹0</h2></div>
+  <div class="card"><small>Captain Share (85%)</small><h2 id="finCaptainShare">₹0</h2></div>
+  <div class="card"><small>Paid to Captains</small><h2 id="finPaid">₹0</h2></div>
+  <div class="card"><small>Pending Captain Balance*</small><h2 id="finDue">₹0</h2></div>
+  <div class="card"><small>Average Customer Rating</small><h2 id="finRating">—</h2></div>
+ </div>
+ <p class="small-text">*Pending balance = Captain share minus paid withdrawal records. यह operational estimate है; cash जमा/UPI settlement की final reconciliation अलग से देखें।</p>
+ <h3>🏆 Captain Performance & Ranking</h3>
+ <div class="table-wrap"><table style="min-width:1100px"><thead><tr><th>Captain</th><th>Total Rides</th><th>Completed</th><th>Total KM</th><th>Gross Fare</th><th>15% Commission</th><th>85% Captain Share</th><th>Paid Payout</th><th>Balance*</th><th>Avg Rating</th><th>Reviews</th><th>Details</th></tr></thead><tbody id="financeCaptainBody"><tr><td colspan="12">Loading finance...</td></tr></tbody></table></div>
+ <h3 style="margin-top:24px">⭐ Customer Ratings & Reviews</h3>
+ <div class="table-wrap"><table style="min-width:850px"><thead><tr><th>Booking</th><th>Captain</th><th>Rating</th><th>Customer Review</th><th>Date</th></tr></thead><tbody id="financeRatingsBody"><tr><td colspan="5">Loading ratings...</td></tr></tbody></table></div>
+ <h3 style="margin-top:24px">⚡ Fastest Captain</h3>
+ <p class="small-text" id="fastestCaptainNote">Ride start और completion timestamps अभी database में रिकॉर्ड नहीं होते। इसलिए सही average speed/time ranking उपलब्ध नहीं है; गलत fastest Captain घोषित नहीं किया जाएगा। इसे timestamp tracking जोड़कर सक्रिय किया जाएगा।</p>
+ <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>Captain</th><th>Completed Rides</th><th>Average KM / Ride</th><th>Average Rating</th><th>Ranking Basis</th></tr></thead><tbody id="financeEfficiencyBody"><tr><td colspan="5">Loading...</td></tr></tbody></table></div>
 </div>
 <div class="panel admin-panel hidden" data-admin-panel="referrals" style="margin-top:20px">
  <div class="section-title"><h2>🎁 Refer & Earn — Admin Report</h2><button class="secondary" id="refreshReferralsBtn">Refresh Referrals</button></div>
@@ -679,6 +702,35 @@ async function loadReferralReport(){
 }
 $("refreshReferralsBtn").addEventListener("click",loadReferralReport);
 
+
+async function loadFinance(){
+ try{
+  const [ratings,withdrawals]=await Promise.all([api("/api/admin/ratings"),api("/api/admin/withdrawals")]);
+  const money=v=>"₹"+Number(v||0).toLocaleString("en-IN");
+  const completed=allRides.filter(r=>r.status==="completed");
+  const gross=completed.reduce((n,r)=>n+Number(r.fare||0),0);
+  const km=completed.reduce((n,r)=>n+Number(r.route_distance_km||0),0);
+  const captainShare=Math.round(gross*.85),commission=gross-captainShare;
+  const paid=withdrawals.filter(w=>w.status==="paid").reduce((n,w)=>n+Number(w.amount||0),0);
+  const avg=ratings.length?ratings.reduce((n,r)=>n+Number(r.rating||0),0)/ratings.length:0;
+  $("finCompleted").textContent=completed.length;
+  $("finKm").textContent=km.toFixed(2)+" km";
+  $("finGross").textContent=money(gross);$("finCommission").textContent=money(commission);
+  $("finCaptainShare").textContent=money(captainShare);$("finPaid").textContent=money(paid);
+  $("finDue").textContent=money(Math.max(0,captainShare-paid));$("finRating").textContent=ratings.length?avg.toFixed(2)+" / 5":"—";
+  $("financeCaptainBody").innerHTML=captainStats.length?captainStats.map(d=>{
+   const grossD=allRides.filter(r=>String(r.driver_id)===String(d.id)&&r.status==="completed").reduce((n,r)=>n+Number(r.fare||0),0);
+   const share=Math.round(grossD*.85),comm=grossD-share;
+   const paidD=withdrawals.filter(w=>String(w.driver_id)===String(d.id)&&w.status==="paid").reduce((n,w)=>n+Number(w.amount||0),0);
+   return '<tr><td><strong>'+escapeHTML(d.name)+'</strong><br><small>#'+escapeHTML(d.id)+'</small></td><td>'+Number(d.total_rides||0)+'</td><td>'+Number(d.completed_rides||0)+'</td><td>'+Number(d.total_km||0).toFixed(2)+' km</td><td>'+money(grossD)+'</td><td>'+money(comm)+'</td><td>'+money(share)+'</td><td>'+money(paidD)+'</td><td>'+money(Math.max(0,share-paidD))+'</td><td>'+(Number(d.average_rating||0)?Number(d.average_rating).toFixed(2):"—")+'</td><td>'+Number(d.rating_count||0)+'</td><td><button class="secondary" data-action="captain-history" data-id="'+escapeHTML(d.id)+'">Open Ledger</button></td></tr>';
+  }).join(""):'<tr><td colspan="12">अभी कोई Captain registered नहीं है। नया Captain add होने पर उसका Ledger यहाँ अपने आप दिखेगा।</td></tr>';
+  $("financeRatingsBody").innerHTML=ratings.length?ratings.map(r=>'<tr><td>#'+escapeHTML(r.ride_id)+'</td><td>'+escapeHTML(r.captain_name||"Unassigned")+'</td><td><strong>'+"★".repeat(Math.max(0,Math.min(5,Number(r.rating)||0)))+'</strong> ('+Number(r.rating||0)+'/5)</td><td>'+escapeHTML(r.feedback||"—")+'</td><td>'+escapeHTML(r.updated_at?new Date(r.updated_at).toLocaleString("en-IN"):"—")+'</td></tr>').join(""):'<tr><td colspan="5">अभी कोई Customer Rating नहीं आई है।</td></tr>';
+  const efficiency=[...captainStats].filter(d=>Number(d.completed_rides)>0).sort((a,b)=>(Number(b.total_km||0)/Number(b.completed_rides||1))-(Number(a.total_km||0)/Number(a.completed_rides||1)));
+  $("financeEfficiencyBody").innerHTML=efficiency.length?efficiency.map(d=>'<tr><td>'+escapeHTML(d.name)+'</td><td>'+Number(d.completed_rides)+'</td><td>'+(Number(d.total_km||0)/Number(d.completed_rides||1)).toFixed(2)+' km</td><td>'+Number(d.average_rating||0).toFixed(2)+'</td><td>Average distance per completed ride — speed ranking नहीं</td></tr>').join(""):'<tr><td colspan="5">अभी पर्याप्त completed rides नहीं हैं।</td></tr>';
+ }catch(e){$("financeCaptainBody").innerHTML='<tr><td colspan="12">'+escapeHTML(e.message)+'</td></tr>';}
+}
+$("refreshFinanceBtn").addEventListener("click",loadFinance);
+
 async function loadDashboard() {
   try {
     const [summary, rides, drivers, stats] = await Promise.all([
@@ -706,7 +758,7 @@ async function loadDashboard() {
     renderCaptainStats();
     renderDrivers();
     await loadWithdrawals();
-    await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings(),loadPaymentLedger()]);
+    await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings(),loadPaymentLedger(),loadFinance()]);
     await loadSupport();
     await loadSettings();
     await loadReferralReport();
