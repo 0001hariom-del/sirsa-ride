@@ -984,7 +984,7 @@ function statusInfo(status) {
 const SIRSA_SATELLITE_URL="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 function setupMapViewTools(mapInstance,toolsId,getPosition){
  const tools=$(toolsId); if(!tools||!mapInstance)return;
- const road=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"});
+ const road=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap contributors"});\n let roadFallbackAdded=false;road.on("tileerror",()=>{if(roadFallbackAdded)return;roadFallbackAdded=true;console.warn("Sirsa Ride map tiles: switching to Carto fallback");if(mapInstance.hasLayer(road))mapInstance.removeLayer(road);L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{subdomains:"abcd",maxZoom:20,attribution:"© OpenStreetMap contributors © CARTO"}).addTo(mapInstance);});
  const satellite=L.tileLayer(SIRSA_SATELLITE_URL,{maxZoom:19,attribution:"Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics"});
  const traffic=L.tileLayer("/api/maps/traffic/{z}/{x}/{y}.png?style=relative0",{maxZoom:19,opacity:.88,attribution:"Traffic data © TomTom"});
  let trafficRefresh=null,trafficEnabled=false;
@@ -1126,14 +1126,14 @@ async function searchDropoffText(){
  updateFarePreview();if(query.length<2){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="कम से कम 2 अक्षर लिखें।";return;}
  $("dropoffInfo").textContent="🔎 Drop Location खोज रहे हैं...";
  try{const results=await geocodeAddress(query,seq,false);if(!results||seq!==dropoffSearchSeq)return;if(!results.length){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="कोई matching place नहीं मिला। पूरा नाम, नजदीकी landmark या गाँव का नाम लिखें; चाहें तो Map पर pin रखें।";return;}renderAddressSuggestions(results,false);$("dropoffInfo").textContent=results.length+" वास्तविक map suggestions मिले। सही जगह चुनें।";}
- catch(e){if(seq===dropoffSearchSeq){$("dropSuggestions").innerHTML="";$("dropoffInfo").textContent="⚠️ "+(e.message||"Search network error")+" आप फिर कोशिश करें या Map पर pin रखें।";}}
+ catch(e){if(seq===dropoffSearchSeq){$("dropSuggestions").innerHTML="";openDropMap();$("dropoffInfo").textContent="⚠️ जगह का Search अभी नहीं चल रहा। Map खोल दिया है — Map पर अपनी मंजिल के स्थान पर टैप करें, pin सही जगह रखें और Confirm Drop Location दबाएँ। ("+(e.message||"Search network error")+")";}}
 }
 async function searchPickupText(){
  const query=$("pickup").value.trim(),seq=++pickupSearchSeq;pickupCoords=null;pickupPlaceMetadata=null;updateFarePreview();
  if(query.length<2){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="कम से कम 2 अक्षर लिखें।";return;}
  $("pickupInfo").textContent="🔎 Pickup Location खोज रहे हैं...";
  try{const results=await geocodeAddress(query,seq,true);if(!results||seq!==pickupSearchSeq)return;if(!results.length){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="कोई matching place नहीं मिला। पूरा पता या नजदीकी landmark लिखें।";return;}renderAddressSuggestions(results,true);$("pickupInfo").textContent=results.length+" map suggestions मिले। सही Pickup चुनें।";}
- catch(e){if(seq===pickupSearchSeq){$("pickupSuggestions").innerHTML="";$("pickupInfo").textContent="⚠️ "+(e.message||"Search network error")+" दोबारा कोशिश करें।";}}
+ catch(e){if(seq===pickupSearchSeq){$("pickupSuggestions").innerHTML="";openPickupMap();$("pickupInfo").textContent="⚠️ Pickup Search अभी उपलब्ध नहीं है। Map खोल दिया है — अपनी Pickup जगह पर टैप करें और pin सही करें। ("+(e.message||"Search network error")+")";}}
 }
 async function startAddressVoice(fieldId,buttonId,isPickup){
  const info=$(isPickup?"pickupInfo":"dropoffInfo"),button=$(buttonId),original="🎙️ बोलकर लिखें";
