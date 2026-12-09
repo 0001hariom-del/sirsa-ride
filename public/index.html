@@ -2251,7 +2251,9 @@ if(sharedBookingId&&/^\d+$/.test(sharedBookingId)&&sharedRideToken){
   const booking=document.getElementById("bookingCard"),fareBreakdown=document.getElementById("fareBreakdown");
   if(!booking||!fareBreakdown||document.getElementById("approvedFareNote"))return;
   const note=document.createElement("p");note.id="approvedFareNote";note.className="muted";
-  note.textContent="अनुमानित दर: Bike ₹10/km · Auto ₹12/km। अंतिम किराया route distance के अनुसार booking से पहले दिखेगा।";
+  function refreshApprovedFareNote(){const bike=Number(publicAppSettings?.bike_per_km_fare??publicAppSettings?.per_km_fare??10);const auto=Number(publicAppSettings?.auto_per_km_fare??12);note.textContent="अनुमानित दर: Bike ₹"+bike+"/km · Auto ₹"+auto+"/km। अंतिम किराया route distance के अनुसार booking से पहले दिखेगा।";}
+  refreshApprovedFareNote();
+  if(typeof loadPublicAppSettings==="function"){const originalLoadPublicAppSettings=loadPublicAppSettings;loadPublicAppSettings=async function(){await originalLoadPublicAppSettings();refreshApprovedFareNote();};}
   note.style.cssText="margin:7px 2px 0;padding:9px 11px;border:1px solid #e4ebf5;border-radius:11px;background:#f8faff;color:#53647b;font-size:10px;line-height:1.5";
   fareBreakdown.insertAdjacentElement("afterend",note);
 })();
