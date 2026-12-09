@@ -670,7 +670,13 @@ function addRideMap(card,ride){
      }
      window.open("https://www.google.com/maps/dir/?api=1&origin="+fromLat+","+fromLon+"&destination="+target.lat+","+target.lon+"&travelmode=two-wheeler","_blank","noopener");
     };
-    item.appendChild(choose);routeOptions.appendChild(item);
+    item.appendChild(choose);
+     if(Array.isArray(route.instructions)&&route.instructions.length){
+      const turns=document.createElement("ol");turns.className="captain-turns";
+      route.instructions.slice(0,12).forEach(step=>{const li=document.createElement("li");const metres=Number(step.distance_m)||0;li.textContent=String(step.instruction||"आगे बढ़ें")+(metres>0?" · "+(metres>=1000?(metres/1000).toFixed(1)+" km":Math.round(metres)+" m"):"");turns.appendChild(li);});
+      item.appendChild(turns);
+     }
+     routeOptions.appendChild(item);
    });
    routeStatus.textContent=(mapRoutes.length||0)+" सड़क के रास्ते मिले · "+target.label+" · "+(result.vehicle_mode==="motorcycle"?"Motorcycle profile":"Driving fallback")+". GPS बदलने पर Route refresh होगा · Live Traffic उपलब्ध नहीं है।";
   }
