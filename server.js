@@ -1398,7 +1398,8 @@ app.get("/api/maps/search",async(req,res)=>{
 app.get("/api/maps/nearby",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapSearchRateLimits,ip,35))return res.status(429).json({error:"Nearby search limit पूरी हुई।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),radius=Math.min(2000,Math.max(200,Number(req.query.radius)||1200));if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)return res.status(400).json({error:"Invalid nearby coordinates"});
- const key="nearby|"+lat.toFixed(3)+"|"+lon.toFixed(3)+"|"+radius;
+ if(!isSirsaServicePoint(lat,lon))return res.status(403).json({error:"Nearby search केवल Sirsa और Ellenabad क्षेत्र में उपलब्ध है।"});
+ const key="sirsa-nearby-v2|"+lat.toFixed(3)+"|"+lon.toFixed(3)+"|"+radius;
  try{
   if(pool){const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
   const query="[out:json][timeout:12];(nwr(around:"+radius+","+lat+","+lon+")[name][~\"^(amenity|tourism|historic|leisure|shop|public_transport|railway|office|healthcare)$\"~\".\"];);out center tags 35;";
@@ -1411,13 +1412,16 @@ app.get("/api/maps/nearby",async(req,res)=>{
 app.get("/api/maps/reverse",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Reverse search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat>90||lon < -180||lon>180)return res.status(400).json({error:"Invalid map coordinates"});
+ if(!isSirsaServicePoint(lat,lon))return res.status(403).json({error:"Sirsa Ride केवल Sirsa जिले और Ellenabad क्षेत्र में उपलब्ध है।"});
  try{return res.json(await fetchMapReverse(lat,lon));}catch(error){console.error("Reverse geocode error:",error);return res.status(502).json({error:"इस pin का पूरा पता नहीं मिल पाया। Map पर थोड़ा पास का landmark चुनें या पता खोजें।"});}
 });
 app.post("/api/maps/selections",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,50))return res.status(429).json({error:"बहुत सारी location selections हुई हैं। कुछ देर बाद कोशिश करें।"});
  const body=req.body||{},role=String(body.role||"");if(!["pickup","dropoff"].includes(role))return res.status(400).json({error:"Invalid location role"});
  const lat=Number(body.latitude),lon=Number(body.longitude),address=String(body.complete_address||"").trim().slice(0,500),name=String(body.place_name||"").trim().slice(0,180),source=String(body.source||"customer_pin").slice(0,40);
- if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180||!address)return res.status(400).json({error:"Confirmed coordinates and address are required"});\n  if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop केवल Sirsa जिले और Ellenabad क्षेत्र में चुनें।"});
+ if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180||!address)return res.status(400).json({error:"Confirmed coordinates and address are required"});
+  if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop केवल Sirsa जिले और Ellenabad क्षेत्र में चुनें।"});
+  if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop केवल Sirsa जिले और Ellenabad क्षेत्र में चुनें।"});
  let phone=String(body.customer_phone||"").trim().replace(/[\s()-]/g,"");if(/^\d{10}$/.test(phone))phone="+91"+phone;if(phone&&!/^\+91[6-9]\d{9}$/.test(phone))phone=null;
  const accuracy=body.accuracy_m==null?null:Number(body.accuracy_m);if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>100000))return res.status(400).json({error:"Invalid GPS accuracy"});
  try{if(pool){const result=await pool.query("INSERT INTO customer_location_selections(customer_phone,location_role,place_name,complete_address,latitude,longitude,source,accuracy_m) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,selected_at",[phone||null,role,name,address,lat,lon,source,accuracy]);return res.status(201).json({ok:true,id:result.rows[0].id,selected_at:result.rows[0].selected_at});}return res.status(503).json({error:"Location history database unavailable"});}
@@ -1425,7 +1429,9 @@ app.post("/api/maps/selections",async(req,res)=>{
 });
 app.get("/api/maps/route",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";if(!mapRateLimit(mapReverseRateLimits,ip,30))return res.status(429).json({error:"Route search limit पूरी हुई। कुछ देर बाद कोशिश करें।"});
- const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});\n  if(!isSirsaServicePoint(a[0],a[1])||!isSirsaServicePoint(b[0],b[1]))return res.status(403).json({error:"Sirsa Ride navigation केवल Sirsa जिले और Ellenabad क्षेत्र में उपलब्ध है।"});
+ const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid route coordinates"});
+  if(!isSirsaServicePoint(a[0],a[1])||!isSirsaServicePoint(b[0],b[1]))return res.status(403).json({error:"Sirsa Ride navigation केवल Sirsa जिले और Ellenabad क्षेत्र में उपलब्ध है।"});
+  if(!isSirsaServicePoint(a[0],a[1])||!isSirsaServicePoint(b[0],b[1]))return res.status(403).json({error:"Sirsa Ride navigation केवल Sirsa जिले और Ellenabad क्षेत्र में उपलब्ध है।"});
  try{
   const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?alternatives=3&overview=full&geometries=geojson&steps=false";
   const upstream=await fetch(url,{signal:AbortSignal.timeout(12000)});
