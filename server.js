@@ -1127,7 +1127,7 @@ app.get("/api/admin/customers",requireAdmin,async(_req,res)=>{
 app.get("/api/admin/customers/:phone/rides",requireAdmin,async(req,res)=>{
  if(!pool)return res.json([]);
  const phone=String(req.params.phone||"").trim();
- if(!/^\\+?[0-9]{10,15}$/.test(phone))return res.status(400).json({error:"Invalid customer mobile number"});
+ if(!/^\+?[0-9]{10,15}$/.test(phone))return res.status(400).json({error:"Invalid customer mobile number"});
  try{const result=await pool.query(`SELECT id,customer_name,pickup,dropoff,driver_name,status,fare,route_distance_km,payment_method,payment_status,created_at FROM rides WHERE customer_phone=$1 ORDER BY created_at DESC LIMIT 500`,[phone]);return res.json(result.rows);}
  catch(error){console.error("Customer ride history error:",error);return res.status(500).json({error:"Customer booking history load नहीं हो पाई।"});}
 });
