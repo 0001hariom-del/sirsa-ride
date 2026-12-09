@@ -774,6 +774,24 @@ app.get("/api/admin/activity", requireAdmin, async (_req,res)=>{
   catch(error){console.error("Admin activity log error:",error);return res.status(500).json({error:"Activity log load नहीं हो पाया।"});}
 });
 
+app.get("/api/admin/finance/export", requireAdmin, async (req,res) => {
+  const period=String(req.query.period||"all");
+  if(!["today","week","month","all"].includes(period))return res.status(400).json({error:"Invalid finance period"});
+  try{
+    if(pool){
+      const where=period==="today"?"AND created_at>=date_trunc('day',NOW())":period==="week"?"AND created_at>=date_trunc('week',NOW())":period==="month"?"AND created_at>=date_trunc('month',NOW())":"";
+      const result=await pool.query("SELECT id,customer_name,pickup,dropoff,driver_name,driver_id,service_type,ride_vehicle_type,status,COALESCE(route_distance_km,0) AS route_distance_km,fare,ROUND(fare*0.15)::int AS platform_commission,(fare-ROUND(fare*0.15)::int) AS captain_share,payment_method,payment_status,created_at FROM rides WHERE status='completed' "+where+" ORDER BY created_at DESC LIMIT 50000");
+      return res.json({period,rows:result.rows});
+    }
+    const now=new Date(),start=new Date(now);
+    if(period==="today")start.setHours(0,0,0,0);
+    if(period==="week"){const day=(start.getDay()+6)%7;start.setDate(start.getDate()-day);start.setHours(0,0,0,0);}
+    if(period==="month"){start.setDate(1);start.setHours(0,0,0,0);}
+    const rows=memoryRides.filter(r=>r.status==="completed"&&(period==="all"||new Date(r.created_at)>=start)).map(r=>({...r,platform_commission:Math.round(Number(r.fare||0)*.15),captain_share:Number(r.fare||0)-Math.round(Number(r.fare||0)*.15)}));
+    return res.json({period,rows});
+  }catch(error){console.error("Finance export error:",error);return res.status(500).json({error:"Finance export तैयार नहीं हो पाया।"});}
+});
+
 app.get("/api/admin/rides", requireAdmin, async (_req, res) => {
   try {
     res.json(await allRides());
