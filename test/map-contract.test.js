@@ -140,3 +140,11 @@ test('captain navigation refreshes after meaningful GPS movement and supports ma
   assert.ok(driver.includes('loadCaptainRoutes(true)'));
   assert.ok(driver.includes('window.captainMapInstances'));
 });
+ 
+test('captain navigation periodically checks GPS for rerouting while ride is active', () => {
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(driver.includes('window.captainRouteRefreshTimers'));
+  assert.ok(driver.includes('setInterval(()=>'));
+  assert.ok(driver.includes('},15000)'));
+  assert.ok(driver.includes('loadCaptainRoutes();'));
+});
