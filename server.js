@@ -177,6 +177,34 @@ async function requireDriver(req, res, next) {
   }
 }
 
+function decodeBase32(secret) {
+  const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const clean=String(secret||"").toUpperCase().replace(/=+$/,"").replace(/\\s/g,"");
+  let bits=0,value=0;const bytes=[];
+  for(const char of clean){
+    const index=alphabet.indexOf(char);
+    if(index<0)throw new Error("Invalid TOTP secret");
+    value=(value<<5)|index;bits+=5;
+    if(bits>=8){bytes.push((value>>(bits-8))&255);bits-=8;}
+  }
+  return Buffer.from(bytes);
+}
+function verifyAdminTotp(token,secret,now=Date.now()) {
+  if(!/^[0-9]{6}$/.test(String(token||"")))return false;
+  let key;try{key=decodeBase32(secret);}catch{return false;}
+  if(key.length<10)return false;
+  const counter=Math.floor(now/30000);
+  for(let offset=-1;offset<=1;offset++){
+    const message=Buffer.alloc(8);message.writeBigUInt64BE(BigInt(counter+offset));
+    const digest=crypto.createHmac("sha1",key).update(message).digest();
+    const index=digest[digest.length-1]&0x0f;
+    const binary=((digest[index]&0x7f)<<24)|((digest[index+1]&0xff)<<16)|((digest[index+2]&0xff)<<8)|(digest[index+3]&0xff);
+    const expected=String(binary%1000000).padStart(6,"0");
+    if(safeEqual(expected,String(token)))return true;
+  }
+  return false;
+}
+
 function checkLoginLimit(ip) {
   const now = Date.now();
   const entry = loginAttempts.get(ip);
@@ -695,6 +723,10 @@ app.post("/api/admin/login", (req, res) => {
     return res.status(401).json({
       error: "Incorrect password"
     });
+  }
+  if(String(process.env.ADMIN_OTP_REQUIRED||"").toLowerCase()==="true"){
+    if(!process.env.ADMIN_TOTP_SECRET)return res.status(503).json({error:"Admin OTP required है, लेकिन ADMIN_TOTP_SECRET configure नहीं है।"});
+    if(!verifyAdminTotp(req.body?.otp,process.env.ADMIN_TOTP_SECRET))return res.status(401).json({error:"Authenticator OTP गलत या expire हो गया है।"});
   }
 
   loginAttempts.delete(ip);
