@@ -115,6 +115,17 @@ test('GPS city scopes local search, maps and local ride endpoints', () => {
   assert.ok(customer.includes('dropArea.id!==activeArea.id'));
 });
 
+test('captain navigation uses an authenticated endpoint and labels fastest and shortest routes', () => {
+  assert.ok(server.includes('app.get("/api/driver/navigation-route",requireDriver'));
+  assert.ok(server.includes('routes.sort((x,y)=>(x.duration_s??Infinity)'));
+  assert.ok(server.includes('traffic_available:false'));
+  assert.ok(customer.includes('dropArea.id!==activeArea.id'));
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(driver.includes('/api/driver/navigation-route?'));
+  assert.ok(driver.includes('route.fastest'));
+  assert.ok(driver.includes('route.shortest'));
+});
+
 test('unsupported device GPS clears any stale manual pickup and drop selection', () => {
   assert.match(customer, /if\(source===\"device_gps\"\)\{customerGpsCoords=null;pickupCoords=null;pickupPlaceMetadata=null;dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;/);
 });
