@@ -483,6 +483,62 @@ body,.customer-home{background:#f5f6f8;color:#111827}
 #bookingCard #bookBtn:disabled{opacity:.6}
 @media(max-width:600px){.home-map-wrap{height:23vh;min-height:175px}.home-sheet{top:20vh;padding-left:14px;padding-right:14px}.sr-home-book{padding:14px 12px}.sr-home-book b{font-size:14px}}
 
+/* FULL CUSTOMER UI REDESIGN — approved reference */
+:root{--sr-yellow:#ffd400;--sr-ink:#101828;--sr-bg:#f4f5f7}
+body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
+.home-map-wrap{height:0;min-height:0;max-height:0;overflow:hidden}
+.home-sheet{position:relative;top:auto!important;margin:0 auto;padding:12px 13px 105px;max-width:600px;border-radius:0;background:var(--sr-bg);box-shadow:none}
+.home-sheet-handle{display:none}
+.home-location-pill{top:12px;left:14px;right:14px;z-index:5;background:#fff;border:1px solid #eaecf0;border-radius:14px;padding:11px 14px;box-shadow:0 3px 14px #10182812}
+.home-location-pill b{color:#101828}
+.home-map-brand{top:68px;left:14px;background:#111827;color:#ffd400;border-radius:12px;font-weight:950}
+.sr-home-book{display:none}
+.home-search{margin-top:6px;min-height:54px;background:#fff;border:1px solid #e4e7ec;border-radius:15px;box-shadow:0 4px 14px #1018280c}
+.home-search-icon{background:#fff4b8;color:#725b00}
+.home-speak{background:#111827;color:#ffd400}
+.sr-category-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0 16px}
+.sr-category-row button{min-width:0;min-height:62px;border:1px solid #eaecf0;border-radius:13px;background:#fff;color:#111827;font-size:20px;box-shadow:0 3px 10px #10182808}
+.sr-category-row small{display:block;margin-top:4px;font-size:9px;font-weight:800;line-height:1.15;color:#344054}
+.sr-popular-head{display:flex;align-items:center;justify-content:space-between;margin:15px 2px 9px;font-size:14px}
+.sr-popular-head button{border:0;background:transparent;color:#475467;font-size:11px;font-weight:800}
+.home-place-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:0}
+.home-place{padding:6px;border:1px solid #eaecf0;border-radius:13px;background:#fff;box-shadow:0 3px 12px #1018280b}
+.place-photo{height:75px;border-radius:9px;background:linear-gradient(135deg,#fff2a8,#ffe16a)!important;font-size:30px}
+.home-place b{font-size:10px;min-height:26px;color:#344054}
+.home-bottom-caption{display:none}
+.bottom-nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:7px 5px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eaecf0;box-shadow:0 -5px 20px #10182812}
+.bottom-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;color:#667085;font-size:9px}
+.bottom-nav button strong{width:31px;height:28px;display:grid;place-items:center;border-radius:10px;font-size:18px}
+.bottom-nav button.active{color:#111827}
+.bottom-nav button.active strong{background:var(--sr-yellow);color:#111827}
+.section-nav{background:#fff;border-bottom:1px solid #eaecf0}
+.section-nav button{background:#fff2a6;color:#443700}
+#bookingCard{max-width:600px;margin:0 auto 30px;padding:12px 13px 22px;border:0;border-radius:0;background:var(--sr-bg);box-shadow:none}
+.sr-route-map-card{position:relative;height:220px;margin:0 -13px 12px;background:#e7edf2;border-bottom:1px solid #e4e7ec;overflow:hidden}
+#bookingMiniMap{width:100%;height:100%;min-height:220px}
+.sr-map-legend{position:absolute;z-index:400;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:11px;background:#ffffffed;box-shadow:0 3px 12px #10182820;font-size:10px;font-weight:800}
+.sr-map-legend small{margin-left:auto;color:#667085}
+#bookingCard .booking-screen-head{margin:0 0 10px;padding:12px 14px;background:#111827;border-radius:14px}
+#bookingCard .booking-mark{background:var(--sr-yellow);color:#111827}
+#bookingCard .ride-launch{height:0;min-height:0;margin:0;padding:0;overflow:hidden;border:0}
+#bookingCard h2{margin:12px 0 5px!important;font-size:21px!important}
+#bookingCard .section-sub{margin-bottom:12px}
+#bookingCard form>div:first-child{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}
+#bookingCard #rideModeBtn,#bookingCard #parcelModeBtn{min-height:45px;border-radius:12px}
+#bookingCard #rideModeBtn[aria-pressed=true],#bookingCard #parcelModeBtn[aria-pressed=true]{background:var(--sr-yellow)!important;border:1px solid #e4bd00!important;color:#111827!important}
+#bookingCard .ride-vehicle-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#bookingCard .ride-vehicle-option{border-radius:13px!important;background:#fff!important;border:1px solid #e4e7ec!important}
+#bookingCard .ride-vehicle-option.selected{background:#fff9d9!important;border:2px solid #f0c800!important}
+#bookingCard .booking-field-label{color:#344054!important;font-size:12px!important}
+#bookingCard #pickupInfo{background:#fff;border-color:#eaecf0;border-radius:12px}
+#bookingCard #currentLocationBtn,#bookingCard .map-toggle{background:#fff!important;border-color:#e4e7ec!important;color:#344054!important}
+#bookingCard input#dropoff,#bookingCard #parcelFields input,#bookingCard #parcelFields select,#bookingCard #parcelFields textarea{background:#fff!important;border-color:#e4e7ec!important}
+#bookingCard #pickupMap,#bookingCard #dropMap{height:190px!important;border-radius:13px!important}
+#bookingCard .fare{background:#fff9d9!important;border:1px solid #f0d65c!important;border-radius:13px!important}
+#bookingCard .fare strong{color:#111827!important}
+#bookingCard #bookBtn{min-height:53px;background:var(--sr-yellow)!important;color:#111827!important;border-radius:14px!important;font-weight:950!important;box-shadow:0 5px 14px #d7b00030!important}
+@media(max-width:380px){.home-sheet{padding-left:10px;padding-right:10px}.sr-category-row{gap:5px}.sr-category-row small{font-size:8px}.place-photo{height:65px}.sr-route-map-card{height:195px}}
+
 </style>
 <link rel="stylesheet" href="/theme.css">
 </head>
@@ -542,6 +598,14 @@ body,.customer-home{background:#f5f6f8;color:#111827}
  <div class="home-sheet">
   <div class="home-sheet-handle"></div>
   <button type="button" class="sr-home-book" data-open="booking"><span class="sr-home-bike">🏍️</span><span><b>अपनी Bike Taxi Book करें</b><small>Pickup और destination चुनें • कुछ ही सेकंड में बुकिंग</small></span><strong>→</strong></button>
+  <div class="sr-category-row" aria-label="Quick places">
+   <button type="button" data-destination="Current Location">📍<small>Current</small></button>
+   <button type="button" data-destination="Civil Hospital Sirsa">🏥<small>Hospital</small></button>
+   <button type="button" data-destination="Medical Store Sirsa">💊<small>Medical Store</small></button>
+   <button type="button" data-destination="Restaurant Sirsa">🍽️<small>Restaurant</small></button>
+   <button type="button" data-destination="General Store Sirsa">🏪<small>General Store</small></button>
+  </div>
+  <div class="sr-popular-head"><b>Popular Places</b><button type="button" data-open="booking">See All ›</button></div>
   <button type="button" class="home-search" data-open="booking"><span class="home-search-icon">⌕</span><span>Where are you going?</span><span class="home-speak" id="homeSpeakBtn">🎙 Speak</span></button>
     <div class="home-place-grid">
    <button type="button" class="home-place" data-destination="Railway Colony Sirsa"><span class="place-photo place-rail">🚉</span><b>Railway Colony<br>Sirsa</b></button>
@@ -556,7 +620,7 @@ body,.customer-home{background:#f5f6f8;color:#111827}
  </div>
 </section>
 <nav id="bottomNav" class="bottom-nav hidden" aria-label="मुख्य Navigation">
- <button type="button" data-nav="home" class="active"><strong>➤</strong>Ride</button><button type="button" data-nav="parcel"><strong>▣</strong>Parcel</button><button type="button" data-nav="tracking"><strong>▤</strong>Travel</button><button type="button" data-nav="profile"><strong>♙</strong>Profile</button>
+ <button type="button" data-nav="home" class="active"><strong>⌂</strong>Home</button><button type="button" data-nav="rides"><strong>◷</strong>My Rides</button><button type="button" data-nav="booking"><strong>🏍️</strong>Book</button><button type="button" data-nav="offers"><strong>🎁</strong>Offers</button><button type="button" data-nav="profile"><strong>♙</strong>Profile</button>
 </nav>
 <nav id="sectionNav" class="section-nav hidden"><button type="button" id="backHome">← Home</button><span id="sectionTitle">Sirsa Ride</span></nav>
 
@@ -573,6 +637,7 @@ body,.customer-home{background:#f5f6f8;color:#111827}
 <div class="container">
 
  <div class="card hidden" id="bookingCard">
+  <div class="sr-route-map-card"><div id="bookingMiniMap" aria-label="Pickup to drop route map"></div><div class="sr-map-legend"><span>🟢 Pickup</span><span>🔴 Drop</span><small>Sirsa Ride Route</small></div></div>
   <div class="booking-screen-head"><div><strong>🏍️ SIRSA RIDE</strong><small>अपनी सवारी • अपना शहर • अपना ऐप</small></div><div class="booking-mark">📍</div></div>
   <section class="ride-launch" aria-label="Sirsa Ride welcome animation">
    <div class="launch-stars"></div>
@@ -918,7 +983,7 @@ function showDropSearchResults(results){
 function setDropoffPoint(lat,lng,reverse=true){
  lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat>90||lng < -180||lng>180)return;
  const reverseRequest=++dropoffReverseSeq;
- dropoffCoords={latitude:lat,longitude:lng};dropoffConfirmed=false;
+ dropoffCoords={latitude:lat,longitude:lng};dropoffConfirmed=false;refreshBookingMiniMap();
  const confirm=$("confirmDropLocationBtn");if(confirm){confirm.classList.remove("hidden");confirm.disabled=Boolean(reverse);confirm.textContent=reverse?"Finding exact address...":"✓ Confirm Drop Location";}
  if(reverse)dropoffPlaceMetadata=null;
  openDropMap();const p=[lat,lng];
@@ -943,7 +1008,7 @@ async function geocodeAddress(query,seq,isPickup){
  return results.sort((a,b)=>distance(a)-distance(b)).slice(0,12);
 }
 function openPickupMap(){$("pickupMapPanel").classList.remove("hidden");$("togglePickupMapBtn").textContent="✕ Map बंद करें";setupPickupMap();setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),100);}
-function setPickupPoint(lat,lng){if(!pickupMap)return;const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
+function setPickupPoint(lat,lng){refreshBookingMiniMap();if(!pickupMap)return;const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
 function renderAddressSuggestions(results,isPickup){
  const list=$(isPickup?"pickupSuggestions":"dropSuggestions"),store=isPickup?pickupSearchResults:dropoffSearchResults;
  store.splice(0,store.length,...results);
@@ -952,7 +1017,7 @@ function renderAddressSuggestions(results,isPickup){
   const p=store[Number(btn.dataset.addressIndex)];if(!p)return;
   const lat=Number(p.lat),lng=Number(p.lon),metadata={place_name:p.name||p.display_name.split(",")[0]||"",complete_address:p.display_name,source:p.source||"OpenStreetMap",place_id:p.place_id||null,accuracy_m:null};
   $(isPickup?"pickup":"dropoff").value=p.display_name||"";list.innerHTML="";
-  if(isPickup){pickupCoords={latitude:lat,longitude:lng};pickupPlaceMetadata=metadata;openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✓ Pickup चुना गया: "+p.display_name;saveCustomerMapSelection("pickup",metadata,pickupCoords);}
+  if(isPickup){pickupCoords={latitude:lat,longitude:lng};refreshBookingMiniMap();pickupPlaceMetadata=metadata;openPickupMap();setPickupPoint(lat,lng);$("pickupInfo").textContent="✓ Pickup चुना गया: "+p.display_name;saveCustomerMapSelection("pickup",metadata,pickupCoords);}
   else{dropoffPlaceMetadata=metadata;setDropoffPoint(lat,lng,false);$("dropoffInfo").textContent="जगह चुनी गई। Pin की स्थिति जाँचकर Confirm Drop Location दबाएँ।";}
   updateFarePreview();
  }));
@@ -1771,6 +1836,23 @@ function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,""
 function setBottomNavActive(section){
  document.querySelectorAll("[data-nav]").forEach(button=>button.classList.toggle("active",button.dataset.nav===section));
 }
+let bookingMiniMap=null,bookingMiniPickup=null,bookingMiniDrop=null,bookingMiniLine=null;
+function initBookingMiniMap(){
+ if(!window.L||bookingMiniMap||!$("bookingMiniMap"))return;
+ bookingMiniMap=L.map("bookingMiniMap",{zoomControl:false,attributionControl:false,scrollWheelZoom:false}).setView(SIRSA,14);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(bookingMiniMap);
+ refreshBookingMiniMap();
+ setTimeout(()=>bookingMiniMap&&bookingMiniMap.invalidateSize(),120);
+}
+function refreshBookingMiniMap(){
+ if(!bookingMiniMap)return;
+ const points=[];
+ if(pickupCoords){const p=[pickupCoords.latitude,pickupCoords.longitude];points.push(p);if(!bookingMiniPickup)bookingMiniPickup=L.circleMarker(p,{radius:8,color:"#fff",weight:3,fillColor:"#16a34a",fillOpacity:1}).addTo(bookingMiniMap);else bookingMiniPickup.setLatLng(p);}
+ if(dropoffCoords){const p=[dropoffCoords.latitude,dropoffCoords.longitude];points.push(p);if(!bookingMiniDrop)bookingMiniDrop=L.marker(p).addTo(bookingMiniMap);else bookingMiniDrop.setLatLng(p);}
+ if(bookingMiniLine){bookingMiniMap.removeLayer(bookingMiniLine);bookingMiniLine=null;}
+ if(points.length===2){bookingMiniLine=L.polyline(points,{color:"#234fd6",weight:4,opacity:.9}).addTo(bookingMiniMap);bookingMiniMap.fitBounds(points,{padding:[35,35],maxZoom:16});}
+ else if(points.length===1)bookingMiniMap.setView(points[0],16);
+}
 function initHomeMap(){
  if(!window.L||homeMapInstance)return;
  const center=pickupCoords?[pickupCoords.latitude,pickupCoords.longitude]:SIRSA;
@@ -1810,6 +1892,7 @@ function openCustomerSection(section){
  $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"Track Booking",rides:"My Rides",wallet:"My Wallet & Payments",profile:"My Profile",support:"Help & Support",captain:"Captain"}[section]||"Sirsa Ride");
  if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
  if(section==="booking"){
+  initBookingMiniMap();setTimeout(()=>{initBookingMiniMap();refreshBookingMiniMap();},180);
   $("pickupAdvancedControls").classList.add("hidden");
   $("pickupMapPanel").classList.add("hidden");$("dropMapPanel").classList.add("hidden");
   $("pickupInfo").textContent=pickupCoords?"✅ आपकी GPS Pickup Location तैयार है।":"📍 आपकी वर्तमान GPS Location ली जा रही है...";
@@ -1822,7 +1905,7 @@ function openCustomerSection(section){
 document.querySelectorAll("[data-open]").forEach(button=>button.addEventListener("click",()=>openCustomerSection(button.dataset.open)));
 document.querySelectorAll("[data-destination]").forEach(button=>button.addEventListener("click",()=>{const dest=button.dataset.destination;openCustomerSection("booking");$("dropoff").value=dest;$("dropoff").dispatchEvent(new Event("input",{bubbles:true}));}));
 $("homeSpeakBtn").addEventListener("click",event=>{event.stopPropagation();openCustomerSection("booking");startAddressVoice("dropoff","dropVoiceBtn",false);});
-document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{const section=button.dataset.nav;if(section==="home")showCustomerHome();else openCustomerSection(section);}));
+document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{const section=button.dataset.nav;if(section==="home")showCustomerHome();else if(section==="offers"){openCustomerSection("profile");setTimeout(()=>document.querySelector("[data-profile-action=\"rewards\"]")?.click(),100);}else openCustomerSection(section);}));
 $("backHome").addEventListener("click",showCustomerHome);
 $("customerLogout").addEventListener("click",()=>{window.firebase?.auth?.().signOut().catch(()=>{});window.sirsaCustomerIdToken="";$("appShell").classList.add("hidden");$("authScreen").classList.remove("hidden");stopTrackingPolling();$("bottomNav").classList.add("hidden");});
 function showCustomerApp(profile){
