@@ -163,3 +163,28 @@ test("Intercity booking is limited to the fixed Ellenabad and Sirsa bus terminal
   assert.ok(customer.includes('$("serviceType").value="intercity"'));
   assert.ok(customer.includes("const wasIntercity=$(\"serviceType\").value===\"intercity\""));
 });
+
+
+test('captain must be KYC-approved and provide valid GPS before going online', () => {
+  const availability = server.slice(server.indexOf('app.post("/api/driver/availability"'), server.indexOf('// DRIVER ASSIGNED RIDES'));
+  assert.ok(availability.includes('req.body?.online===true'));
+  assert.ok(availability.includes('Number.isFinite(lat)'));
+  assert.ok(availability.includes('lat < -90||lat > 90||lng < -180||lng > 180'));
+  assert.ok(availability.includes('driverForKyc.kyc_status !== "approved"'));
+  assert.ok(availability.includes('status=\'active\''));
+});
+
+test('online captain GPS is refreshed while browser GPS watch is active', () => {
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(driver.includes('navigator.geolocation.watchPosition'));
+  assert.ok(driver.includes('if(isOnline)sendAvailability(true)'));
+  assert.ok(driver.includes('sendAvailability(true).catch'));
+  assert.ok(server.includes("location_updated_at>NOW()-INTERVAL '90 seconds'"));
+});
+
+test('captain going offline clears coordinates so dispatch cannot use an old location', () => {
+  const availability = server.slice(server.indexOf('app.post("/api/driver/availability"'), server.indexOf('// DRIVER ASSIGNED RIDES'));
+  assert.ok(availability.includes('latitude=CASE WHEN $2 THEN $3::double precision ELSE NULL::double precision END'));
+  assert.ok(availability.includes('longitude=CASE WHEN $2 THEN $4::double precision ELSE NULL::double precision END'));
+  assert.ok(availability.includes('location_updated_at=CASE WHEN $2 THEN NOW() ELSE NULL END'));
+});
