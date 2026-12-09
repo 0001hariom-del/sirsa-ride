@@ -156,6 +156,8 @@ test("Intercity booking is limited to the fixed Ellenabad and Sirsa bus terminal
   assert.ok(server.includes('Intercity अभी केवल Ellenabad Bus Stand ↔ Sirsa Bus Stand'));
   assert.ok(server.includes('["ride","intercity"].includes(serviceType)'));
   assert.ok(customer.includes('id="intercityModeBtn"'));
+  assert.ok(customer.includes('id="intercityDirectionBtn"'));
+  assert.ok(customer.includes('Sirsa → Ellenabad'));
   assert.ok(customer.includes('Ellenabad Bus Stand'));
   assert.ok(customer.includes('Sirsa Bus Terminal'));
   assert.ok(customer.includes('$("serviceType").value="intercity"'));
