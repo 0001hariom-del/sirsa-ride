@@ -115,6 +115,7 @@ th{color:#64748b;background:#f8fafc;font-weight:850}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.captain-panel{animation:none}button,input{transition:none}}
 
+.captain-route-panel{margin:12px 0;padding:14px;border:1px solid #e4eaf1;border-radius:15px;background:#f8fafc}.captain-route-panel h4{margin:0 0 8px;color:#17385f;font-size:14px}.captain-route-panel .route-status{margin:0 0 10px;font-size:11px;color:#607087}.captain-route-option{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;padding:11px;border:1px solid #e1e7ef;border-radius:12px;background:#fff}.captain-route-option.recommended{border:2px solid #16a34a;background:#f0fdf4}.captain-route-option b,.captain-route-option small{display:block}.captain-route-option b{font-size:12px;color:#1d3557}.captain-route-option small{margin-top:4px;font-size:11px;color:#66758c}.captain-route-option button{flex-shrink:0;min-height:35px;padding:8px 11px;font-size:10px}@media(max-width:420px){.captain-route-option{align-items:flex-start;flex-direction:column}.captain-route-option button{width:100%}}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/theme.css">
@@ -638,6 +639,35 @@ function addRideMap(card,ride){
     :"https://www.google.com/maps/search/?api=1&query="+pickupLat+","+pickupLng;
   directions.target="_blank";directions.rel="noopener noreferrer";
   directions.textContent="🧭 Google Maps में रास्ता खोलें";actions.appendChild(directions);
+  const routePanel=document.createElement("section");routePanel.className="captain-route-panel";
+  routePanel.innerHTML='<h4>🧭 Captain Smart Navigation</h4><p class="route-status">GPS से आपकी मौजूदा location लेकर रास्ते खोजे जा रहे हैं…</p><div class="route-options"></div>';
+  card.appendChild(routePanel);
+  const routeStatus=routePanel.querySelector(".route-status"),routeOptions=routePanel.querySelector(".route-options");
+  async function loadCaptainRoutes(){
+   if(!navigator.geolocation){routeStatus.textContent="इस फोन में GPS उपलब्ध नहीं है।";return;}
+   routeStatus.textContent="📍 GPS location प्राप्त हो रही है…";
+   navigator.geolocation.getCurrentPosition(async pos=>{
+    const fromLat=pos.coords.latitude,fromLon=pos.coords.longitude;
+    const target=(ride.status==="requested"||ride.status==="accepted")?{lat:pickupLat,lon:pickupLng,label:"Customer Pickup"}:((hasDrop&&valid(dropLat,dropLng))?{lat:dropLat,lon:dropLng,label:"Customer Drop"}:{lat:pickupLat,lon:pickupLng,label:"Customer Pickup"});
+    routeStatus.textContent="सभी उपलब्ध सड़क के रास्ते खोज रहे हैं…";
+    try{
+     const response=await fetch("/api/maps/route?fromLat="+fromLat+"&fromLon="+fromLon+"&toLat="+target.lat+"&toLon="+target.lon,{credentials:"same-origin"});
+     const result=await response.json();if(!response.ok)throw new Error(result.error||"Route नहीं मिला");
+     routeOptions.innerHTML="";
+     const mapRoutes=result.routes||[];
+     mapRoutes.forEach((route,index)=>{
+      const item=document.createElement("div");item.className="captain-route-option"+(index===0?" recommended":"");
+      const mins=route.duration_s==null?"समय उपलब्ध नहीं":Math.max(1,Math.round(route.duration_s/60))+" मिनट";
+      item.innerHTML='<div><b>Route '+(index+1)+(index===0?' · Recommended':'')+'</b><small>'+ (route.distance_km).toFixed(1)+' km · '+mins+'</small></div>';
+      const choose=document.createElement("button");choose.type="button";choose.textContent=index===0?"Navigate":"यह रास्ता चुनें";
+      choose.onclick=()=>{const points=(route.geometry?.coordinates||[]).map(p=>[p[1],p[0]]);if(window.L&&points.length>1){if(window.captainRouteLine)m.removeLayer(window.captainRouteLine);window.captainRouteLine=L.polyline(points,{color:index===0?"#16a34a":"#e58a22",weight:6,opacity:.9}).addTo(m);m.fitBounds(window.captainRouteLine.getBounds(),{padding:[25,25]});}window.open("https://www.google.com/maps/dir/?api=1&origin="+fromLat+","+fromLon+"&destination="+target.lat+","+target.lon+"&travelmode=driving","_blank","noopener");};
+      item.appendChild(choose);routeOptions.appendChild(item);
+     });
+     routeStatus.textContent=(mapRoutes.length||0)+" सड़क के विकल्प मिले · "+target.label+(result.traffic_available?" · Traffic layer configured":" · Live Traffic उपलब्ध नहीं; ETA अनुमानित");
+    }catch(error){routeStatus.textContent=error.message;}
+   },err=>{routeStatus.textContent="GPS अनुमति दें और Captain App में Location चालू करें: "+err.message;},{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
+  }
+  loadCaptainRoutes();
   const streetView=document.createElement("a");
   streetView.href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="+pickupLat+","+pickupLng;
   streetView.target="_blank";streetView.rel="noopener noreferrer";
