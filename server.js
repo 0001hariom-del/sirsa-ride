@@ -1988,9 +1988,9 @@ app.get("/api/driver/rides", requireDriver, async (req, res) => {
     }
 
     res.json(
-      memoryRides.filter(
-        r => String(r.driver_id) === req.driverId
-      )
+      memoryRides
+        .filter(r => String(r.driver_id) === req.driverId)
+        .map(({ customer_phone, ...ride }) => ride)
     );
   } catch (error) {
     console.error(error);
