@@ -939,9 +939,10 @@ async function startAddressVoice(fieldId,buttonId,isPickup){
 async function reverseGeocodeDropoff(lat,lng,request=dropoffReverseSeq){
  const info=$("dropoffInfo"),confirm=$("confirmDropLocationBtn");info.textContent="⏳ इस pin का पूरा पता खोज रहे हैं...";
  try{const r=await fetch("/api/maps/reverse?lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng),{cache:"no-store"});const d=await r.json();if(request!==dropoffReverseSeq)return;if(!r.ok)throw new Error(d.error||"Address unavailable");
-  $("dropoff").value=d.complete_address;dropoffPlaceMetadata={place_name:d.place_name||"",complete_address:d.complete_address,source:d.source||"OpenStreetMap",accuracy_m:d.accuracy_m??null};
-  info.textContent="पता मिला: "+d.complete_address+". Pin सही जगह पर है तो Confirm Drop Location दबाएँ।";
- }catch(e){if(request!==dropoffReverseSeq)return;dropoffPlaceMetadata={place_name:"Map pin",complete_address:"Map pin — address not verified ("+Number(lat).toFixed(6)+", "+Number(lng).toFixed(6)+")",source:"customer_pin",accuracy_m:null};$("dropoff").value="Map pin (address not verified)";info.textContent="⚠️ इस pin का street address verify नहीं हो पाया। Coordinates exact हैं, लेकिन address की पुष्टि नहीं है। सही जगह पर pin रखकर Confirm करें।";}
+  const address=String(d.complete_address||"").trim();if(!address)throw new Error("Address unavailable");
+  $("dropoff").value=address;dropoffPlaceMetadata={place_name:d.place_name||"",complete_address:address,source:d.source||"OpenStreetMap",accuracy_m:d.accuracy_m??null};
+  info.textContent="✓ पता मिला ("+(d.source||"Map")+"): "+address+". Pin सही जगह पर है तो Confirm Drop Location दबाएँ।";
+ }catch(e){if(request!==dropoffReverseSeq)return;const coords=Number(lat).toFixed(6)+", "+Number(lng).toFixed(6);dropoffPlaceMetadata={place_name:"Map pin",complete_address:"Map pin — address not verified ("+coords+")",source:"customer_pin",accuracy_m:null};$("dropoff").value="Map pin ("+coords+")";info.textContent="⚠️ Street address verify नहीं हुआ। GPS coordinates सुरक्षित हैं ("+coords+")। Pin सही जगह पर रखकर Confirm करें; booking के लिए address verification अनिवार्य नहीं है।";}
  if(request!==dropoffReverseSeq)return;
  if(confirm){confirm.classList.remove("hidden");confirm.disabled=false;}
  updateFarePreview();
@@ -1130,7 +1131,7 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 
 $("pickup").addEventListener("input",()=>{
  pickupCoords=null;pickupPlaceMetadata=null;pickupSearchSeq++;$("pickupSuggestions").innerHTML="";clearTimeout(pickupSearchTimer);updateFarePreview();
- pickupSearchTimer=setTimeout(searchPickupText,250);
+ pickupSearchTimer=setTimeout(searchPickupText,400);
 });
 $("dropoff").addEventListener("focus",()=>{});
 $("dropoff").addEventListener("input",()=>{
@@ -1139,7 +1140,7 @@ $("dropoff").addEventListener("input",()=>{
  clearTimeout(dropoffSearchTimer);
  $("dropoffInfo").textContent="दुकान, अस्पताल, मेडिकल, रेस्टोरेंट या जगह का नाम लिखें — आसपास के विकल्प जल्दी दिखेंगे।";
  updateFarePreview();
- dropoffSearchTimer=setTimeout(searchDropoffText,250);
+ dropoffSearchTimer=setTimeout(searchDropoffText,400);
 });
 $("pickup").addEventListener("keydown",e=>{
  if(e.key==="Enter"){e.preventDefault();clearTimeout(pickupSearchTimer);const first=$("pickupSuggestions").querySelector("[data-address-index]");if(first)first.click();else searchPickupText();}
