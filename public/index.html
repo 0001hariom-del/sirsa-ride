@@ -1699,15 +1699,17 @@ function selectRideVehicle(type){selectedRideVehicleType=type;const bike=type===
 $("bikeChoiceBtn").addEventListener("click",()=>selectRideVehicle("bike"));
 $("autoChoiceBtn").addEventListener("click",()=>selectRideVehicle("auto"));
 $("rideModeBtn").addEventListener("click",()=>{
- $("serviceType").value="ride";$("parcelFields").classList.add("hidden");
- $("rideModeBtn").className="primary";$("parcelModeBtn").className="secondary";
- $("rideModeBtn").setAttribute("aria-pressed","true");$("parcelModeBtn").setAttribute("aria-pressed","false");
+ const wasIntercity=$("serviceType").value==="intercity";$("serviceType").value="ride";$("parcelFields").classList.add("hidden");
+ if(wasIntercity){pickupCoords=null;dropoffCoords=null;pickupPlaceMetadata=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;$("pickup").value="";$("dropoff").value="";$("pickupInfo").textContent="अपनी Pickup खोजें या GPS Location लें।";$("dropoffInfo").textContent="अपनी Drop Location खोजें और Confirm करें।";updateFarePreview();}
+ $("rideModeBtn").className="primary";$("intercityModeBtn").className="secondary";$("parcelModeBtn").className="secondary";
+ $("rideModeBtn").setAttribute("aria-pressed","true");$("intercityModeBtn").setAttribute("aria-pressed","false");$("parcelModeBtn").setAttribute("aria-pressed","false");
  $("rideVehicleChoices").classList.remove("hidden");selectRideVehicle(selectedRideVehicleType);
 });
 $("parcelModeBtn").addEventListener("click",()=>{
- $("serviceType").value="parcel";$("parcelFields").classList.remove("hidden");
- $("rideModeBtn").className="secondary";$("parcelModeBtn").className="primary";
- $("rideModeBtn").setAttribute("aria-pressed","false");$("parcelModeBtn").setAttribute("aria-pressed","true");
+ const wasIntercity=$("serviceType").value==="intercity";$("serviceType").value="parcel";$("parcelFields").classList.remove("hidden");
+ if(wasIntercity){pickupCoords=null;dropoffCoords=null;pickupPlaceMetadata=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;$("pickup").value="";$("dropoff").value="";$("pickupInfo").textContent="अपनी Pickup खोजें या GPS Location लें।";$("dropoffInfo").textContent="अपनी Drop Location खोजें और Confirm करें।";updateFarePreview();}
+ $("rideModeBtn").className="secondary";$("intercityModeBtn").className="secondary";$("parcelModeBtn").className="primary";
+ $("rideModeBtn").setAttribute("aria-pressed","false");$("intercityModeBtn").setAttribute("aria-pressed","false");$("parcelModeBtn").setAttribute("aria-pressed","true");
  $("rideVehicleChoices").classList.add("hidden");$("bookBtn").textContent="📦 Parcel बुक करें";
 });
 $("intercityModeBtn").addEventListener("click",()=>{
