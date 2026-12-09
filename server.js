@@ -33,6 +33,7 @@ const loginAttempts = new Map();
 const bookingRateLimits = new Map();
 const mapSearchRateLimits = new Map();
 const mapReverseRateLimits = new Map();
+const mapNavigationRateLimits = new Map();
 
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "18mb", verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
@@ -1453,7 +1454,7 @@ app.get("/api/maps/route",async(req,res)=>{
 });
 app.get("/api/driver/navigation-route",requireDriver,async(req,res)=>{
   const ip=req.ip||req.socket.remoteAddress||"unknown";
-  if(!mapRateLimit(mapReverseRateLimits,ip,40))return res.status(429).json({error:"Navigation route limit पूरी हुई।"});
+  if(!mapRateLimit(mapNavigationRateLimits,ip,120))return res.status(429).json({error:"Navigation route limit पूरी हुई।"});
   const a=[Number(req.query.fromLat),Number(req.query.fromLon)],b=[Number(req.query.toLat),Number(req.query.toLon)];
   if(!a.every(Number.isFinite)||!b.every(Number.isFinite)||a[0]<-90||a[0]>90||b[0]<-90||b[0]>90||a[1]<-180||a[1]>180||b[1]<-180||b[1]>180)return res.status(400).json({error:"Invalid navigation coordinates"});
   if(!getServiceArea(b[0],b[1]))return res.status(403).json({error:"Customer Pickup/Drop Sirsa या Ellenabad service area में होना चाहिए।"});
