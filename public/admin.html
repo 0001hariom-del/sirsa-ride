@@ -597,6 +597,8 @@ function renderDrivers() {
         <td class="captain-actions">
           <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
           <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
+          <button class="secondary" data-action="expiry" data-id="${escapeHTML(driver.id)}">Set RC/DL Expiry</button>
+          <small>${driver.rc_expiry_date?"RC: "+escapeHTML(String(driver.rc_expiry_date).slice(0,10)):"RC expiry not set"} · ${driver.dl_expiry_date?"DL: "+escapeHTML(String(driver.dl_expiry_date).slice(0,10)):"DL expiry not set"}</small>
           ${driver.status==="cancelled"?'<b class="danger">Permanently Cancelled</b>':'<button class="'+(active?"danger":"success")+'" data-action="toggle" data-id="'+escapeHTML(driver.id)+'" data-status="'+escapeHTML(driver.status)+'">'+(active?"Suspend ID":"Reactivate ID")+'</button>'}
           ${driver.status!=="cancelled"?'<button class="danger" data-action="cancel-id" data-id="'+escapeHTML(driver.id)+'">Cancel Permanently</button>':""}
           ${kyc==="approved"?'<button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Revoke KYC</button>':'<button class="success" data-action="kyc-approve" data-id="'+escapeHTML(driver.id)+'" '+(uploaded!==8?'disabled title="All 8 documents are required"':'')+'>Approve KYC</button><button class="danger" data-action="kyc-reject" data-id="'+escapeHTML(driver.id)+'">Reject KYC</button>'}
@@ -972,6 +974,17 @@ $("driversBody").addEventListener("click", async event => {
       });
 
       alert("Driver details updated.");
+    }
+
+    if (action === "expiry") {
+      const current=allDrivers.find(d=>String(d.id)===String(id))||{};
+      const rc=prompt("RC expiry date (YYYY-MM-DD; blank to clear):",current.rc_expiry_date?String(current.rc_expiry_date).slice(0,10):"");
+      if(rc===null)return;
+      const dl=prompt("Driving Licence expiry date (YYYY-MM-DD; blank to clear):",current.dl_expiry_date?String(current.dl_expiry_date).slice(0,10):"");
+      if(dl===null)return;
+      for(const value of [rc,dl])if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value))return alert("Date YYYY-MM-DD format में दर्ज करें।");
+      await api("/api/admin/drivers/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({rc_expiry_date:rc,dl_expiry_date:dl})});
+      alert("Captain document expiry dates updated. Expired documents block online availability and dispatch.");
     }
 
     if (action === "pin") {
