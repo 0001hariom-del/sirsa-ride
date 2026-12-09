@@ -1226,7 +1226,7 @@ async function fetchMapSearch(query,lat,lon){
 // This runs alongside autocomplete and is cached so repeated keystrokes stay responsive.
 const localPoiMemoryCache = new Map();
 async function fetchLocalNamedPlaces(query,lat,lon){
- const q=String(query||"").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\async function fetchMapReverse(lat,lon){");
+ const q=String(query||"").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
  if(q.length<2)return [];
  const key=q.toLowerCase()+"|"+lat.toFixed(2)+"|"+lon.toFixed(2),cached=localPoiMemoryCache.get(key);
  if(cached&&cached.expires>Date.now())return cached.results;
