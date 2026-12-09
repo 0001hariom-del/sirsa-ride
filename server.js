@@ -691,7 +691,7 @@ app.post("/api/admin/logout", requireAdmin, (_req, res) => {
 // This closes the ride operationally but never marks its payment as paid.
 app.patch("/api/admin/rides/:id/complete", requireAdmin, async (req, res) => {
   const rideId = String(req.params.id || "");
-  if (!/^\\d+$/.test(rideId)) return res.status(400).json({ error: "Invalid Booking ID." });
+  if (!/^\d+$/.test(rideId)) return res.status(400).json({ error: "Invalid Booking ID." });
   try {
     if (pool) {
       const result = await pool.query(
