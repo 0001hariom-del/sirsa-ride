@@ -957,7 +957,7 @@ function setupPickupMap(){
 
 function setupDropMap(){
  if(dropoffMap||!window.L)return;
- dropoffMap=L.map("dropMap").setView(SIRSA_CORRIDOR_CENTER,11);
+ dropoffMap=L.map("dropMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,11);
  setupMapViewTools(dropoffMap,"dropMapTools",()=>dropoffMarker?dropoffMarker.getLatLng():dropoffMap.getCenter());
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
