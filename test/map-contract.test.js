@@ -188,3 +188,23 @@ test('captain going offline clears coordinates so dispatch cannot use an old loc
   assert.ok(availability.includes('longitude=CASE WHEN $2 THEN $4::double precision ELSE NULL::double precision END'));
   assert.ok(availability.includes('location_updated_at=CASE WHEN $2 THEN NOW() ELSE NULL END'));
 });
+
+
+test('captain offer expires after 30 seconds and dispatches to another eligible captain', () => {
+  const dispatch = server.slice(server.indexOf('async function dispatchRideNow'), server.indexOf('// =====================================\n// ADMIN LOGIN'));
+  assert.ok(dispatch.includes("offer_expires_at=NOW()+INTERVAL '30 seconds'"));
+  assert.ok(dispatch.includes('attemptedDriverIds: tried'));
+  assert.ok(dispatch.includes('dispatch_attempted_driver_ids=dispatch_attempted_driver_ids||jsonb_build_array(driver_id::text)'));
+  assert.ok(dispatch.includes('async function expireAndRedispatch()'));
+  assert.ok(server.includes('setInterval(() => expireAndRedispatch().catch'));
+  assert.ok(server.includes('5000);'));
+});
+
+test('one captain cannot receive multiple active ride offers simultaneously', () => {
+  const dispatch = server.slice(server.indexOf('async function dispatchRideNow'), server.indexOf('// =====================================\n// ADMIN LOGIN'));
+  assert.ok(dispatch.includes("status IN ('accepted','started')"));
+  assert.ok(dispatch.includes("(status='requested' AND offer_expires_at>NOW())"));
+  assert.ok(dispatch.includes('busyDriverIds: [...busy]'));
+  assert.ok(dispatch.includes('let dispatchQueue = Promise.resolve()'));
+  assert.ok(dispatch.includes('pg_advisory_xact_lock'));
+});
