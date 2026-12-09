@@ -840,9 +840,21 @@ body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
 <script>
 const $ = id => document.getElementById(id);
 const SIRSA = [29.5349,75.0288];
-const SIRSA_CORRIDOR_CENTER = [29.5349,75.0288];
-const SIRSA_CORRIDOR_BOUNDS = [[29.48,74.94],[29.61,75.13]];
-function isSirsaCorridor(lat,lng){return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=29.48&&lat<=29.61&&lng>=74.94&&lng<=75.13;}
+const CLIENT_SERVICE_AREAS={
+ sirsa:{id:"sirsa",name:"Sirsa",center:[29.5349,75.0288],bounds:[[29.48,74.94],[29.61,75.13]]},
+ ellenabad:{id:"ellenabad",name:"Ellenabad",center:[29.4520,74.6610],bounds:[[29.39,74.59],[29.52,74.74]]}
+};
+const SIRSA_CORRIDOR_CENTER=CLIENT_SERVICE_AREAS.sirsa.center;
+const SIRSA_CORRIDOR_BOUNDS=CLIENT_SERVICE_AREAS.sirsa.bounds;
+function getClientServiceArea(lat,lng){
+ lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return null;
+ return Object.values(CLIENT_SERVICE_AREAS).find(a=>lat>=a.bounds[0][0]&&lat<=a.bounds[1][0]&&lng>=a.bounds[0][1]&&lng<=a.bounds[1][1])||null;
+}
+function currentBookingServiceArea(){
+ const point=customerGpsCoords||pickupCoords;
+ return point?getClientServiceArea(point.latitude,point.longitude):null;
+}
+function isSirsaCorridor(lat,lng){return Boolean(getClientServiceArea(lat,lng));}
 
 let homeMapInstance = null;
 let pickupMap = null;
@@ -944,7 +956,8 @@ function setupMapViewTools(mapInstance,toolsId,getPosition){
 function setupPickupMap(){
  if(pickupMap || !window.L)return;
 
- pickupMap=L.map("pickupMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,13);
+ const area=currentBookingServiceArea()||CLIENT_SERVICE_AREAS.sirsa;
+ pickupMap=L.map("pickupMap",{maxBounds:area.bounds,maxBoundsViscosity:1}).setView(area.center,13);
 
  setupMapViewTools(pickupMap,"pickupMapTools",()=>pickupMarker?pickupMarker.getLatLng():pickupMap.getCenter());
 
@@ -957,7 +970,8 @@ function setupPickupMap(){
 
 function setupDropMap(){
  if(dropoffMap||!window.L)return;
- dropoffMap=L.map("dropMap",{maxBounds:SIRSA_CORRIDOR_BOUNDS,maxBoundsViscosity:1}).setView(SIRSA_CORRIDOR_CENTER,13);
+ const area=currentBookingServiceArea()||CLIENT_SERVICE_AREAS.sirsa;
+ dropoffMap=L.map("dropMap",{maxBounds:area.bounds,maxBoundsViscosity:1}).setView(area.center,13);
  setupMapViewTools(dropoffMap,"dropMapTools",()=>dropoffMarker?dropoffMarker.getLatLng():dropoffMap.getCenter());
  dropoffMap.on("click",e=>selectDropoff(e.latlng.lat,e.latlng.lng));
  setTimeout(()=>dropoffMap.invalidateSize(),200);
@@ -1003,12 +1017,13 @@ async function geocodeAddress(query,seq,isPickup){
  const response=await fetch("/api/maps/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
  if(!response.ok){let message="Location search अभी उपलब्ध नहीं है।";try{message=(await response.json()).error||message;}catch(e){}throw new Error(message);}
  const data=await response.json();if(!currentSeq())return null;
- const results=(data.results||[]).filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon))).map(p=>({...p,lat:Number(p.lat),lon:Number(p.lon),display_name:String(p.display_name||"").trim(),source:p.source||data.source||"OpenStreetMap"}));
+ const activeArea=currentBookingServiceArea();
+ const results=(data.results||[]).filter(p=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon))&&(!activeArea||getClientServiceArea(p.lat,p.lon)?.id===activeArea.id)).map(p=>({...p,lat:Number(p.lat),lon:Number(p.lon),display_name:String(p.display_name||"").trim(),source:p.source||data.source||"OpenStreetMap"}));
  const distance=(p)=>{const r=v=>v*Math.PI/180,d1=r(p.lat-lat),d2=r(p.lon-lon),x=Math.sin(d1/2)**2+Math.cos(r(lat))*Math.cos(r(p.lat))*Math.sin(d2/2)**2;return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));};
  return results.sort((a,b)=>distance(a)-distance(b)).slice(0,12);
 }
 function openPickupMap(){$("pickupMapPanel").classList.remove("hidden");$("togglePickupMapBtn").textContent="✕ Map बंद करें";setupPickupMap();setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),100);}
-function setPickupPoint(lat,lng){refreshBookingMiniMap();if(!pickupMap)return;const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
+function setPickupPoint(lat,lng){refreshBookingMiniMap();const area=getClientServiceArea(lat,lng);if(!area)return;if(pickupMap){pickupMap.setMaxBounds(area.bounds);pickupMap.setView([lat,lng],16,{animate:true,duration:.35});}const p=[lat,lng];if(!pickupMarker){pickupMarker=L.marker(p,{draggable:true}).addTo(pickupMap);pickupMarker.on("dragend",()=>{const q=pickupMarker.getLatLng();selectPickup(q.lat,q.lng);});}else pickupMarker.setLatLng(p);pickupMap.setView(p,16,{animate:true,duration:.35});}
 function renderAddressSuggestions(results,isPickup){
  const list=$(isPickup?"pickupSuggestions":"dropSuggestions"),store=isPickup?pickupSearchResults:dropoffSearchResults;
  store.splice(0,store.length,...results);
