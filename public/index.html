@@ -2068,8 +2068,16 @@ function setAuthMode(mode){
 }
 $("loginTab").addEventListener("click",()=>setAuthMode("login"));
 $("signupTab").addEventListener("click",()=>setAuthMode("signup"));
-let firebaseConfig=null, firebaseConfirmation=null, firebaseRecaptcha=null, pendingCustomerName="";
+let firebaseConfig=null, firebaseConfirmation=null, firebaseRecaptcha=null, pendingCustomerName="",pendingCustomerEmail="",pendingCustomerConsent=false;
 window.sirsaCustomerIdToken="";
+async function saveCustomerProfileToServer(profile){
+ if(!window.sirsaCustomerIdToken||!profile||!pendingCustomerConsent)return;
+ try{
+  const response=await fetch("/api/customer/profile",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+window.sirsaCustomerIdToken},body:JSON.stringify({name:profile.name,email:profile.email||"",consent:true})});
+  if(!response.ok){const data=await response.json().catch(()=>({}));console.warn("Customer profile sync:",data.error||response.status);}
+ }catch(error){console.warn("Customer profile sync failed",error);}
+}
+
 async function loadFirebaseAuthConfig(){
  try{
   const response=await fetch("/api/public/firebase-config",{cache:"no-store"}),data=await response.json();
@@ -2092,9 +2100,14 @@ async function loadFirebaseAuthConfig(){
 async function sendCustomerOtp(){
  const signup=!$("signupPanel").classList.contains("hidden");
  const phone=normalizeCustomerPhone(signup?$("signupPhone").value:$("loginPhone").value);
- const name=signup?$("signupName").value.trim():(JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").name||"Customer");
+ const savedProfile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}");
+  const name=signup?$("signupName").value.trim():(savedProfile.name||"Customer");
+  pendingCustomerEmail=signup?$("signupEmail").value.trim().toLowerCase():(savedProfile.email||"");
+  pendingCustomerConsent=signup?$("customerDataConsent").checked:(savedProfile.consent===true);
  if(!/^[6-9]\d{9}$/.test(phone)){ $("authMessage").className="auth-message error";$("authMessage").textContent="सही 10 अंकों का मोबाइल नंबर डालें।";return; }
  if(signup&&name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="अपना पूरा नाम लिखें।";return;}
+  if(signup&&!pendingCustomerConsent){$("authMessage").className="auth-message error";$("authMessage").textContent="Customer details save करने के लिए consent दें।";return;}
+  if(pendingCustomerEmail&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(pendingCustomerEmail)){$("authMessage").className="auth-message error";$("authMessage").textContent="Valid Email ID दर्ज करें।";return;}
  if(!firebaseConfig){
   const ok=await loadFirebaseAuthConfig();
   if(!ok){
