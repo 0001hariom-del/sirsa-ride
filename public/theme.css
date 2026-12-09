@@ -166,3 +166,145 @@ th{background:#1a2b43!important;color:#b9d7ff!important}
 .fare strong{color:#82b8ff!important}
 .profile-menu-row,.profile-identity{border-color:#26374d!important;color:#edf4fc!important}
 @media(prefers-reduced-motion:reduce){.home-book .bike,.booking-screen-head .booking-mark,.home-hero:after{animation:none!important}}
+
+
+/* SIRSA RIDE CUSTOMER HOME — RAPIDO-STYLE READABLE REDESIGN */
+#customerHome.customer-home{
+  width:100%;max-width:570px;height:100dvh;min-height:600px;margin:0 auto;
+  padding:0;background:#f5f6f8!important;color:#17202b!important;
+  overflow:hidden;position:relative;box-shadow:0 0 42px rgba(0,0,0,.24)
+}
+#customerHome .home-map-wrap{
+  height:29vh;min-height:190px;max-height:250px;position:relative;
+  background:#e7edf2!important
+}
+#customerHome .home-map{position:absolute;inset:0}
+#customerHome .home-map-brand{
+  top:13px;left:15px;padding:8px 13px;border-radius:22px;
+  background:#fff;color:#17202b;font-size:13px;font-weight:900;
+  box-shadow:0 3px 12px #17202b20
+}
+#customerHome .home-location-pill{
+  left:5%;right:5%;top:auto;bottom:15px;transform:none;
+  min-height:48px;padding:11px 15px;border-radius:14px;
+  background:#fff;color:#17202b;white-space:normal;
+  box-shadow:0 4px 16px #17202b24
+}
+#customerHome .home-location-pill span{color:#168b57;font-size:17px}
+#customerHome .home-location-pill b{font-size:14px;line-height:1.35;color:#17202b}
+#customerHome .home-location-pill small{font-size:17px;color:#667085}
+#customerHome .home-sheet{
+  position:absolute;top:calc(29vh - 16px);bottom:0;left:0;right:0;
+  overflow-y:auto;overscroll-behavior:contain;
+  padding:13px 17px calc(105px + env(safe-area-inset-bottom));
+  border-radius:23px 23px 0 0;background:#fff;color:#17202b;
+  box-shadow:0 -5px 22px #17202b12
+}
+#customerHome .home-sheet-handle{width:48px;height:5px;border-radius:8px;background:#d7dce3;margin:0 auto 17px}
+#customerHome .sr-home-book{
+  width:100%;min-height:86px;display:flex;align-items:center;gap:13px;
+  padding:16px;border:0!important;border-radius:17px!important;
+  background:#ffd43b!important;color:#171717!important;text-align:left;
+  box-shadow:0 5px 15px #d4a90030!important
+}
+#customerHome .sr-home-bike{font-size:32px;flex:none}
+#customerHome .sr-home-book span:nth-child(2){display:grid;gap:5px;flex:1;min-width:0}
+#customerHome .sr-home-book b{font-size:17px;line-height:1.3;font-weight:900;color:#171717}
+#customerHome .sr-home-book small{font-size:12px;line-height:1.4;color:#51451d}
+#customerHome .sr-home-book strong{font-size:25px;color:#171717}
+#customerHome .sr-category-row{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
+  margin:16px 0 20px
+}
+#customerHome .sr-category-row button{
+  min-width:0;min-height:72px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:7px;padding:8px 3px;
+  border:1px solid #e6e9ee!important;border-radius:13px!important;
+  background:#fff!important;color:#273344!important;box-shadow:none!important;
+  font-size:23px
+}
+#customerHome .sr-category-row small{
+  display:block;font-size:10px;line-height:1.2;font-weight:750;
+  color:#536174;text-align:center;overflow-wrap:anywhere
+}
+#customerHome .sr-popular-head{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:10px;margin:3px 0 10px;color:#17202b
+}
+#customerHome .sr-popular-head b{font-size:16px;font-weight:900}
+#customerHome .sr-popular-head button{
+  padding:6px 10px;border:0!important;border-radius:18px!important;
+  background:#fff4c2!important;color:#765600!important;
+  box-shadow:none!important;font-size:11px
+}
+#customerHome .home-search{
+  min-height:55px;display:flex;align-items:center;gap:10px;
+  padding:7px 8px 7px 14px;border:1px solid #dfe4eb!important;
+  border-radius:13px!important;background:#f8f9fb!important;
+  color:#17202b!important;box-shadow:none!important;font-size:14px;
+  font-weight:750;text-align:left
+}
+#customerHome .home-search-icon{font-size:23px;color:#303b49}
+#customerHome .home-search>span:nth-child(2){flex:1}
+#customerHome .home-speak{
+  padding:10px 12px;border-radius:10px;background:#17202b!important;
+  color:#fff!important;font-size:11px
+}
+#customerHome .home-place-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;margin-top:15px
+}
+#customerHome .home-place{
+  min-width:0;min-height:126px;padding:7px 6px 10px;
+  border:1px solid #e5e8ed!important;border-radius:14px!important;
+  background:#fff!important;color:#263344!important;
+  box-shadow:0 2px 8px #17202b0b!important
+}
+#customerHome .place-photo{
+  width:100%;height:76px;display:grid;place-items:center;
+  border-radius:10px;font-size:30px;color:#fff
+}
+#customerHome .home-place b{
+  display:block;min-height:29px;margin-top:7px;
+  color:#263344!important;font-size:12px!important;
+  font-weight:800;line-height:1.3;text-align:center;
+  overflow-wrap:anywhere
+}
+#customerHome .home-bottom-caption{
+  margin:22px 0 10px;color:#465365;font-size:14px;font-weight:850
+}
+#customerHome .home-logout{
+  margin:0 0 10px;padding:12px;background:#fff!important;
+  color:#b42318!important;border:1px solid #f0d7d7!important
+}
+#bottomNav.bottom-nav{
+  width:min(100%,570px);grid-template-columns:repeat(5,minmax(0,1fr));
+  padding:9px 5px calc(9px + env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.97)!important;
+  border-top:1px solid #e6e9ee!important;
+  box-shadow:0 -5px 20px #17202b13!important;backdrop-filter:blur(16px)
+}
+#bottomNav button{
+  display:grid;justify-items:center;align-content:center;gap:4px;
+  min-height:49px;padding:3px 1px;background:transparent!important;
+  color:#667085!important;box-shadow:none!important;
+  font-size:11px!important;font-weight:750!important
+}
+#bottomNav button strong{font-size:22px;line-height:1.1}
+#bottomNav button.active{color:#1769d2!important}
+#bottomNav button.active strong{color:#1769d2!important}
+@media(max-width:380px){
+ #customerHome .home-sheet{padding-left:12px;padding-right:12px}
+ #customerHome .sr-category-row{gap:5px}
+ #customerHome .sr-category-row small{font-size:9px}
+ #customerHome .home-place-grid{gap:7px}
+ #customerHome .home-place{min-height:116px}
+ #customerHome .place-photo{height:67px}
+ #customerHome .home-place b{font-size:11px!important}
+}
+@media(min-width:700px){
+ #customerHome.customer-home{border-left:1px solid #e5e8ee;border-right:1px solid #e5e8ee}
+}
+@media(prefers-reduced-motion:reduce){
+ #customerHome *,#bottomNav *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
