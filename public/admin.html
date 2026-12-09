@@ -235,6 +235,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
  <button type="button" data-admin-view="captains">🤝 Captains</button>
  <button type="button" data-admin-view="payments">💳 Payments</button>
   <button type="button" data-admin-view="finance">📒 Finance</button>
+  <button type="button" data-admin-view="customers">👥 Customers</button>
  <button type="button" data-admin-view="support">🛟 Support</button>
  <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
@@ -313,6 +314,13 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
  <h3 style="margin-top:24px">⚡ Fastest Captain</h3>
  <p class="small-text" id="fastestCaptainNote">Ride start और completion timestamps अभी database में रिकॉर्ड नहीं होते। इसलिए सही average speed/time ranking उपलब्ध नहीं है; गलत fastest Captain घोषित नहीं किया जाएगा। इसे timestamp tracking जोड़कर सक्रिय किया जाएगा।</p>
  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>Captain</th><th>Completed Rides</th><th>Average KM / Ride</th><th>Average Rating</th><th>Ranking Basis</th></tr></thead><tbody id="financeEfficiencyBody"><tr><td colspan="5">Loading...</td></tr></tbody></table></div>
+</div>
+<div class="panel admin-panel hidden" data-admin-panel="customers" style="margin-top:20px">
+ <div class="section-title"><div><h2>👥 Customer Database</h2><p class="small-text">OTP-verified customer profiles और booking records। Personal details केवल Admin को दिखती हैं।</p></div><button class="secondary" id="refreshCustomersBtn">Refresh</button></div>
+ <div class="cards" style="margin:14px 0"><div class="card"><small>Total Customer Records</small><h2 id="customerDbCount">0</h2></div><div class="card"><small>Total Bookings</small><h2 id="customerDbBookings">0</h2></div><div class="card"><small>Emails Available</small><h2 id="customerDbEmails">0</h2></div></div>
+ <input id="customerDbSearch" type="search" placeholder="नाम, मोबाइल या Email से खोजें" style="width:100%;margin:8px 0 14px;padding:12px">
+ <div class="table-wrap"><table style="min-width:1050px"><thead><tr><th>Customer</th><th>Mobile</th><th>Email</th><th>Joined</th><th>Last Login</th><th>Total Bookings</th><th>Completed</th><th>Total Spend</th><th>Last Booking</th></tr></thead><tbody id="customerDbBody"><tr><td colspan="9">Refresh दबाएँ।</td></tr></tbody></table></div>
+ <p class="small-text">यहाँ OTP-verified accounts और booking records दिखेंगे। पुराने device-only accounts का नाम/फोन तभी जुड़ पाएगा जब वे OTP verify करके consent के साथ profile sync करें।</p>
 </div>
 <div class="panel admin-panel hidden" data-admin-panel="referrals" style="margin-top:20px">
  <div class="section-title"><h2>🎁 Refer & Earn — Admin Report</h2><button class="secondary" id="refreshReferralsBtn">Refresh Referrals</button></div>
@@ -708,6 +716,25 @@ async function loadReferralReport(){
 $("refreshReferralsBtn").addEventListener("click",loadReferralReport);
 
 
+
+let customerDirectory=[];
+function renderCustomerDirectory(){
+ const q=String($("customerDbSearch").value||"").trim().toLowerCase();
+ const rows=customerDirectory.filter(c=>[c.name,c.phone,c.email].some(v=>String(v||"").toLowerCase().includes(q)));
+ $("customerDbBody").innerHTML=rows.length?rows.map(c=>'<tr><td><strong>'+escapeHTML(c.name||"Customer")+'</strong></td><td>'+escapeHTML(c.phone||"—")+'</td><td>'+escapeHTML(c.email||"—")+'</td><td>'+escapeHTML(c.joined_at?new Date(c.joined_at).toLocaleDateString("en-IN"):"Booking record")+'</td><td>'+escapeHTML(c.last_login_at?new Date(c.last_login_at).toLocaleString("en-IN"):"—")+'</td><td>'+Number(c.total_bookings||0)+'</td><td>'+Number(c.completed_rides||0)+'</td><td>₹'+Number(c.total_spend||0).toLocaleString("en-IN")+'</td><td>'+escapeHTML(c.last_booking?new Date(c.last_booking).toLocaleString("en-IN"):"—")+'</td></tr>').join(""):'<tr><td colspan="9">कोई customer record नहीं मिला।</td></tr>';
+}
+async function loadCustomers(){
+ try{
+  customerDirectory=await api("/api/admin/customers");
+  $("customerDbCount").textContent=customerDirectory.length;
+  $("customerDbBookings").textContent=customerDirectory.reduce((n,c)=>n+Number(c.total_bookings||0),0);
+  $("customerDbEmails").textContent=customerDirectory.filter(c=>c.email).length;
+  renderCustomerDirectory();
+ }catch(e){$("customerDbBody").innerHTML='<tr><td colspan="9">'+escapeHTML(e.message)+'</td></tr>';}
+}
+$("refreshCustomersBtn").addEventListener("click",loadCustomers);
+$("customerDbSearch").addEventListener("input",renderCustomerDirectory);
+
 async function loadFinance(){
  try{
   const [ratings,withdrawals]=await Promise.all([api("/api/admin/ratings"),api("/api/admin/withdrawals")]);
@@ -763,7 +790,7 @@ async function loadDashboard() {
     renderCaptainStats();
     renderDrivers();
     await loadWithdrawals();
-    await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings(),loadPaymentLedger(),loadFinance()]);
+    await Promise.all([loadPaymentVerifications(),loadCashDeposits(),loadRatings(),loadPaymentLedger(),loadFinance(),loadCustomers()]);
     await loadSupport();
     await loadSettings();
     await loadReferralReport();
