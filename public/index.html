@@ -1104,11 +1104,13 @@ async function loadPublicAppSettings(){try{const r=await fetch("/api/public/sett
 function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}const bikeChoice=$("bikeChoiceBtn"),autoChoice=$("autoChoiceBtn");if(bikeChoice)bikeChoice.disabled=!publicAppSettings.bike_enabled;if(autoChoice)autoChoice.disabled=publicAppSettings.auto_enabled===false;if($("farePreview")&&!pickupCoords&&!dropoffCoords)$("farePreview").textContent="Pickup और Drop चुनें";}
 async function updateFarePreview(){
  routePreviewRequest++;
+ bookingMiniRoutePoints=[];refreshBookingMiniMap();
  if(!pickupCoords||!dropoffCoords){if(dropoffRouteLine&&dropoffMap){dropoffMap.removeLayer(dropoffRouteLine);dropoffRouteLine=null;}if(dropoffPickupMarker&&dropoffMap){dropoffMap.removeLayer(dropoffPickupMarker);dropoffPickupMarker=null;}if(dropoffTargetMarker&&dropoffMap){dropoffMap.removeLayer(dropoffTargetMarker);dropoffTargetMarker=null;}$("farePreview").textContent="Pickup और Drop चुनें";$("bikeFareOption").textContent="₹ —";$("autoFareOption").textContent="₹ —";return;}
  const request=routePreviewRequest; $("farePreview").textContent="सड़क का Route खोज रहे हैं...";
  try{const a=pickupCoords,b=dropoffCoords,params=new URLSearchParams({fromLat:String(a.latitude),fromLon:String(a.longitude),toLat:String(b.latitude),toLon:String(b.longitude)});
   const r=await fetch("/api/maps/route?"+params.toString(),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Route unavailable");if(request!==routePreviewRequest)return;
   const km=Number(d.distance_km);if(!Number.isFinite(km)||km<=0)throw new Error("Invalid route distance");
+  const roadCoordinates=d.geometry?.coordinates||[];bookingMiniRoutePoints=roadCoordinates.length>1?roadCoordinates.map(p=>[Number(p[1]),Number(p[0])]).filter(p=>p.every(Number.isFinite)):[];refreshBookingMiniMap();
   if(dropoffMap){const coords=d.geometry?.coordinates||[];if(coords.length>1){const points=coords.map(p=>[p[1],p[0]]);if(dropoffRouteLine)dropoffMap.removeLayer(dropoffRouteLine);dropoffRouteLine=L.polyline(points,{color:"#1769d2",weight:5,opacity:.88}).addTo(dropoffMap);
     if(!dropoffPickupMarker)dropoffPickupMarker=L.marker([a.latitude,a.longitude]).addTo(dropoffMap).bindTooltip("Pickup");else dropoffPickupMarker.setLatLng([a.latitude,a.longitude]);
     if(!dropoffTargetMarker)dropoffTargetMarker=L.marker([b.latitude,b.longitude]).addTo(dropoffMap).bindTooltip("Drop");else dropoffTargetMarker.setLatLng([b.latitude,b.longitude]);
@@ -1892,7 +1894,7 @@ function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,""
 function setBottomNavActive(section){
  document.querySelectorAll("[data-nav]").forEach(button=>button.classList.toggle("active",button.dataset.nav===section));
 }
-let bookingMiniMap=null,bookingMiniPickup=null,bookingMiniDrop=null,bookingMiniLine=null;
+let bookingMiniMap=null,bookingMiniPickup=null,bookingMiniDrop=null,bookingMiniLine=null,bookingMiniRoutePoints=[];
 function initBookingMiniMap(){
  if(!window.L||bookingMiniMap||!$("bookingMiniMap"))return;
  bookingMiniMap=L.map("bookingMiniMap",{zoomControl:false,attributionControl:false,scrollWheelZoom:false}).setView(SIRSA,14);
@@ -1906,7 +1908,8 @@ function refreshBookingMiniMap(){
  if(pickupCoords){const p=[pickupCoords.latitude,pickupCoords.longitude];points.push(p);if(!bookingMiniPickup)bookingMiniPickup=L.circleMarker(p,{radius:8,color:"#fff",weight:3,fillColor:"#16a34a",fillOpacity:1}).addTo(bookingMiniMap);else bookingMiniPickup.setLatLng(p);}
  if(dropoffCoords){const p=[dropoffCoords.latitude,dropoffCoords.longitude];points.push(p);if(!bookingMiniDrop)bookingMiniDrop=L.marker(p).addTo(bookingMiniMap);else bookingMiniDrop.setLatLng(p);}
  if(bookingMiniLine){bookingMiniMap.removeLayer(bookingMiniLine);bookingMiniLine=null;}
- if(points.length===2){bookingMiniLine=L.polyline(points,{color:"#234fd6",weight:4,opacity:.9}).addTo(bookingMiniMap);bookingMiniMap.fitBounds(points,{padding:[35,35],maxZoom:16});}
+ if(points.length===2&&bookingMiniRoutePoints.length>1){bookingMiniLine=L.polyline(bookingMiniRoutePoints,{color:"#234fd6",weight:5,opacity:.95,lineCap:"round",lineJoin:"round"}).addTo(bookingMiniMap);bookingMiniMap.fitBounds(L.latLngBounds(bookingMiniRoutePoints),{padding:[35,35],maxZoom:16});}
+  else if(points.length===2){bookingMiniMap.fitBounds(points,{padding:[35,35],maxZoom:16});}
  else if(points.length===1)bookingMiniMap.setView(points[0],16);
 }
 function initHomeMap(){
