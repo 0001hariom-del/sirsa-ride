@@ -71,7 +71,7 @@ test('customer autocomplete is debounced for pickup and drop', () => {
 });
 
 test('route distance and the approved per-kilometre rates are recalculated on the server', () => {
-  assert.ok(server.includes('selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude)'));
+  assert.ok(server.includes('selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude,rideVehicleType==="auto"?"drive":"motorcycle")'));
   assert.ok(server.includes('Math.max(1, Math.ceil(routeDistanceKm)) * fareRate'));
   assert.ok(server.includes('bike_per_km_fare ?? 10'));
   assert.ok(server.includes('auto_per_km_fare ?? 12'));
@@ -117,7 +117,7 @@ test('GPS city scopes local search, maps and local ride endpoints', () => {
 
 test('captain navigation uses an authenticated endpoint and labels fastest and shortest routes', () => {
   assert.ok(server.includes('app.get("/api/driver/navigation-route",requireDriver'));
-  assert.ok(server.includes('routes.sort((x,y)=>(x.duration_s??Infinity)'));
+  assert.ok(server.includes('const route=await fetchRoadRoute(a[0],a[1],b[0],b[1],"motorcycle")'));
   assert.ok(server.includes('traffic_available:false'));
   assert.ok(customer.includes('dropArea.id!==activeArea.id'));
   const driver = fs.readFileSync('public/driver.html', 'utf8');
