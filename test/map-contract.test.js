@@ -268,3 +268,11 @@ test('captain ride history API does not expose customer mobile number', () => {
   const driver = fs.readFileSync('public/driver.html', 'utf8');
   assert.ok(!driver.includes('ride.customer_phone'));
 });
+
+
+test('captain ride history strips customer phone from the in-memory fallback too', () => {
+  const start = server.indexOf('app.get("/api/driver/rides"');
+  const end = server.indexOf('// DRIVER EARNINGS', start);
+  const history = server.slice(start, end);
+  assert.ok(history.includes('.map(({ customer_phone, ...ride }) => ride)'));
+});
