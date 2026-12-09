@@ -903,16 +903,16 @@ app.get("/api/admin/captains/:id/rides", requireAdmin, async (req,res) => {
   try {
     if(pool) {
       const result=await pool.query(
-        `SELECT id,customer_name,pickup,dropoff,
-          pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude,
-          driver_latitude,driver_longitude,driver_location_updated_at,
-          route_distance_km,driver_name,driver_id,status,fare,payment_method,payment_status,
-          created_at,service_type,
-          COALESCE(ROUND(fare*0.15),0)::int AS platform_commission,
-          (fare-COALESCE(ROUND(fare*0.15),0))::int AS captain_share,
+        `SELECT rides.id,rides.customer_name,rides.pickup,rides.dropoff,
+          rides.pickup_latitude,rides.pickup_longitude,rides.dropoff_latitude,rides.dropoff_longitude,
+          rides.driver_latitude,rides.driver_longitude,rides.driver_location_updated_at,
+          rides.route_distance_km,rides.driver_name,rides.driver_id,rides.status,rides.fare,
+          rides.payment_method,rides.payment_status,rides.created_at,rides.service_type,
+          COALESCE(ROUND(rides.fare*0.15),0)::int AS platform_commission,
+          (rides.fare-COALESCE(ROUND(rides.fare*0.15),0))::int AS captain_share,
           rr.rating,rr.feedback AS customer_feedback
          FROM rides LEFT JOIN ride_ratings rr ON rr.ride_id=rides.id
-         WHERE driver_id=$1 ORDER BY created_at DESC LIMIT 500`,
+         WHERE rides.driver_id=$1 ORDER BY rides.created_at DESC LIMIT 500`,
         [id]
       );
       return res.json(result.rows);
