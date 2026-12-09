@@ -249,7 +249,7 @@ async function initDb() {
       last_login_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
-  await pool.query(\`CREATE TABLE IF NOT EXISTS customer_blocks (phone TEXT PRIMARY KEY, reason TEXT NOT NULL, blocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), blocked_by TEXT NOT NULL DEFAULT 'admin')\`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS customer_blocks (phone TEXT PRIMARY KEY, reason TEXT NOT NULL, blocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), blocked_by TEXT NOT NULL DEFAULT 'admin')`);
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS rc_expiry_date DATE");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS dl_expiry_date DATE");
   await pool.query("CREATE INDEX IF NOT EXISTS customer_blocks_phone_idx ON customer_blocks(phone)");
@@ -1138,7 +1138,7 @@ app.patch("/api/admin/customers/:phone/block",requireAdmin,async(req,res)=>{
 });
 app.get("/api/admin/customer-duplicates",requireAdmin,async(_req,res)=>{
  if(!pool)return res.json([]);
- try{const q=await pool.query(\`SELECT LOWER(REGEXP_REPLACE(TRIM(full_name),'[[:space:]]+',' ','g')) AS name_key,MIN(full_name) AS customer_name,ARRAY_AGG(phone ORDER BY phone) AS phones,COUNT(*)::int AS profiles FROM customer_profiles GROUP BY LOWER(REGEXP_REPLACE(TRIM(full_name),'[[:space:]]+',' ','g')) HAVING COUNT(*)>1 ORDER BY profiles DESC LIMIT 200\`);return res.json(q.rows);}
+ try{const q=await pool.query(`SELECT LOWER(REGEXP_REPLACE(TRIM(full_name),'[[:space:]]+',' ','g')) AS name_key,MIN(full_name) AS customer_name,ARRAY_AGG(phone ORDER BY phone) AS phones,COUNT(*)::int AS profiles FROM customer_profiles GROUP BY LOWER(REGEXP_REPLACE(TRIM(full_name),'[[:space:]]+',' ','g')) HAVING COUNT(*)>1 ORDER BY profiles DESC LIMIT 200`);return res.json(q.rows);}
  catch(error){console.error(error);return res.status(500).json({error:"Duplicate review load नहीं हुआ।"});}
 });
 app.get("/api/admin/customers/:phone/rides",requireAdmin,async(req,res)=>{
