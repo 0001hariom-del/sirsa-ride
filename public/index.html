@@ -129,6 +129,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 .permission-secondary{background:#eef2f8;color:#26364d}
 
 
+.profile-panel{margin-top:18px;padding-top:16px;border-top:1px solid #edf1f7}.profile-panel h3{font-size:14px;margin:0 0 8px}.profile-panel label{display:block;margin:12px 0 6px}.profile-panel input,.profile-panel select{width:100%;min-height:45px;padding:12px;border:1px solid #dce4ef;border-radius:11px;background:#fbfcff;font:inherit;font-size:13px}.profile-panel .primary{margin-top:12px}.saved-address-item{padding:12px;border:1px solid #e5eaf2;border-radius:13px;background:#fff}.saved-address-item strong{font-size:13px}.saved-address-item p{font-size:12px;line-height:1.5;color:#53627a;overflow-wrap:anywhere;margin:6px 0}.saved-address-actions{display:flex;gap:8px;flex-wrap:wrap}.saved-address-actions button{flex:1;min-width:85px}
 /* CUSTOMER HOME — polished mobile-first layout */
 .customer-home{max-width:570px;min-height:100vh;margin:auto;padding:20px 16px 28px;background:#f4f7fc}
 .home-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -424,7 +425,30 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 
 </div>
 
-<div class="card hidden" id="profileCard"><h2>👤 My Profile</h2><div id="profileDetails" class="ride-details"></div></div>
+<div class="card hidden" id="profileCard">
+ <h2>👤 My Profile</h2>
+ <div id="profileDetails" class="ride-details"></div>
+ <form id="profileEditForm" class="profile-panel">
+  <h3>Profile Details</h3>
+  <label for="profileEditName">पूरा नाम</label><input id="profileEditName" maxlength="80" autocomplete="name" required placeholder="अपना नाम">
+  <label for="profileEditPhone">मोबाइल नंबर</label><input id="profileEditPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" required placeholder="10 अंकों का मोबाइल नंबर">
+  <button class="primary" type="submit">Profile Update करें</button>
+  <p id="profileEditNotice" class="muted" aria-live="polite"></p>
+ </form>
+ <div class="profile-panel">
+  <h3>📍 Saved Addresses</h3>
+  <p class="muted">घर, काम या किसी पसंदीदा जगह का पता सेव करें। अगली Booking में सीधे इस्तेमाल कर सकेंगे।</p>
+  <form id="savedAddressForm">
+   <label for="savedAddressLabel">पते का नाम</label>
+   <select id="savedAddressLabel" required><option value="Home">घर (Home)</option><option value="Work">काम (Work)</option><option value="Other">अन्य (Other)</option></select>
+   <label for="savedAddressText">पूरा पता</label>
+   <input id="savedAddressText" maxlength="250" required placeholder="मकान नंबर, गली, क्षेत्र, शहर">
+   <button class="primary" type="submit">पता सेव करें</button>
+   <p id="savedAddressNotice" class="muted" aria-live="polite"></p>
+  </form>
+  <div id="savedAddressList" class="customer-list"><div class="empty-state">अभी कोई पता सेव नहीं है।</div></div>
+ </div>
+</div>
 <footer class="hidden">© 2026 Sirsa Ride | Made for Sirsa, Haryana</footer>
 </div>
 
@@ -1179,6 +1203,61 @@ $("supportForm").addEventListener("submit",async event=>{
 });
 $("supportRideId").addEventListener("change",loadCustomerSupport);
 
+/* PROFILE EDITING + DEVICE-LOCAL SAVED ADDRESSES */
+const SAVED_ADDRESSES_KEY="sirsaSavedAddresses";
+function getSavedAddresses(){try{const rows=JSON.parse(localStorage.getItem(SAVED_ADDRESSES_KEY)||"[]");return Array.isArray(rows)?rows.filter(x=>x&&typeof x.address==="string"):[];}catch(e){return [];}}
+function renderSavedAddresses(){
+ const box=$("savedAddressList");if(!box)return;
+ const rows=getSavedAddresses();
+ box.innerHTML=rows.length?rows.map((item,index)=>'<article class="saved-address-item"><strong>'+escapeHTML(({Home:"🏠 घर",Work:"💼 काम",Other:"📍 अन्य"})[item.label]||"📍 "+item.label)+'</strong><p>'+escapeHTML(item.address)+'</p><div class="saved-address-actions"><button type="button" class="secondary" data-use-address="'+index+'" data-target="pickup">Pickup में लगाएँ</button><button type="button" class="secondary" data-use-address="'+index+'" data-target="dropoff">Drop में लगाएँ</button><button type="button" class="secondary" data-delete-address="'+index+'">हटाएँ</button></div></article>').join(""):'<div class="empty-state">अभी कोई पता सेव नहीं है।</div>';
+}
+function renderProfileDetails(){
+ const profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}");
+ $("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML(profile.name||$("customerName").value||"—")+"<br><b>Mobile:</b> "+escapeHTML(profile.phone||$("customerPhone").value||"—")+"<br><b>Customer ID:</b> "+escapeHTML(profile.customerId||"—");
+ $("profileEditName").value=profile.name||$("customerName").value||"";
+ $("profileEditPhone").value=normalizeCustomerPhone(profile.phone||$("customerPhone").value||"");
+ renderSavedAddresses();
+}
+$("profileEditForm").addEventListener("submit",event=>{
+ event.preventDefault();
+ const name=$("profileEditName").value.trim(),phone=normalizeCustomerPhone($("profileEditPhone").value);
+ if(name.length<2||! /^[6-9]\\d{9}$/.test(phone)){$("profileEditNotice").textContent="सही नाम और 10 अंकों का भारतीय मोबाइल नंबर डालें।";return;}
+ let profile={};try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}")||{};}catch(e){}
+ profile={...profile,customerId:profile.customerId||("SR-"+Math.random().toString(36).slice(2,8).toUpperCase()),name,phone};
+ localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));
+ $("customerName").value=name;$("customerPhone").value=phone;
+ $("homeCustomerName").textContent=name.split(/\\s+/)[0];
+ $("profileEditNotice").textContent="✅ Profile अपडेट हो गई।";
+ renderProfileDetails();
+});
+$("savedAddressForm").addEventListener("submit",event=>{
+ event.preventDefault();
+ const label=$("savedAddressLabel").value,address=$("savedAddressText").value.trim();
+ if(!address){$("savedAddressNotice").textContent="पूरा पता लिखें।";return;}
+ const rows=getSavedAddresses().filter(x=>x.label!==label);
+ rows.push({label,address});
+ try{localStorage.setItem(SAVED_ADDRESSES_KEY,JSON.stringify(rows.slice(-10)));$("savedAddressText").value="";$("savedAddressNotice").textContent="✅ "+label+" address सेव हो गया।";renderSavedAddresses();}
+ catch(e){$("savedAddressNotice").textContent="पता सेव नहीं हो पाया। Browser storage जाँचें।";}
+});
+$("savedAddressList").addEventListener("click",event=>{
+ const use=event.target.closest("[data-use-address]");
+ if(use){
+  const item=getSavedAddresses()[Number(use.dataset.useAddress)];if(!item)return;
+  if(use.dataset.target==="pickup"){
+   $("pickup").value=item.address;$("pickupAutoLabel").textContent=item.address;pickupCoords=null;
+   $("pickupAdvancedControls").classList.remove("hidden");
+   $("notice").textContent="Saved Pickup address लगाया गया। Booking से पहले Map पर location confirm करें।";
+   openCustomerSection("booking");
+  }else{
+   $("dropoff").value=item.address;dropoffCoords=null;
+   $("notice").textContent="Saved Drop address लगाया गया। Booking से पहले Map पर location confirm करें।";
+   openCustomerSection("booking");
+  }
+  return;
+ }
+ const del=event.target.closest("[data-delete-address]");
+ if(del){const rows=getSavedAddresses();rows.splice(Number(del.dataset.deleteAddress),1);localStorage.setItem(SAVED_ADDRESSES_KEY,JSON.stringify(rows));renderSavedAddresses();}
+});
 /* CUSTOMER ENTRY — device-local profile until server OTP login is enabled */
 function normalizeCustomerPhone(value){return String(value||"").replace(/\D/g,"").slice(-10);}
 function showCustomerHome(){
@@ -1202,7 +1281,7 @@ function openCustomerSection(section){
   setTimeout(()=>pickupMap&&pickupMap.invalidateSize(),180);
   if(!pickupCoords)requestPickupGPS(false);
  }
- if(section==="profile")$("profileDetails").innerHTML="<b>Name:</b> "+escapeHTML($("customerName").value)+"<br><b>Mobile:</b> "+escapeHTML($("customerPhone").value)+"<br><b>Customer ID:</b> "+escapeHTML((JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}").customerId)||"—");
+ if(section==="profile")renderProfileDetails();
  if(section==="support"&&trackedRideId){$("supportRideId").value=trackedRideId;loadCustomerSupport();}if(section==="tracking"&&trackedRideId){$("trackId").value=trackedRideId;startTrackingPolling();}if(section==="rides")loadCustomerRides("all");if(section==="wallet")loadCustomerWallet();
  window.scrollTo({top:0,behavior:"instant"});
 }
