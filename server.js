@@ -1224,7 +1224,7 @@ async function fetchMapSearch(query,lat,lon){
  for(const q of queries){
   try{
    const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=in&q="+encodeURIComponent(q)+"&viewbox="+(lon-0.8)+","+(lat+0.8)+","+(lon+0.8)+","+(lat-0.8);
-   const response=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 (location search; contact: support@sirsa-ride.in)"}});
+   const response=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 location-search"}});
    if(!response.ok)throw new Error("Nominatim search HTTP "+response.status);
    const data=await response.json();
    const items=data.map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:p.display_name||"",name:p.name||p.address?.shop||p.address?.amenity||"",type:p.type||"place",place_id:p.place_id}));
@@ -1289,7 +1289,7 @@ async function fetchMapReverse(lat,lon){
   if(address)return {lat,lon,place_name:p.name||p.street||"",complete_address:address,source:"Photon",accuracy_m:null};
  }catch(error){console.warn("Photon reverse fallback to Nominatim:",error.message);}
  const url="https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat="+lat+"&lon="+lon;
- const r=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 (reverse geocoding; contact: support@sirsa-ride.in)"}});
+ const r=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 reverse-geocoding"}});
  if(!r.ok)throw new Error("Nominatim reverse HTTP "+r.status);
  const d=await r.json(),a=d.address||{},address=d.display_name||[a.amenity,a.shop,a.road,a.neighbourhood,a.suburb,a.city||a.town||a.village,a.county,a.state,a.postcode].filter(Boolean).join(", ");
  if(!address)throw new Error("No address found");
