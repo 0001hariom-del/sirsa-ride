@@ -2567,7 +2567,7 @@ app.post("/api/rides", async (req, res) => {
     const dropoff = String(req.body?.dropoff || "").trim();
     const serviceType = String(req.body?.service_type || "ride");
     const rideVehicleType = String(req.body?.ride_vehicle_type || "bike").toLowerCase();
-    if (serviceType === "ride" && !["bike","auto"].includes(rideVehicleType)) return res.status(400).json({error:"Bike या Auto चुनें।"});
+    if (["ride","intercity"].includes(serviceType) && !["bike","auto"].includes(rideVehicleType)) return res.status(400).json({error:"Bike या Auto चुनें।"});
     const packageCategory = req.body?.package_category ? String(req.body.package_category) : null;
     const packageWeight = req.body?.package_weight_kg == null || req.body.package_weight_kg === "" ? null : Number(req.body.package_weight_kg);
     const packageDimensions = String(req.body?.package_dimensions || "").trim().slice(0, 80);
@@ -2576,10 +2576,10 @@ app.post("/api/rides", async (req, res) => {
     const deliveryInstructions = String(req.body?.delivery_instructions || "").trim().slice(0, 250);
     const isFragile = req.body?.is_fragile === true;
     const deliveryStops = Array.isArray(req.body?.delivery_stops) ? req.body.delivery_stops.map(x => String(x || "").trim()).filter(Boolean).slice(0, 5) : [];
-    if (!["ride", "parcel"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
+    if (!["ride", "parcel", "intercity"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
     const activeSettings=await readAppSettings();
-    if(serviceType==="ride"&&rideVehicleType==="bike"&&activeSettings.bike_enabled===false)return res.status(403).json({error:"Bike Taxi service फिलहाल बंद है।"});
-    if(serviceType==="ride"&&rideVehicleType==="auto"&&activeSettings.auto_enabled===false)return res.status(403).json({error:"Auto service फिलहाल बंद है।"});
+    if(["ride","intercity"].includes(serviceType)&&rideVehicleType==="bike"&&activeSettings.bike_enabled===false)return res.status(403).json({error:"Bike Taxi service फिलहाल बंद है।"});
+    if(["ride","intercity"].includes(serviceType)&&rideVehicleType==="auto"&&activeSettings.auto_enabled===false)return res.status(403).json({error:"Auto service फिलहाल बंद है।"});
     if(serviceType==="parcel"&&!activeSettings.parcel_enabled)return res.status(403).json({error:"Parcel service फिलहाल बंद है।"});
     if (serviceType === "parcel") {
       if (!["documents", "food", "electronics", "fragile", "general", "other"].includes(packageCategory)) return res.status(400).json({ error: "Parcel category चुनें" });
@@ -2653,14 +2653,21 @@ app.post("/api/rides", async (req, res) => {
     const dropoffLongitude = req.body?.dropoff_longitude == null || req.body.dropoff_longitude === "" ? null : Number(req.body.dropoff_longitude);
     if (pickupLatitude === null || pickupLongitude === null || dropoffLatitude === null || dropoffLongitude === null || !Number.isFinite(dropoffLatitude) || !Number.isFinite(dropoffLongitude) || dropoffLatitude < -90 || dropoffLatitude > 90 || dropoffLongitude < -180 || dropoffLongitude > 180) return res.status(400).json({ error: "Pickup और Drop दोनों Map पर चुनना जरूरी है।" });
     const pickupArea=getServiceArea(pickupLatitude,pickupLongitude),dropoffArea=getServiceArea(dropoffLatitude,dropoffLongitude);
-    if(!pickupArea||!dropoffArea||pickupArea.id!==dropoffArea.id)return res.status(403).json({error:"Local Ride का Pickup और Drop एक ही शहर — Sirsa या Ellenabad — में होना चाहिए।"});
+    if(serviceType==="intercity"){
+      const endpoints=[{lat:29.44334,lon:74.6678},{lat:29.53413,lon:75.04469}];
+      const near=(lat,lon,p)=>Math.abs(lat-p.lat)<=0.0005&&Math.abs(lon-p.lon)<=0.0005;
+      const fixedRoute=(near(pickupLatitude,pickupLongitude,endpoints[0])&&near(dropoffLatitude,dropoffLongitude,endpoints[1]))||(near(pickupLatitude,pickupLongitude,endpoints[1])&&near(dropoffLatitude,dropoffLongitude,endpoints[0]));
+      if(!fixedRoute)return res.status(403).json({error:"Intercity अभी केवल Ellenabad Bus Stand ↔ Sirsa Bus Stand के बीच उपलब्ध है।"});
+    }else if(!pickupArea||!dropoffArea||pickupArea.id!==dropoffArea.id){
+      return res.status(403).json({error:"Local Ride का Pickup और Drop एक ही शहर — Sirsa या Ellenabad — में होना चाहिए।"});
+    }
     if(req.body?.dropoff_confirmed!==true)return res.status(400).json({error:"Drop Location को Confirm करना जरूरी है।"});
     let selectedRoute;
     try{selectedRoute=await fetchRoadRoute(pickupLatitude,pickupLongitude,dropoffLatitude,dropoffLongitude);}
     catch(routeError){console.error("Booking route unavailable:",routeError);return res.status(400).json({error:"इस Pickup और Drop के बीच सड़क का भरोसेमंद Route नहीं मिल पाया। Pin को सड़क के पास चुनें और दोबारा कोशिश करें।"});}
     const distanceMeters=selectedRoute.distance_m;
     const routeDistanceKm=distanceMeters/1000;
-    const fareRate = serviceType === "ride" ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
+    const fareRate = ["ride","intercity"].includes(serviceType) ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
     const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * fareRate;
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
@@ -2788,7 +2795,7 @@ app.post("/api/rides", async (req, res) => {
         dropoff_longitude: dropoffLongitude,
         route_distance_km: routeDistanceKm,
         service_type: serviceType,
-        ride_vehicle_type: serviceType === "ride" ? rideVehicleType : "bike",
+        ride_vehicle_type: ["ride","intercity"].includes(serviceType) ? rideVehicleType : "bike",
         package_category: serviceType === "parcel" ? packageCategory : null,
         package_weight_kg: serviceType === "parcel" ? packageWeight : null,
         package_dimensions: serviceType === "parcel" ? packageDimensions : null,
@@ -2810,7 +2817,7 @@ app.post("/api/rides", async (req, res) => {
     // Return the latest dispatch result so the customer immediately sees the offered driver.
     ride = await dispatchRide(ride.id) || ride;
 
-    res.status(201).json({ ...ride, fare: calculatedFare, fare_rate_per_km: fareRate, ride_vehicle_type: serviceType === "ride" ? rideVehicleType : "bike", wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
+    res.status(201).json({ ...ride, fare: calculatedFare, fare_rate_per_km: fareRate, ride_vehicle_type: ["ride","intercity"].includes(serviceType) ? rideVehicleType : "bike", wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
     console.error(error);
     res.status(error.status || 500).json({
