@@ -297,3 +297,12 @@ test('captain app reports GPS accuracy to help riders improve location quality',
   assert.ok(driver.includes('position.coords.accuracy'));
   assert.ok(driver.includes('GPS बेहतर करें'));
 });
+
+
+test('customer live tracking reports road-based route distance and provider ETA', () => {
+  const index = fs.readFileSync('public/index.html', 'utf8');
+  assert.ok(index.includes('id="roadEtaInfo"'));
+  assert.ok(index.includes('सीधी दूरी:'));
+  assert.ok(index.includes('सड़क की दूरी:'));
+  assert.ok(index.includes('data.duration_s'));
+});
