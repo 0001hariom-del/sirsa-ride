@@ -1138,7 +1138,7 @@ app.patch("/api/admin/customers/:phone/block",requireAdmin,async(req,res)=>{
 });
 app.get("/api/admin/customer-duplicates",requireAdmin,async(_req,res)=>{
  if(!pool)return res.json([]);
- try{const q=await pool.query(\`SELECT LOWER(REGEXP_REPLACE(TRIM(full_name),'\\\\s+',' ','g')) AS name_key,MIN(full_name) AS customer_name,ARRAY_AGG(phone ORDER BY phone) AS phones,COUNT(*)::int AS profiles FROM customer_profiles GROUP BY LOWER(REGEXP_REPLACE(TRIM(full_name),'\\\\s+',' ','g')) HAVING COUNT(*)>1 ORDER BY profiles DESC LIMIT 200\`);return res.json(q.rows);}
+ try{const q=await pool.query(\`SELECT LOWER(REGEXP_REPLACE(TRIM(full_name),'[[:space:]]+',' ','g')) AS name_key,MIN(full_name) AS customer_name,ARRAY_AGG(phone ORDER BY phone) AS phones,COUNT(*)::int AS profiles FROM customer_profiles GROUP BY LOWER(REGEXP_REPLACE(TRIM(full_name),'[[:space:]]+',' ','g')) HAVING COUNT(*)>1 ORDER BY profiles DESC LIMIT 200\`);return res.json(q.rows);}
  catch(error){console.error(error);return res.status(500).json({error:"Duplicate review load नहीं हुआ।"});}
 });
 app.get("/api/admin/customers/:phone/rides",requireAdmin,async(req,res)=>{
@@ -1704,10 +1704,20 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
       vehicle_type,
       vehicle_number,
       status,
-      pin
+      pin,
+      rc_expiry_date,
+      dl_expiry_date
     } = req.body || {};
 
     const updates = {};
+
+    for (const [field,value] of [["rc_expiry_date",rc_expiry_date],["dl_expiry_date",dl_expiry_date]]) {
+      if (value !== undefined) {
+        const date=String(value||"").trim();
+        if (date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return res.status(400).json({error:"Expiry date must be YYYY-MM-DD"});
+        updates[field]=date||null;
+      }
+    }
 
     if (name !== undefined) {
       updates.name = String(name).trim();
