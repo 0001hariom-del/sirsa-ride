@@ -129,3 +129,14 @@ test('captain navigation uses an authenticated endpoint and labels fastest and s
 test('unsupported device GPS clears any stale manual pickup and drop selection', () => {
   assert.match(customer, /if\(source===\"device_gps\"\)\{customerGpsCoords=null;pickupCoords=null;pickupPlaceMetadata=null;dropoffCoords=null;dropoffPlaceMetadata=null;dropoffConfirmed=false;/);
 });
+
+test('captain navigation refreshes after meaningful GPS movement and supports manual refresh', () => {
+  const driver = fs.readFileSync('public/driver.html', 'utf8');
+  assert.ok(driver.includes('window.captainNavigationCache'));
+  assert.ok(driver.includes('navigationDistanceMeters'));
+  assert.ok(driver.includes('moved<120'));
+  assert.ok(driver.includes('Date.now()-previous.savedAt<30000'));
+  assert.ok(driver.includes('Route Refresh'));
+  assert.ok(driver.includes('loadCaptainRoutes(true)'));
+  assert.ok(driver.includes('window.captainMapInstances'));
+});
