@@ -687,12 +687,51 @@ app.post("/api/admin/logout", requireAdmin, (_req, res) => {
   res.json({ ok: true });
 });
 
-// Admin ride completion is intentionally disabled.
-// Only the assigned Captain may accept, start, and complete their own ride.
-app.patch("/api/admin/rides/:id/complete", requireAdmin, (_req, res) => {
-  return res.status(403).json({
-    error: "Admin ride completion disabled. Assigned Captain must complete the ride from Captain Portal."
-  });
+// Admin emergency completion for a ride stuck in Started state.
+// This closes the ride operationally but never marks its payment as paid.
+app.patch("/api/admin/rides/:id/complete", requireAdmin, async (req, res) => {
+  const rideId = String(req.params.id || "");
+  if (!/^\\d+$/.test(rideId)) return res.status(400).json({ error: "Invalid Booking ID." });
+  try {
+    if (pool) {
+      const result = await pool.query(
+        `UPDATE rides
+         SET status='completed',
+             admin_completed_at=NOW(),
+             payment_status=CASE
+               WHEN COALESCE(payment_status,'unpaid')='unpaid' AND payment_method IS NULL THEN 'payment_due'
+               ELSE payment_status
+             END,
+             driver_latitude=NULL,
+             driver_longitude=NULL,
+             driver_location_updated_at=NULL
+         WHERE id=$1 AND status='started'
+         RETURNING id,status,payment_status,admin_completed_at`,
+        [rideId]
+      );
+      if (!result.rowCount) {
+        const existing = await pool.query("SELECT status FROM rides WHERE id=$1", [rideId]);
+        if (!existing.rowCount) return res.status(404).json({ error: "Booking नहीं मिली।" });
+        return res.status(409).json({ error: "यह Ride Started स्थिति में नहीं है। Current status: " + existing.rows[0].status });
+      }
+      await awardReferralForRide(rideId).catch(error => console.error("Referral reward check failed:", error));
+      return res.json({ ok: true, ride: result.rows[0], message: "Ride Admin द्वारा force complete कर दी गई। Payment status अलग से verify करें।" });
+    }
+    const ride = memoryRides.find(item => String(item.id) === rideId);
+    if (!ride) return res.status(404).json({ error: "Booking नहीं मिली।" });
+    if (ride.status !== "started") return res.status(409).json({ error: "यह Ride Started स्थिति में नहीं है। Current status: " + ride.status });
+    ride.status = "completed";
+    ride.admin_completed_at = new Date().toISOString();
+    if ((!ride.payment_status || ride.payment_status === "unpaid") && !ride.payment_method) ride.payment_status = "payment_due";
+    ride.driver_latitude = null;
+    ride.driver_longitude = null;
+    ride.driver_location_updated_at = null;
+    await awardReferralForRide(rideId).catch(error => console.error("Referral reward check failed:", error));
+    return res.json({ ok: true, ride: { id: ride.id, status: ride.status, payment_status: ride.payment_status, admin_completed_at: ride.admin_completed_at }, message: "Ride Admin द्वारा force complete कर दी गई। Payment status अलग से verify करें।" });
+  } catch (error) {
+    console.error("Admin force-complete ride error:", error);
+    return res.status(500).json({ error: "Ride complete नहीं हो सकी।" });
+  }
 });
 
 // =====================================
