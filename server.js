@@ -1360,20 +1360,22 @@ async function fetchMapReverse(lat,lon){
  if(!address)throw new Error("No address found");
  return {lat,lon,place_name:d.name||a.amenity||a.shop||a.road||"",complete_address:address,source:"OpenStreetMap Nominatim",accuracy_m:null};
 }
-async function fetchRoadRoute(fromLat,fromLon,toLat,toLon){
+async function fetchRoadRoute(fromLat,fromLon,toLat,toLon,mode="motorcycle"){
+ const travelMode=["motorcycle","scooter","drive"].includes(String(mode))?String(mode):"motorcycle";
  if(process.env.GEOAPIFY_API_KEY){
   try{
-   const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode=drive&type=short&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
+   const url="https://api.geoapify.com/v1/routing?waypoints="+fromLat+","+fromLon+"|"+toLat+","+toLon+"&mode="+travelMode+"&type=balanced&details=instruction_details&lang=hi&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
    const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("Geoapify routing "+r.status);
-   const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No drivable route");
-   return {distance_m:distance,duration_s:Number(f.properties.time)||null,geometry:f.geometry,source:"Geoapify"};
-  }catch(error){console.warn("Geoapify route fallback to OSRM:",error.message);}
+   const d=await r.json(),f=d.features?.[0],distance=Number(f?.properties?.distance);
+   if(!f||!Number.isFinite(distance)||distance<=0)throw new Error("No motorcycle route");
+   return {distance_m:distance,duration_s:Number(f.properties.time)||null,geometry:f.geometry,source:"Geoapify",mode:travelMode,instructions:f.properties?.legs?.flatMap(leg=>leg.steps||[]).map(step=>({instruction:step.instruction?.text||step.instruction||"",distance_m:Number(step.distance)||0,time_s:Number(step.time)||0})).filter(step=>step.instruction)};
+  }catch(error){console.warn("Geoapify motorcycle route fallback to OSRM driving profile:",error.message);}
  }
  const url="https://router.project-osrm.org/route/v1/driving/"+fromLon+","+fromLat+";"+toLon+","+toLat+"?alternatives=true&overview=full&geometries=geojson&steps=false";
  const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("OSRM routing "+r.status);
- const d=await r.json(),routes=(d.routes||[]).filter(x=>Number.isFinite(Number(x.distance))&&x.distance>0).sort((a,b)=>a.distance-b.distance);
- if(d.code!=="Ok"||!routes.length)throw new Error("No drivable route");
- const x=routes[0];return {distance_m:Number(x.distance),duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM"};
+ const d=await r.json(),routes=(d.routes||[]).filter(x=>Number.isFinite(Number(x.distance))&&Number(x.distance)>0).sort((a,b)=>a.distance-b.distance);
+ if(d.code!=="Ok"||!routes.length)throw new Error("No drivable road route");
+ const x=routes[0];return {distance_m:Number(x.distance),duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM",mode:"driving_fallback",instructions:[]};
 }
 app.get("/api/maps/search",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";
