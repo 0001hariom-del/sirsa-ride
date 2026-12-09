@@ -628,14 +628,14 @@ function addRideMap(card,ride){
   mapBox.setAttribute("aria-label","Customer pickup and drop map");card.appendChild(mapBox);
   const actions=document.createElement("div");actions.className="map-actions";
   const pickupNavigation=document.createElement("a");
-  pickupNavigation.href="https://www.google.com/maps/dir/?api=1&destination="+pickupLat+","+pickupLng+"&travelmode=driving&dir_action=navigate";
+  pickupNavigation.href="https://www.google.com/maps/dir/?api=1&destination="+pickupLat+","+pickupLng+"&travelmode=two-wheeler&dir_action=navigate";
   pickupNavigation.target="_blank";pickupNavigation.rel="noopener noreferrer";
   pickupNavigation.textContent="🏍️ Pickup तक Navigation";
   pickupNavigation.title="आपकी मौजूदा location से customer pickup तक रास्ता";
   actions.appendChild(pickupNavigation);
   const directions=document.createElement("a");
   directions.href=hasDrop&&valid(dropLat,dropLng)
-    ?"https://www.google.com/maps/dir/?api=1&origin="+pickupLat+","+pickupLng+"&destination="+dropLat+","+dropLng+"&travelmode=driving"
+    ?"https://www.google.com/maps/dir/?api=1&origin="+pickupLat+","+pickupLng+"&destination="+dropLat+","+dropLng+"&travelmode=two-wheeler"
     :"https://www.google.com/maps/search/?api=1&query="+pickupLat+","+pickupLng;
   directions.target="_blank";directions.rel="noopener noreferrer";
   directions.textContent="🧭 Google Maps में रास्ता खोलें";actions.appendChild(directions);
@@ -668,11 +668,11 @@ function addRideMap(card,ride){
       window.captainRouteLines[String(ride.id)]=L.polyline(points,{color:index===0?"#16a34a":"#e58a22",weight:6,opacity:.9}).addTo(map);
       map.fitBounds(window.captainRouteLines[String(ride.id)].getBounds(),{padding:[25,25]});
      }
-     window.open("https://www.google.com/maps/dir/?api=1&origin="+fromLat+","+fromLon+"&destination="+target.lat+","+target.lon+"&travelmode=driving","_blank","noopener");
+     window.open("https://www.google.com/maps/dir/?api=1&origin="+fromLat+","+fromLon+"&destination="+target.lat+","+target.lon+"&travelmode=two-wheeler","_blank","noopener");
     };
     item.appendChild(choose);routeOptions.appendChild(item);
    });
-   routeStatus.textContent=(mapRoutes.length||0)+" सड़क के विकल्प मिले · "+target.label+" · GPS बदलने पर Route अपने-आप refresh होगा · Live Traffic in-app नहीं है।";
+   routeStatus.textContent=(mapRoutes.length||0)+" सड़क के रास्ते मिले · "+target.label+" · "+(result.vehicle_mode==="motorcycle"?"Motorcycle profile":"Driving fallback")+". GPS बदलने पर Route refresh होगा · Live Traffic उपलब्ध नहीं है।";
   }
   async function loadCaptainRoutes(force=false){
    if(!navigator.geolocation){routeStatus.textContent="इस फोन में GPS उपलब्ध नहीं है।";return;}
@@ -759,6 +759,7 @@ function syncGps(ids){
   gpsMessage("📍 GPS चालू किया जा रहा है। Location permission दें...");
   gpsWatchId=navigator.geolocation.watchPosition(position=>{
     latestPosition=position;
+     const gpsAccuracy=Number(position.coords.accuracy);if(Number.isFinite(gpsAccuracy))gpsMessage("🟢 GPS चालू · Accuracy लगभग ±"+Math.round(gpsAccuracy)+" m"+(gpsAccuracy>100?" · खुले स्थान पर जाकर GPS बेहतर करें।":""));
     sendGpsLocation();
     if(isOnline)sendAvailability(true).catch(error=>gpsMessage("⚠️ Online GPS sync नहीं हुआ: "+error.message,true));
   },error=>{
