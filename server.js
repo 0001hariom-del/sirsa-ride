@@ -1217,8 +1217,21 @@ async function fetchMapSearch(query,lat,lon){
    return {lat:y,lon:x,display_name:label||p.name||"Location",name:p.name||"",type:p.osm_value||p.type||p.osm_key||"place",place_id:p.osm_id||null};
   });
  }));
- const successful=settled.filter(x=>x.status==="fulfilled").map(x=>normalize(x.value,"OpenStreetMap"));
+ const successful=settled.filter(x=>x.status==="fulfilled").map(x=>normalize(x.value,"Photon"));
  if(successful.length)return merge(successful);
+ // Last-resort India-focused Nominatim fallback. Cache results at the API layer;
+ // identify this application and keep requests bounded to avoid hammering the public service.
+ for(const q of queries){
+  try{
+   const url="https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=in&q="+encodeURIComponent(q)+"&viewbox="+(lon-0.8)+","+(lat+0.8)+","+(lon+0.8)+","+(lat-0.8);
+   const response=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 (location search; contact: support@sirsa-ride.in)"}});
+   if(!response.ok)throw new Error("Nominatim search HTTP "+response.status);
+   const data=await response.json();
+   const items=data.map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:p.display_name||"",name:p.name||p.address?.shop||p.address?.amenity||"",type:p.type||"place",place_id:p.place_id}));
+   const normalized=normalize(items,"OpenStreetMap Nominatim");
+   if(normalized.length)return normalized;
+  }catch(error){console.warn("Nominatim search fallback:",error.message);}
+ }
  throw new Error("All map search providers failed: "+settled.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"provider error").join("; "));
 }
 
@@ -1268,12 +1281,19 @@ async function fetchMapReverse(lat,lon){
    return {lat,lon,place_name:p.name||p.address_line1||"",complete_address:p.formatted||"",source:"Geoapify",accuracy_m:null};
   }catch(error){console.warn("Geoapify reverse fallback to Photon:",error.message);}
  }
- const url="https://photon.komoot.io/reverse?lat="+lat+"&lon="+lon+"&lang=en";
- const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Photon reverse "+r.status);
- const d=await r.json(),p=d.features?.[0]?.properties;if(!p)throw new Error("No address found");
- const address=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
+ try{
+  const url="https://photon.komoot.io/reverse?lat="+lat+"&lon="+lon+"&lang=en";
+  const r=await fetch(url,{signal:AbortSignal.timeout(6500)});if(!r.ok)throw new Error("Photon reverse "+r.status);
+  const d=await r.json(),p=d.features?.[0]?.properties;if(!p)throw new Error("No address found");
+  const address=[p.name,p.housenumber,p.street,p.neighbourhood,p.suburb,p.city||p.town||p.village,p.county||p.state].filter(Boolean).map(String).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
+  if(address)return {lat,lon,place_name:p.name||p.street||"",complete_address:address,source:"Photon",accuracy_m:null};
+ }catch(error){console.warn("Photon reverse fallback to Nominatim:",error.message);}
+ const url="https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat="+lat+"&lon="+lon;
+ const r=await fetch(url,{signal:AbortSignal.timeout(7500),headers:{Accept:"application/json","User-Agent":"SirsaRide/1.0 (reverse geocoding; contact: support@sirsa-ride.in)"}});
+ if(!r.ok)throw new Error("Nominatim reverse HTTP "+r.status);
+ const d=await r.json(),a=d.address||{},address=d.display_name||[a.amenity,a.shop,a.road,a.neighbourhood,a.suburb,a.city||a.town||a.village,a.county,a.state,a.postcode].filter(Boolean).join(", ");
  if(!address)throw new Error("No address found");
- return {lat,lon,place_name:p.name||p.street||"",complete_address:address,source:"OpenStreetMap",accuracy_m:null};
+ return {lat,lon,place_name:d.name||a.amenity||a.shop||a.road||"",complete_address:address,source:"OpenStreetMap Nominatim",accuracy_m:null};
 }
 async function fetchRoadRoute(fromLat,fromLon,toLat,toLon){
  if(process.env.GEOAPIFY_API_KEY){
