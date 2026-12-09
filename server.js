@@ -179,7 +179,7 @@ async function requireDriver(req, res, next) {
 
 function decodeBase32(secret) {
   const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const clean=String(secret||"").toUpperCase().replace(/=+$/,"").replace(/\\s/g,"");
+  const clean=String(secret||"").toUpperCase().replace(/=+$/,"").replace(/\s/g,"");
   let bits=0,value=0;const bytes=[];
   for(const char of clean){
     const index=alphabet.indexOf(char);
