@@ -392,9 +392,16 @@ async function loadSupport(){
   });
  }catch(error){$("supportBody").innerHTML='<tr><td colspan="7">'+escapeHTML(error.message)+'</td></tr>';}
 }
+let safetyInitialLoad=true;let knownSafetyIncidentIds=new Set();
 async function loadSafetyIncidents(){
  try{
   const incidents=await api("/api/admin/safety-incidents"),host=$("safetyBody");host.innerHTML="";
+  const openIncidents=incidents.filter(item=>item.status==="open");
+  const newIncidents=safetyInitialLoad?[]:openIncidents.filter(item=>!knownSafetyIncidentIds.has(String(item.id)));
+  knownSafetyIncidentIds=new Set(incidents.map(item=>String(item.id)));safetyInitialLoad=false;
+  if(newIncidents.length&&"Notification" in window&&Notification.permission==="granted"){
+   newIncidents.forEach(item=>new Notification("Sirsa Ride · SOS Alert",{body:"Booking #"+item.ride_id+" · "+item.reported_by+" · "+item.incident_type,tag:"sirsa-sos-"+item.id}));
+  }
   if(!incidents.length){host.innerHTML='<tr><td colspan="8">अभी कोई SOS Alert नहीं है।</td></tr>';return;}
   incidents.forEach(item=>{
    const tr=document.createElement("tr"),values=[item.id,"#"+item.ride_id,item.reported_by==="customer"?"Customer":("Captain"+(item.captain_name?" · "+item.captain_name:"")),item.incident_type,item.message||"—"];
@@ -627,6 +634,8 @@ $("logoutBtn").addEventListener("click", async () => {
     await api("/api/admin/me");
     showDashboard();
     await loadDashboard();
+    await loadSafetyIncidents();
+    setInterval(()=>{if(!document.hidden)loadSafetyIncidents();},15000);
   } catch {
     showLogin();
   }
