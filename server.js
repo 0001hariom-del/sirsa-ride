@@ -766,6 +766,30 @@ app.get("/api/admin/rides", requireAdmin, async (_req, res) => {
   }
 });
 
+app.get("/api/admin/live-map", requireAdmin, async (_req,res) => {
+  try {
+    if (pool) {
+      const [driversResult,ridesResult] = await Promise.all([
+        pool.query(`SELECT id,name,vehicle_type,vehicle_number,latitude,longitude,location_updated_at,is_online
+          FROM drivers WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
+          AND latitude IS NOT NULL AND longitude IS NOT NULL
+          AND location_updated_at > NOW()-INTERVAL '90 seconds' ORDER BY name`),
+        pool.query(`SELECT r.id,r.status,r.customer_name,r.pickup,r.dropoff,r.pickup_latitude,r.pickup_longitude,
+          r.dropoff_latitude,r.dropoff_longitude,r.driver_id,r.driver_name,r.driver_latitude,r.driver_longitude,
+          r.driver_location_updated_at,d.latitude AS captain_latitude,d.longitude AS captain_longitude,
+          d.location_updated_at AS captain_location_updated_at,d.name AS captain_name,d.vehicle_type,d.vehicle_number
+          FROM rides r LEFT JOIN drivers d ON d.id=r.driver_id
+          WHERE r.status IN ('accepted','started') ORDER BY r.created_at DESC LIMIT 300`)
+      ]);
+      return res.json({captains:driversResult.rows,rides:ridesResult.rows,server_time:new Date().toISOString()});
+    }
+    const now=Date.now();
+    const captains=memoryDrivers.filter(d=>d.status==='active'&&d.kyc_status==='approved'&&d.is_online&&d.latitude!=null&&d.longitude!=null&&d.location_updated_at&&now-new Date(d.location_updated_at).getTime()<=90000);
+    const rides=memoryRides.filter(r=>['accepted','started'].includes(r.status)).map(r=>{const d=memoryDrivers.find(x=>String(x.id)===String(r.driver_id))||{};return {...r,captain_latitude:d.latitude??null,captain_longitude:d.longitude??null,captain_location_updated_at:d.location_updated_at??null,captain_name:d.name??null,vehicle_type:d.vehicle_type??null,vehicle_number:d.vehicle_number??null};});
+    return res.json({captains,rides,server_time:new Date().toISOString()});
+  } catch(error) { console.error("Admin live map error:",error); return res.status(500).json({error:"Live map data could not be loaded"}); }
+});
+
 app.get("/api/admin/summary", requireAdmin, async (_req, res) => {
   try {
     if (pool) {
