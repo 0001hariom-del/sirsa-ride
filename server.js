@@ -2054,6 +2054,9 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
         is_online: driver.is_online === true,
         kyc_status: driver.kyc_status || "pending",
         kyc_note: driver.kyc_note || "",
+        parcel_deposit_amount: Number(driver.parcel_deposit_amount || 2000),
+        parcel_deposit_status: driver.parcel_deposit_status || "pending",
+        parcel_deposit_reference: driver.parcel_deposit_reference || null,
       }
     });
   } catch (error) {
