@@ -107,6 +107,14 @@ async function notifyCaptain(driverId, payload) {
   }
 }
 
+async function notifyAdmin(payload) {
+  if (!pool || !pushConfigured) return;
+  try {
+    const result = await pool.query("SELECT id,subscription FROM push_subscriptions WHERE role='admin'");
+    await Promise.all(result.rows.map(row => sendPush(row.subscription,payload,row.id)));
+  } catch (error) { console.error("Admin push lookup failed:",error.message); }
+}
+
 async function notifyCustomerRide(rideId, payload) {
   if (!pool || !pushConfigured || !rideId) return;
   try {
@@ -466,6 +474,8 @@ async function initDb() {
     subscription JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await pool.query("ALTER TABLE push_subscriptions DROP CONSTRAINT IF EXISTS push_subscriptions_role_check");
+  await pool.query("ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_role_check CHECK (role IN ('customer','captain','admin'))");
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS push_subscriptions_target_unique
     ON push_subscriptions (endpoint, role, COALESCE(ride_id,0), COALESCE(driver_id,0))`);
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
@@ -1005,6 +1015,7 @@ app.post("/api/rides/:id/sos",async(req,res)=>{
     let incident;
     if(pool){const saved=await pool.query(`INSERT INTO safety_incidents(ride_id,reported_by,incident_type,message,latitude,longitude) VALUES($1,'customer',$2,$3,$4,$5) RETURNING id,ride_id,reported_by,incident_type,message,latitude,longitude,status,created_at`,[rideId,incidentType,message,location.latitude,location.longitude]);incident=saved.rows[0];}
     else{incident={id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"customer",incident_type:incidentType,message,...location,status:"open",admin_note:null,created_at:new Date().toISOString()};memorySafetyIncidents.unshift(incident);}
+    void notifyAdmin({title:"Sirsa Ride · SOS Emergency",body:"Booking #"+rideId+" · "+incidentType+" · Customer alert",url:"/admin.html",tag:"sirsa-admin-safety-"+incident.id,kind:"admin",rideId:String(rideId)});
     return res.status(201).json({ok:true,message:"SOS Alert Admin Control Center को भेज दिया गया है। जरूरत पड़ने पर स्थानीय Emergency Services को भी कॉल करें।",incident});
   }catch(error){console.error("Customer SOS error:",error);return res.status(500).json({error:"SOS alert नहीं भेजा जा सका।"});}
 });
@@ -1023,6 +1034,7 @@ app.post("/api/driver/rides/:id/sos",requireDriver,async(req,res)=>{
     let incident;
     if(pool){const saved=await pool.query(`INSERT INTO safety_incidents(ride_id,reported_by,reporter_id,incident_type,message,latitude,longitude) VALUES($1,'captain',$2,$3,$4,$5,$6) RETURNING id,ride_id,reported_by,incident_type,message,latitude,longitude,status,created_at`,[rideId,req.driverId,incidentType,message,location.latitude,location.longitude]);incident=saved.rows[0];}
     else{incident={id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"captain",reporter_id:req.driverId,incident_type:incidentType,message,...location,status:"open",admin_note:null,created_at:new Date().toISOString()};memorySafetyIncidents.unshift(incident);}
+    void notifyAdmin({title:"Sirsa Ride · Captain SOS",body:"Booking #"+rideId+" · "+incidentType+" · Captain alert",url:"/admin.html",tag:"sirsa-admin-safety-"+incident.id,kind:"admin",rideId:String(rideId)});
     return res.status(201).json({ok:true,message:"SOS Alert Admin Control Center को भेज दिया गया है। जरूरत पड़ने पर स्थानीय Emergency Services को भी कॉल करें।",incident});
   }catch(error){console.error("Captain SOS error:",error);return res.status(500).json({error:"SOS alert नहीं भेजा जा सका।"});}
 });
@@ -2068,6 +2080,7 @@ app.patch(
             if(pool){
               await pool.query("INSERT INTO safety_incidents(ride_id,reported_by,reporter_id,incident_type,message,latitude,longitude) VALUES($1,'captain',$2,'route_deviation',$3,$4,$5)",[rideId,req.driverId,message,latitude,longitude]);
               await pool.query("UPDATE rides SET route_deviation_last_alert_at=NOW() WHERE id=$1",[rideId]);
+              void notifyAdmin({title:"Sirsa Ride · Route Deviation",body:"Booking #"+rideId+" · Captain planned route से "+Math.round(deviationDistance)+" मीटर दूर है।",url:"/admin.html",tag:"sirsa-admin-route-"+rideId,kind:"admin",rideId:String(rideId)});
             }else{
               memorySafetyIncidents.unshift({id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"captain",reporter_id:req.driverId,incident_type:"route_deviation",message,latitude,longitude,status:"open",admin_note:null,created_at:new Date().toISOString()});
               deviationState.lastAlertAt=new Date().toISOString();memoryRouteDeviationState.set(String(rideId),deviationState);
@@ -2128,6 +2141,18 @@ app.post("/api/push/captain", requireDriver, async (req,res) => {
     console.error("Captain push subscribe failed:",error);
     return res.status(500).json({error:"Captain Push subscription save नहीं हुई।"});
   }
+});
+
+app.post("/api/push/admin", requireAdmin, async (req,res) => {
+  try {
+    if (!pushConfigured) return res.status(503).json({error:"Server Push keys अभी configure नहीं हैं।"});
+    if (!pool) return res.status(503).json({error:"Admin Push के लिए PostgreSQL जरूरी है।"});
+    const subscription=req.body?.subscription;
+    if (!validPushSubscription(subscription)) return res.status(400).json({error:"Push subscription invalid है।"});
+    await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND role='admin'",[subscription.endpoint]);
+    await pool.query("INSERT INTO push_subscriptions(endpoint,role,subscription) VALUES($1,'admin',$2::jsonb)",[subscription.endpoint,JSON.stringify(subscription)]);
+    return res.json({ok:true,message:"Admin Safety Push Notifications चालू हो गए।"});
+  } catch(error) { console.error("Admin push subscribe failed:",error.message); return res.status(500).json({error:"Admin Push subscription save नहीं हुई।"}); }
 });
 
 app.get("/api/health", (_req, res) => {
