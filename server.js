@@ -912,12 +912,12 @@ app.post("/api/rides/:id/sos",async(req,res)=>{
   if(token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
   if(!["emergency","accident","unsafe"].includes(incidentType))return res.status(400).json({error:"Incident type सही नहीं है।"});
   if(!location)return res.status(400).json({error:"GPS coordinates सही नहीं हैं।"});
-  if(safetyRateLimited("customer:"+rideId))return res.status(429).json({error:"SOS request अभी भेजी गई है। कुछ सेकंड बाद दोबारा कोशिश करें।"});
   try{
     const tokenHash=crypto.createHash("sha256").update(token).digest("hex");let ride;
     if(pool){const result=await pool.query(`SELECT r.id,r.status,t.token_hash FROM rides r JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`,[rideId]);ride=result.rows[0];if(!ride||!safeEqual(ride.token_hash,tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});}
     else{ride=memoryRides.find(x=>String(x.id)===rideId);if(!ride||!safeEqual(memoryRideTokens.get(rideId)||"",tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});}
     if(!["accepted","started"].includes(ride.status))return res.status(409).json({error:"SOS सिर्फ Active Ride के दौरान भेज सकते हैं।"});
+    if(safetyRateLimited("customer:"+rideId))return res.status(429).json({error:"SOS request अभी भेजी गई है। कुछ सेकंड बाद दोबारा कोशिश करें।"});
     let incident;
     if(pool){const saved=await pool.query(`INSERT INTO safety_incidents(ride_id,reported_by,incident_type,message,latitude,longitude) VALUES($1,'customer',$2,$3,$4,$5) RETURNING id,ride_id,reported_by,incident_type,message,latitude,longitude,status,created_at`,[rideId,incidentType,message,location.latitude,location.longitude]);incident=saved.rows[0];}
     else{incident={id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"customer",incident_type:incidentType,message,...location,status:"open",admin_note:null,created_at:new Date().toISOString()};memorySafetyIncidents.unshift(incident);}
@@ -929,13 +929,13 @@ app.post("/api/driver/rides/:id/sos",requireDriver,async(req,res)=>{
   if(!/^[0-9]+$/.test(rideId))return res.status(400).json({error:"Invalid Booking ID"});
   if(!["emergency","accident","unsafe"].includes(incidentType))return res.status(400).json({error:"Incident type सही नहीं है।"});
   if(!location)return res.status(400).json({error:"GPS coordinates सही नहीं हैं।"});
-  if(safetyRateLimited("captain:"+req.driverId+":"+rideId))return res.status(429).json({error:"SOS request अभी भेजी गई है। कुछ सेकंड बाद दोबारा कोशिश करें।"});
   try{
     let ride;
     if(pool){const result=await pool.query("SELECT id,status FROM rides WHERE id=$1 AND driver_id=$2",[rideId,req.driverId]);ride=result.rows[0];}
     else ride=memoryRides.find(x=>String(x.id)===rideId&&String(x.driver_id)===req.driverId);
     if(!ride)return res.status(404).json({error:"यह Booking आपके Captain Account से जुड़ी नहीं है।"});
     if(!["accepted","started"].includes(ride.status))return res.status(409).json({error:"SOS सिर्फ Active Ride के दौरान भेज सकते हैं।"});
+    if(safetyRateLimited("captain:"+req.driverId+":"+rideId))return res.status(429).json({error:"SOS request अभी भेजी गई है। कुछ सेकंड बाद दोबारा कोशिश करें।"});
     let incident;
     if(pool){const saved=await pool.query(`INSERT INTO safety_incidents(ride_id,reported_by,reporter_id,incident_type,message,latitude,longitude) VALUES($1,'captain',$2,$3,$4,$5,$6) RETURNING id,ride_id,reported_by,incident_type,message,latitude,longitude,status,created_at`,[rideId,req.driverId,incidentType,message,location.latitude,location.longitude]);incident=saved.rows[0];}
     else{incident={id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"captain",reporter_id:req.driverId,incident_type:incidentType,message,...location,status:"open",admin_note:null,created_at:new Date().toISOString()};memorySafetyIncidents.unshift(incident);}
