@@ -673,13 +673,6 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
    <div class="fare">
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
-   <section id="srPaymentMethod" aria-label="Payment method">
-    <div class="sr-payment-title">Payment Method</div>
-    <div class="sr-payment-options">
-     <button type="button" class="sr-payment-option selected" data-payment-method="cash" aria-pressed="true"><span>💵</span><b>Cash</b><small>Captain को नकद दें</small></button>
-     <button type="button" class="sr-payment-option" data-payment-method="upi" aria-pressed="false"><span>📱</span><b>Pay by UPI</b><small>Secure online payment</small></button>
-    </div>
-   </section>
    <p id="fareBreakdown" class="muted hidden" aria-hidden="true"></p>
     <div id="referralWalletBookingOption" class="hidden" style="margin:10px 0;padding:11px 12px;border:1px solid #cfe0fb;border-radius:12px;background:#f4f8ff;color:#18365f">
      <label style="display:flex;align-items:center;gap:9px;margin:0"><input id="useReferralWallet" type="checkbox" style="width:auto;margin:0"><span><b>🎁 Referral Wallet इस्तेमाल करें</b><small id="referralWalletBookingHint" style="display:block;color:#526781">Wallet balance लोड हो रहा है...</small></span></label>
@@ -2133,17 +2126,6 @@ if(sharedBookingId&&/^\d+$/.test(sharedBookingId)&&sharedRideToken){
 
 /* Tracking loads only when the customer opens My Rides / Tracking. */
 
-/* Customer fare clarity: explanatory only; server remains the source of the final fare. */
-(function(){
-  const booking=document.getElementById("bookingCard"),fareBreakdown=document.getElementById("fareBreakdown");
-  if(!booking||!fareBreakdown||document.getElementById("approvedFareNote"))return;
-  const note=document.createElement("p");note.id="approvedFareNote";note.className="muted";
-  function refreshApprovedFareNote(){const bike=Number(publicAppSettings?.bike_per_km_fare??publicAppSettings?.per_km_fare??10);const auto=Number(publicAppSettings?.auto_per_km_fare??12);note.textContent="अनुमानित दर: Bike ₹"+bike+"/km · Auto ₹"+auto+"/km। अंतिम किराया route distance के अनुसार booking से पहले दिखेगा।";}
-  refreshApprovedFareNote();
-  if(typeof loadPublicAppSettings==="function"){const originalLoadPublicAppSettings=loadPublicAppSettings;loadPublicAppSettings=async function(){await originalLoadPublicAppSettings();refreshApprovedFareNote();};}
-  note.style.cssText="margin:7px 2px 0;padding:9px 11px;border:1px solid #e4ebf5;border-radius:11px;background:#f8faff;color:#53647b;font-size:10px;line-height:1.5";
-  fareBreakdown.insertAdjacentElement("afterend",note);
-})();
 
 </script>
 
@@ -2408,12 +2390,6 @@ button:disabled{opacity:.58;cursor:not-allowed}
 })();
 
 
-/* Customer payment method choice on vehicle selection screen */
-document.querySelectorAll("#srPaymentMethod .sr-payment-option").forEach(option=>{
- option.addEventListener("click",()=>{
-  document.querySelectorAll("#srPaymentMethod .sr-payment-option").forEach(item=>{
-   const active=item===option;item.classList.toggle("selected",active);item.setAttribute("aria-pressed",String(active));
-  });
  });
 });
 </script>
