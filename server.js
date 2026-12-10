@@ -1798,7 +1798,7 @@ app.patch("/api/admin/drivers/:id/parcel-deposit", requireAdmin, async (req, res
     const id=String(req.params.id||""), action=String(req.body?.action||"");
     const reference=String(req.body?.reference||"").trim().slice(0,120);
     const note=String(req.body?.note||"").trim().slice(0,500);
-    if(!/^\\d+$/.test(id))return res.status(400).json({error:"Invalid Captain ID"});
+    if(!/^\d+$/.test(id))return res.status(400).json({error:"Invalid Captain ID"});
     if(!["verify","hold","refund"].includes(action))return res.status(400).json({error:"Invalid deposit action"});
     if(action==="verify"&&!reference)return res.status(400).json({error:"Payment UTR / receipt reference जरूरी है।"});
     if(action==="hold"&&!note)return res.status(400).json({error:"Deposit hold करने का कारण जरूरी है।"});
