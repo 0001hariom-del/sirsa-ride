@@ -1013,6 +1013,7 @@ function renderTracking(ride){
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   ${paymentHtml}
+  ${["accepted","started"].includes(ride.status)?'<button class="primary" id="customerSosButton" type="button" style="background:#b42318;margin-top:12px">🆘 SOS Emergency Alert</button>':""}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
   <button class="secondary" id="enableRideNotifications" type="button" style="margin-left:8px">🔔 Ride Notifications चालू करें</button>
@@ -1030,6 +1031,14 @@ function renderTracking(ride){
  if(notifyButton)notifyButton.onclick=enableRideNotifications;
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
+ const customerSosButton=$("customerSosButton");
+ if(customerSosButton)customerSosButton.onclick=async()=>{
+  if(!confirm("क्या आपको या किसी अन्य व्यक्ति को तत्काल मदद चाहिए? SOS Alert Sirsa Ride Admin को भेजें।"))return;
+  customerSosButton.disabled=true;customerSosButton.textContent="SOS भेजी जा रही है...";let coords={};
+  if(navigator.geolocation){try{const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:5000,maximumAge:10000}));coords={latitude:pos.coords.latitude,longitude:pos.coords.longitude};}catch(e){}}
+  try{const response=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/sos",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+ride.id)||""},body:JSON.stringify({incident_type:"emergency",message:"Customer ने Ride के दौरान SOS alert भेजा।",...coords})});const result=await response.json();if(!response.ok)throw new Error(result.error||"SOS नहीं भेजी जा सकी।");customerSosButton.textContent="✅ SOS Alert भेज दी गई";alert(result.message);}
+  catch(error){customerSosButton.disabled=false;customerSosButton.textContent="🆘 SOS Emergency Alert";alert(error.message);}
+ };
 
  if(ride.status==="started"){
   $("mapSection").classList.remove("hidden");
