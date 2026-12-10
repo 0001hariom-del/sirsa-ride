@@ -5,6 +5,7 @@ const http = require("http");
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const path = require("path");
+const webpush = require("web-push");
 
 const app = express();
 const server = http.createServer(app);
@@ -41,6 +42,68 @@ if (process.env.DATABASE_URL) {
       ? { rejectUnauthorized: false }
       : undefined
   });
+}
+
+const vapidPublicKey = String(process.env.VAPID_PUBLIC_KEY || "").trim();
+const vapidPrivateKey = String(process.env.VAPID_PRIVATE_KEY || "").trim();
+const pushConfigured = Boolean(vapidPublicKey && vapidPrivateKey);
+if (pushConfigured) {
+  webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT || "mailto:admin@sirsaride.in",
+    vapidPublicKey,
+    vapidPrivateKey
+  );
+}
+
+function validPushSubscription(value) {
+  return value && typeof value === "object" &&
+    typeof value.endpoint === "string" &&
+    value.endpoint.startsWith("https://") &&
+    value.keys && typeof value.keys.p256dh === "string" &&
+    typeof value.keys.auth === "string";
+}
+
+async function sendPush(subscription, payload, subscriptionId) {
+  if (!pushConfigured || !subscription) return false;
+  try {
+    await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 60 * 60 });
+    return true;
+  } catch (error) {
+    if (error.statusCode === 404 || error.statusCode === 410) {
+      if (pool && subscriptionId) {
+        await pool.query("DELETE FROM push_subscriptions WHERE id=$1", [subscriptionId]).catch(() => {});
+      }
+      return false;
+    }
+    console.error("Web Push delivery failed:", error.statusCode || error.message);
+    return false;
+  }
+}
+
+async function notifyCaptain(driverId, payload) {
+  if (!pool || !pushConfigured || !driverId) return;
+  try {
+    const result = await pool.query(
+      "SELECT id,subscription FROM push_subscriptions WHERE role='captain' AND driver_id=$1",
+      [driverId]
+    );
+    await Promise.all(result.rows.map(row => sendPush(row.subscription, payload, row.id)));
+  } catch (error) {
+    console.error("Captain push lookup failed:", error.message);
+  }
+}
+
+async function notifyCustomerRide(rideId, payload) {
+  if (!pool || !pushConfigured || !rideId) return;
+  try {
+    const result = await pool.query(
+      "SELECT id,subscription FROM push_subscriptions WHERE role='customer' AND ride_id=$1",
+      [rideId]
+    );
+    await Promise.all(result.rows.map(row => sendPush(row.subscription, payload, row.id)));
+  } catch (error) {
+    console.error("Customer push lookup failed:", error.message);
+  }
 }
 
 // =====================================
@@ -335,6 +398,17 @@ async function initDb() {
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id=1), settings JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id BIGSERIAL PRIMARY KEY,
+    endpoint TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('customer','captain')),
+    ride_id BIGINT REFERENCES rides(id) ON DELETE CASCADE,
+    driver_id BIGINT REFERENCES drivers(id) ON DELETE CASCADE,
+    subscription JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS push_subscriptions_target_unique
+    ON push_subscriptions (endpoint, role, COALESCE(ride_id,0), COALESCE(driver_id,0))`);
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
 }
 
@@ -451,7 +525,17 @@ async function dispatchRideNow(rideId) {
         [rideId, nearest.id, nearest.name]
       );
       await client.query("COMMIT");
-      return assigned.rows[0] || null;
+      const assignedRide=assigned.rows[0] || null;
+      if(assignedRide) {
+        await notifyCaptain(nearest.id, {
+          title:"Sirsa Ride · नई Booking",
+          body:"Booking #"+assignedRide.id+" आपके पास आई है। 30 सेकंड में Accept या Reject करें।",
+          url:"/driver.html",
+          tag:"sirsa-captain-ride-"+assignedRide.id,
+          kind:"captain"
+        });
+      }
+      return assignedRide;
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
       throw error;
@@ -498,6 +582,13 @@ async function dispatchRideNow(rideId) {
   ride.driver_id = nearest.id;
   ride.driver_name = nearest.name;
   ride.offer_expires_at = new Date(Date.now() + 30000).toISOString();
+  await notifyCaptain(nearest.id, {
+    title:"Sirsa Ride · नई Booking",
+    body:"Booking #"+ride.id+" आपके पास आई है। 30 सेकंड में Accept या Reject करें।",
+    url:"/driver.html",
+    tag:"sirsa-captain-ride-"+ride.id,
+    kind:"captain"
+  });
   return ride;
 }
 
@@ -1520,6 +1611,18 @@ app.patch(
 
      
 
+      await notifyCustomerRide(rideId, {
+        title:"Sirsa Ride · Booking #"+rideId,
+        body:({
+          accepted:"Captain ने आपकी Booking स्वीकार कर ली है।",
+          started:"आपकी Ride शुरू हो गई है। Live Tracking उपलब्ध है।",
+          completed:"आपकी Ride पूरी हो गई है। धन्यवाद!",
+        })[newStatus] || "आपकी Ride का Status अपडेट हुआ है।",
+        url:"/?bookingId="+encodeURIComponent(rideId),
+        tag:"sirsa-customer-ride-"+rideId,
+        kind:"customer",
+        rideId:String(rideId)
+      });
       res.json({
         ok: true,
         message: "Ride status updated",
@@ -1763,6 +1866,48 @@ app.patch(
 );// =====================================
 // PUBLIC CUSTOMER APIs
 // =====================================
+
+app.get("/api/push/public-key", (_req,res) => {
+  res.set("Cache-Control","no-store");
+  res.json({ enabled: pushConfigured, publicKey: pushConfigured ? vapidPublicKey : null });
+});
+
+app.post("/api/push/customer/:id", async (req,res) => {
+  try {
+    if (!pushConfigured) return res.status(503).json({error:"Server Push keys अभी configure नहीं हैं।"});
+    if (!pool) return res.status(503).json({error:"Push notifications के लिए PostgreSQL जरूरी है।"});
+    const rideId=String(req.params.id||"");
+    const token=String(req.headers["x-booking-token"]||"");
+    if(!/^[0-9]+$/.test(rideId)||token.length<40||token.length>100||!validPushSubscription(req.body?.subscription)) {
+      return res.status(400).json({error:"Booking access या Push subscription invalid है।"});
+    }
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+    const access=await pool.query("SELECT token_hash FROM ride_customer_tokens WHERE ride_id=$1",[rideId]);
+    if(!access.rows[0]||!safeEqual(access.rows[0].token_hash,tokenHash)) return res.status(403).json({error:"Booking access verify नहीं हुआ।"});
+    const subscription=req.body.subscription;
+    await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND role='customer' AND ride_id=$2",[subscription.endpoint,rideId]);
+    await pool.query("INSERT INTO push_subscriptions (endpoint,role,ride_id,subscription) VALUES ($1,'customer',$2,$3::jsonb)",[subscription.endpoint,rideId,JSON.stringify(subscription)]);
+    return res.json({ok:true,message:"इस Booking के Push Notifications चालू हो गए।"});
+  } catch(error) {
+    console.error("Customer push subscribe failed:",error);
+    return res.status(500).json({error:"Customer Push subscription save नहीं हुई।"});
+  }
+});
+
+app.post("/api/push/captain", requireDriver, async (req,res) => {
+  try {
+    if (!pushConfigured) return res.status(503).json({error:"Server Push keys अभी configure नहीं हैं।"});
+    if (!pool) return res.status(503).json({error:"Push notifications के लिए PostgreSQL जरूरी है।"});
+    const subscription=req.body?.subscription;
+    if(!validPushSubscription(subscription)) return res.status(400).json({error:"Push subscription invalid है।"});
+    await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND role='captain' AND driver_id=$2",[subscription.endpoint,req.driverId]);
+    await pool.query("INSERT INTO push_subscriptions (endpoint,role,driver_id,subscription) VALUES ($1,'captain',$2,$3::jsonb)",[subscription.endpoint,req.driverId,JSON.stringify(subscription)]);
+    return res.json({ok:true,message:"Captain Push Notifications चालू हो गए।"});
+  } catch(error) {
+    console.error("Captain push subscribe failed:",error);
+    return res.status(500).json({error:"Captain Push subscription save नहीं हुई।"});
+  }
+});
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -2050,6 +2195,14 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
       });
     }
    
+    await notifyCustomerRide(id, {
+      title:"Sirsa Ride · Booking #"+id,
+      body:"आपकी Booking Cancel हो गई है।",
+      url:"/?bookingId="+encodeURIComponent(id),
+      tag:"sirsa-customer-ride-"+id,
+      kind:"customer",
+      rideId:String(id)
+    });
     res.json({ ok: true, message: "Booking cancelled", ride: cancelled });
   } catch (error) {
     console.error(error);
