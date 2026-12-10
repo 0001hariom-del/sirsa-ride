@@ -2510,6 +2510,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #bookingCard .booking-screen-head small{color:#66758c}
 #bookingCard .booking-mark{display:none}
 #bookingCard .booking-screen-head strong{font-size:17px}
+#bookingCard .sr-legacy-mode{display:none!important}
 #bookingCard .sr-step-two{display:none}
 #bookingCard.sr-show-vehicles .sr-step-one{display:none!important}
 #bookingCard.sr-show-vehicles .sr-step-two{display:block}
@@ -2547,6 +2548,7 @@ button:disabled{opacity:.58;cursor:not-allowed}
  const stepOne=document.createElement("section");stepOne.className="sr-step-one";
  const stepTwo=document.createElement("section");stepTwo.className="sr-step-two";
  const back=document.createElement("button");back.type="button";back.className="sr-back-step";back.textContent="← वापस Pickup / Drop बदलें";
+ const chooseTitle=document.createElement("h2");chooseTitle.textContent="Choose your ride";chooseTitle.style.margin="4px 0 12px";stepTwo.appendChild(chooseTitle);
  // Keep the existing location controls and customer details intact; only reorganize the ride-selection stage.
  const pickupLabel=card.querySelector('label[for="pickup"]');
  const dropLabel=card.querySelector('label[for="dropoff"]');
