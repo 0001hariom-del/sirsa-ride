@@ -736,42 +736,16 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <div id="appShell" class="hidden">
 
 <section id="customerHome" class="customer-home">
- <div class="sr-website">
-  <nav class="sr-site-nav"><a class="sr-site-logo" href="#sr-top">🏍️ <span>SIRSA RIDE<small>अपनी सवारी • अपना शहर • अपना ऐप</small></span></a><div class="sr-site-links"><a href="#sr-top">Home</a><a href="#sr-services">Services</a><a href="#sr-benefits">Why Sirsa Ride</a><a href="#sr-captain">Become a Captain</a><a href="#sr-contact">Contact</a></div><button type="button" class="sr-nav-cta" data-open="booking">Book a Ride</button></nav>
-  <section class="sr-site-hero" id="sr-top"><div class="sr-hero-copy"><span class="sr-kicker">SIRSA'S OWN RIDE-HAILING SERVICE</span><h1>Sirsa की सड़कों पर<br><em>अब सफर होगा आसान।</em></h1><p>जल्दी Pickup, साफ किराया और भरोसेमंद सफर — आपकी अपनी Sirsa Ride के साथ।</p><div class="sr-hero-points"><span>✓ आसान Booking</span><span>✓ पहले से Fare देखें</span><span>✓ Live Ride Status</span></div></div>
-   <div class="sr-hero-visual"><div class="sr-hero-glow"></div><div class="sr-hero-bike">🏍️</div><div class="sr-hero-road"></div><div class="sr-hero-caption"><b>अपनी सवारी • अपना शहर</b><small>Sirsa, Haryana</small></div><div class="sr-quick-book"><h2>अपनी Ride बुक करें</h2><label for="srWebPickup">Pickup location</label><input id="srWebPickup" placeholder="📍 आपका Pickup" value="Current Location"><label for="srWebDrop">Drop location</label><input id="srWebDrop" placeholder="🏁 कहाँ जाना है?"><button type="button" id="srWebBook" class="sr-web-book">Book Ride <span>→</span></button><small>Bike Taxi और उपलब्ध सेवाएँ</small></div></div>
-  </section>
-  <section class="sr-site-services" id="sr-services"><div class="sr-section-heading"><span>OUR SERVICES</span><h2>आपके सफर के लिए हमारी सेवाएँ</h2><p>रोज़मर्रा के सफर को बनाएं आसान और किफायती।</p></div><div class="sr-service-grid"><article><div>🏍️</div><h3>Bike Taxi</h3><p>ट्रैफिक से बचें और कम समय में अपनी मंज़िल तक पहुँचें।</p><button type="button" data-open="booking">Book Bike Ride →</button></article><article><div>🛺</div><h3>Auto</h3><p>शहर के अंदर आरामदायक सफर के लिए Auto सेवा।</p><button type="button" data-open="booking">Book Auto →</button></article><article><div>📦</div><h3>Parcel</h3><p>छोटे पार्सल और जरूरी सामान की डिलीवरी।</p><button type="button" data-open="parcel">Send a Parcel →</button></article></div></section>
-  <section class="sr-benefits" id="sr-benefits"><div class="sr-section-heading"><span>WHY SIRSA RIDE</span><h2>हर सफर में भरोसा और सुविधा</h2></div><div class="sr-benefit-grid"><div><b>📍</b><h3>Quick Pickup</h3><p>आपकी लोकेशन से नज़दीकी Captain तक Booking पहुँचाने की सुविधा।</p></div><div><b>₹</b><h3>Clear Fare</h3><p>Booking से पहले अनुमानित किराया देखें।</p></div><div><b>📲</b><h3>Live Updates</h3><p>अपनी Booking का Status और Ride Progress देखें।</p></div></div></section>
-  <section class="sr-captain" id="sr-captain"><div><span>RIDE WITH US</span><h2>Sirsa Ride Captain बनें</h2><p>अपनी सुविधा के अनुसार Ride करें और कमाई का अवसर पाएँ।</p></div><a href="/driver.html">Start Earning <b>→</b></a></section>
-  <footer class="sr-site-footer" id="sr-contact"><div><b>🏍️ SIRSA RIDE</b><p>अपनी सवारी • अपना शहर • अपना ऐप</p></div><div><a href="#sr-top">Home</a><a href="#sr-services">Services</a><a href="#sr-captain">Captain</a><a href="mailto:support@sirsaride.in">Contact</a></div><small>© 2026 Sirsa Ride. All rights reserved.</small></footer>
+ <div class="home-hero"><div class="home-brand">🏍️ SIRSA RIDE</div><p class="home-tag">अपनी सवारी • अपना शहर • अपना ऐप</p></div>
+ <div class="home-greeting"><h1>नमस्ते, <span id="homeCustomerName">Customer</span>!</h1><p class="home-sub">आज कहाँ जाना है?</p></div>
+ <button type="button" class="home-book" data-open="booking"><strong class="bike">🏍️</strong><span><b>Bike Taxi बुक करें</b><small>Pickup और Drop डालकर अपनी Ride बुक करें</small></span><i>›</i></button>
+ <div class="home-shortcuts">
+  <button type="button" class="home-shortcut" data-open="rides"><strong>🧾</strong><small>मेरी Rides</small></button>
+  <button type="button" class="home-shortcut" data-open="tracking"><strong>📍</strong><small>Ride Track करें</small></button>
+  <button type="button" class="home-shortcut" data-open="profile"><strong>👤</strong><small>मेरी Profile</small></button>
  </div>
- <div class="sr-legacy-home">
- <div class="home-map-wrap"><div id="homeMap" class="home-map"></div><div class="home-location-pill"><span>●</span><b id="homeLocationText">Sirsa, Haryana</b><small>⌄</small></div><div class="home-map-brand">🏍️ SIRSA RIDE</div></div>
- <div class="home-sheet">
-  <div class="home-sheet-handle"></div>
-  <button type="button" class="sr-home-book" data-open="booking"><span class="sr-home-bike">🏍️</span><span><b>अपनी Bike Taxi Book करें</b><small>Pickup और destination चुनें • कुछ ही सेकंड में बुकिंग</small></span><strong>→</strong></button>
-  <div class="sr-category-row" aria-label="Quick places">
-   <button type="button" data-destination="Current Location">📍<small>Current</small></button>
-   <button type="button" data-destination="Civil Hospital Sirsa">🏥<small>Hospital</small></button>
-   <button type="button" data-destination="Medical Store Sirsa">💊<small>Medical Store</small></button>
-   <button type="button" data-destination="Restaurant Sirsa">🍽️<small>Restaurant</small></button>
-   <button type="button" data-destination="General Store Sirsa">🏪<small>General Store</small></button>
-  </div>
-  <div class="sr-popular-head"><b>Popular Places</b><button type="button" data-open="booking">See All ›</button></div>
-  <button type="button" class="home-search" data-open="booking"><span class="home-search-icon">⌕</span><span>Where are you going?</span><span class="home-speak" id="homeSpeakBtn">🎙 Speak</span></button>
-    <div class="home-place-grid">
-   <button type="button" class="home-place" data-destination="Railway Colony Sirsa"><span class="place-photo place-rail">🚉</span><b>Railway Colony<br>Sirsa</b></button>
-   <button type="button" class="home-place" data-destination="Bus Stand Canteen Sirsa"><span class="place-photo place-bus">🚌</span><b>Bus Stand<br>Canteen</b></button>
-   <button type="button" class="home-place" data-destination="OHM Cine Garden Sirsa"><span class="place-photo place-ohm">🎬</span><b>OHM Cine<br>Garden & Shop...</b></button>
-   <button type="button" class="home-place" data-destination="CDLU Sirsa"><span class="place-photo place-cdlu">🎓</span><b>CDLU</b></button>
-   <button type="button" class="home-place" data-destination="Civil Hospital Sirsa"><span class="place-photo place-hospital">🏥</span><b>Civil Hospital<br>Sirsa</b></button>
-   <button type="button" class="home-place" data-destination="Parshuram Chowk Sirsa"><span class="place-photo place-chowk">📍</span><b>Parshuram<br>Chowk</b></button>
-  </div>
-  <p class="home-bottom-caption">घर बैठे सस्ती राइड बुक करें</p>
-  <button type="button" id="customerLogout" class="home-logout">Logout</button>
- </div>
- </div>
+ <div class="home-more"><button type="button" data-open="parcel">📦 Parcel Delivery</button><button type="button" data-open="wallet">💳 Wallet & Payments</button><button type="button" data-open="support">🛟 Help & Support</button><a href="/driver.html" style="white-space:nowrap;border:1px solid #e3eaf4;border-radius:12px;background:#fff;padding:11px 13px;color:#34435a;text-decoration:none;font-size:12px;font-weight:750">🤝 Captain Login</a></div>
+ <button type="button" id="customerLogout" class="home-logout">Logout</button>
 </section>
 <nav id="bottomNav" class="bottom-nav hidden" aria-label="मुख्य Navigation">
  <button type="button" data-nav="home" class="active"><strong>⌂</strong>Home</button><button type="button" data-nav="rides"><strong>◷</strong>My Rides</button><button type="button" data-nav="booking"><strong>🏍️</strong>Book</button><button type="button" data-nav="offers"><strong>🎁</strong>Offers</button><button type="button" data-nav="profile"><strong>♙</strong>Profile</button>
