@@ -480,6 +480,20 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 </style>
 
 <link rel="stylesheet" href="/design-system.css?v=20261210">
+
+<style id="sirsa-remove-requested-booking-prompts">
+/* Hide the exact customer booking header and GPS helper prompts requested for removal.
+   Keep the pickup input itself available so a customer can still select/edit the pickup. */
+#bookingCard .booking-screen-head,
+#bookingCard label[for="pickup"],
+#bookingCard #customerName,
+#bookingCard #customerPhone,
+#bookingCard #pickupInfo,
+#bookingCard #currentLocationBtn {
+  display: none !important;
+}
+</style>
+
 </head>
 <body class="sirsa-customer">
 
