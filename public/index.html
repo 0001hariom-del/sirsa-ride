@@ -1562,7 +1562,7 @@ function renderTracking(ride){
     '<div class="payment-choice">'+(walletUsed>0?'':'<button type="button" id="payCashButton">💵 Cash</button>')+'<button type="button" id="payUpiButton">📱 Pay Securely by UPI</button></div>'+
     (walletUsed>0?'<p style="margin-top:10px">Ride Fare: ₹'+Number(ride.fare||0)+' · Wallet Credit: −₹'+walletUsed+' · UPI Payable: <b>₹'+payableAmount+'</b></p>':'')+
      '<div id="upiPayPanel" style="margin-top:12px"><p>₹'+payableAmount.toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><p class="payment-note">सुरक्षित UPI भुगतान Razorpay से होगा।</p></div>'+
-    '<div class="payment-note">'+(walletUsed>0?'Wallet credit लागू है। शेष ₹'+payableAmount+' UPI से भुगतान करें; Cash विकल्प उपलब्ध नहीं है। ':'')+'UPI भुगतान Secure Payment Gateway से होगा और सफल पुष्टि पर अपने-आप Paid होगा। Admin approval का इंतजार नहीं करना पड़ेगा। Cash चुनने पर Captain को नकद दें।</div></div>';
+    '</div>';
   }
  }
 
