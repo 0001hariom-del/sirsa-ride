@@ -595,6 +595,15 @@ body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
 .sr-legacy-home{display:none!important}
 @media(max-width:760px){.sr-site-nav{padding:14px 16px;flex-wrap:wrap}.sr-site-links{order:3;width:100%;overflow:auto;gap:18px;padding:7px 0}.sr-site-links a{white-space:nowrap;font-size:12px}.sr-nav-cta{padding:10px 13px}.sr-site-hero{padding:25px 16px 42px;grid-template-columns:1fr;gap:25px}.sr-hero-copy h1{font-size:38px}.sr-hero-copy>p{font-size:14px}.sr-hero-visual{min-height:350px}.sr-hero-bike{font-size:115px;top:95px;left:5%}.sr-quick-book{right:12px;top:15px;width:62%;padding:14px}.sr-site-services,.sr-benefits{padding:45px 16px}.sr-section-heading h2{font-size:24px}.sr-service-grid,.sr-benefit-grid{grid-template-columns:1fr;gap:12px}.sr-service-grid article,.sr-benefit-grid>div{padding:18px}.sr-service-grid p,.sr-benefit-grid p{min-height:0}.sr-captain{margin:30px 16px;padding:25px;display:block}.sr-captain h2{font-size:23px}.sr-captain>a{display:inline-block;margin-top:18px}.sr-site-footer{padding:30px 18px;grid-template-columns:1fr}.sr-site-footer>div:nth-child(2){flex-wrap:wrap}.sr-site-footer>small{grid-column:auto}}
 
+
+#srPaymentMethod{margin:14px 0 4px}
+.sr-payment-title{font-size:13px;font-weight:850;color:#243b53;margin-bottom:9px}
+.sr-payment-options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sr-payment-option{display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:8px;text-align:left;padding:12px;border:1px solid #dfe7ed;border-radius:13px;background:#fff;color:#243b53}
+.sr-payment-option>span{grid-row:span 2;font-size:22px}
+.sr-payment-option b{font-size:13px}
+.sr-payment-option small{font-size:10px;color:#718096;margin-top:3px}
+.sr-payment-option.selected{border:1.5px solid #159b91;background:#effaf8;box-shadow:0 0 0 2px #159b9110}
 </style>
 <link rel="stylesheet" href="/theme.css">
 
@@ -876,6 +885,13 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
    <div class="fare">
     <span>अनुमानित किराया</span>    <strong id="farePreview">Pickup और Drop चुनें</strong>
    </div>
+   <section id="srPaymentMethod" aria-label="Payment method">
+    <div class="sr-payment-title">Payment Method</div>
+    <div class="sr-payment-options">
+     <button type="button" class="sr-payment-option selected" data-payment-method="cash" aria-pressed="true"><span>💵</span><b>Cash</b><small>Captain को नकद दें</small></button>
+     <button type="button" class="sr-payment-option" data-payment-method="upi" aria-pressed="false"><span>📱</span><b>Pay by UPI</b><small>Secure online payment</small></button>
+    </div>
+   </section>
    <p id="fareBreakdown" class="muted hidden" aria-hidden="true"></p>
     <div id="referralWalletBookingOption" class="hidden" style="margin:10px 0;padding:11px 12px;border:1px solid #cfe0fb;border-radius:12px;background:#f4f8ff;color:#18365f">
      <label style="display:flex;align-items:center;gap:9px;margin:0"><input id="useReferralWallet" type="checkbox" style="width:auto;margin:0"><span><b>🎁 Referral Wallet इस्तेमाल करें</b><small id="referralWalletBookingHint" style="display:block;color:#526781">Wallet balance लोड हो रहा है...</small></span></label>
@@ -2337,6 +2353,7 @@ $("bookingForm").addEventListener("submit",async event=>{
     delivery_stops:$("serviceType").value==="parcel"?$("deliveryStops").value.split("\n").map(x=>x.trim()).filter(Boolean):[],
     delivery_instructions:$("serviceType").value==="parcel"?$("deliveryInstructions").value.trim():null,
     is_fragile:$("serviceType").value==="parcel"&&$("fragileFlag").checked,
+     payment_method:document.querySelector("#srPaymentMethod .sr-payment-option.selected")?.dataset.paymentMethod||"cash",
      use_referral_wallet:$("serviceType").value==="ride"&&Boolean($("useReferralWallet")?.checked)
    })
   });
@@ -2680,6 +2697,15 @@ button:disabled{opacity:.58;cursor:not-allowed}
  }));
 })();
 
+
+/* Customer payment method choice on vehicle selection screen */
+document.querySelectorAll("#srPaymentMethod .sr-payment-option").forEach(option=>{
+ option.addEventListener("click",()=>{
+  document.querySelectorAll("#srPaymentMethod .sr-payment-option").forEach(item=>{
+   const active=item===option;item.classList.toggle("selected",active);item.setAttribute("aria-pressed",String(active));
+  });
+ });
+});
 </script>
 <script>(function(){const btn=document.getElementById("srWebBook");if(btn)btn.addEventListener("click",function(){const p=document.getElementById("srWebPickup"),d=document.getElementById("srWebDrop"),ap=document.getElementById("pickup"),ad=document.getElementById("dropoff");if(ap&&p&&p.value.trim()&&p.value.trim()!=="Current Location"){ap.value=p.value.trim();ap.dispatchEvent(new Event("input",{bubbles:true}));}if(ad&&d&&d.value.trim()){ad.value=d.value.trim();ad.dispatchEvent(new Event("input",{bubbles:true}));}const open=document.querySelector('[data-open="booking"]');if(open)open.click();});})();</script>
 </body>
