@@ -1529,6 +1529,8 @@ app.get("/api/maps/search",async(req,res)=>{
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
  const area=valid?getServiceArea(lat,lon):null;if(!area)return res.status(403).json({error:"GPS Location Sirsa या Ellenabad service area में होनी चाहिए।"});
  const key=area.id+"-local-search-v4|"+query.toLowerCase()+"|"+lat.toFixed(3)+"|"+lon.toFixed(3);
+ const memoryCached=mapSearchMemoryCache.get(key);
+ if(memoryCached&&memoryCached.expires>Date.now())return res.json({results:memoryCached.results,cached:true,source:memoryCached.source});
  // Customer-confirmed places are searched before calling external geocoders.
  if(pool){
   try{
@@ -1546,9 +1548,7 @@ app.get("/api/maps/search",async(req,res)=>{
    }
   }catch(savedError){console.warn("Saved customer locations lookup skipped:",savedError.message);}
  }
- const memoryCached=mapSearchMemoryCache.get(key);
- if(memoryCached&&memoryCached.expires>Date.now())return res.json({results:memoryCached.results,cached:true,source:memoryCached.source});
- // Reuse shared cache regardless of whether Geoapify is configured.
+  // Reuse shared cache regardless of whether Geoapify is configured.
  if(pool){
   try{
    const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);
