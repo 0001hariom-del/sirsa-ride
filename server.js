@@ -351,6 +351,9 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_complete_address TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_location_source TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_geometry JSONB");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS intercity_trip_type TEXT NOT NULL DEFAULT 'one_way'");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS intercity_return_date DATE");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS intercity_return_time TIME");
   await pool.query(`CREATE TABLE IF NOT EXISTS customer_location_history (
     id BIGSERIAL PRIMARY KEY,
     ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
@@ -2741,6 +2744,9 @@ app.post("/api/rides", async (req, res) => {
     const dropoff = String(req.body?.dropoff || "").trim();
     const serviceType = String(req.body?.service_type || "ride");
     const rideVehicleType = String(req.body?.ride_vehicle_type || "bike").toLowerCase();
+    const intercityTripType = serviceType === "intercity" ? String(req.body?.intercity_trip_type || "one_way") : "one_way";
+    const intercityReturnDate = serviceType === "intercity" && intercityTripType === "round_trip" ? String(req.body?.intercity_return_date || "") : null;
+    const intercityReturnTime = serviceType === "intercity" && intercityTripType === "round_trip" ? String(req.body?.intercity_return_time || "") : null;
     if (["ride","intercity"].includes(serviceType) && !["bike","auto"].includes(rideVehicleType)) return res.status(400).json({error:"Bike या Auto चुनें।"});
     const packageCategory = req.body?.package_category ? String(req.body.package_category) : null;
     const packageWeight = req.body?.package_weight_kg == null || req.body.package_weight_kg === "" ? null : Number(req.body.package_weight_kg);
@@ -2751,6 +2757,12 @@ app.post("/api/rides", async (req, res) => {
     const isFragile = req.body?.is_fragile === true;
     const deliveryStops = Array.isArray(req.body?.delivery_stops) ? req.body.delivery_stops.map(x => String(x || "").trim()).filter(Boolean).slice(0, 5) : [];
     if (!["ride", "parcel", "intercity"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
+    if (serviceType === "intercity" && !["one_way","round_trip"].includes(intercityTripType)) return res.status(400).json({error:"Intercity यात्रा One Way या Round Trip चुनें।"});
+    if (serviceType === "intercity" && intercityTripType === "round_trip") {
+      const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(intercityReturnDate || "") && !Number.isNaN(Date.parse(intercityReturnDate + "T00:00:00"));
+      const validTime = /^([01]\\d|2[0-3]):[0-5]\\d$/.test(intercityReturnTime || "");
+      if (!validDate || !validTime || intercityReturnDate < new Date().toISOString().slice(0,10)) return res.status(400).json({error:"Round Trip के लिए वापसी की सही तारीख और समय चुनें।"});
+    }
     const activeSettings=await readAppSettings();
     if(["ride","intercity"].includes(serviceType)&&rideVehicleType==="bike"&&activeSettings.bike_enabled===false)return res.status(403).json({error:"Bike Taxi service फिलहाल बंद है।"});
     if(["ride","intercity"].includes(serviceType)&&rideVehicleType==="auto"&&activeSettings.auto_enabled===false)return res.status(403).json({error:"Auto service फिलहाल बंद है।"});
@@ -2842,7 +2854,8 @@ app.post("/api/rides", async (req, res) => {
     const distanceMeters=selectedRoute.distance_m;
     const routeDistanceKm=distanceMeters/1000;
     const fareRate = ["ride","intercity"].includes(serviceType) ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
-    const calculatedFare = Math.max(1, Math.ceil(routeDistanceKm)) * fareRate;
+    const oneWayFare = Math.max(1, Math.ceil(routeDistanceKm)) * fareRate;
+    const calculatedFare = oneWayFare * (serviceType === "intercity" && intercityTripType === "round_trip" ? 2 : 1);
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
     const customerTokenHash = crypto.createHash("sha256").update(customerAccessToken).digest("hex");
     let walletCreditUsed = 0;
@@ -2881,9 +2894,12 @@ app.post("/api/rides", async (req, res) => {
            dropoff_complete_address,
            dropoff_location_source,
            route_geometry,
-           payment_method
+           payment_method,
+           intercity_trip_type,
+           intercity_return_date,
+           intercity_return_time
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)
          RETURNING *`,
         [
           customerName,
@@ -2897,7 +2913,7 @@ app.post("/api/rides", async (req, res) => {
           dropoffLongitude,
           routeDistanceKm,
           serviceType,
-          serviceType === "ride" ? rideVehicleType : "bike",
+          ["ride","intercity"].includes(serviceType) ? rideVehicleType : "bike",
           serviceType === "parcel" ? packageCategory : null,
           serviceType === "parcel" ? packageWeight : null,
           serviceType === "parcel" ? packageDimensions : null,
@@ -2913,7 +2929,10 @@ app.post("/api/rides", async (req, res) => {
           dropoffCompleteAddress,
           dropoffLocationSource,
           JSON.stringify(selectedRoute.geometry||null),
-          paymentMethod
+          paymentMethod,
+          intercityTripType,
+          intercityReturnDate,
+          intercityReturnTime
         ]
       );
 
@@ -2972,6 +2991,9 @@ app.post("/api/rides", async (req, res) => {
         route_distance_km: routeDistanceKm,
         service_type: serviceType,
         ride_vehicle_type: ["ride","intercity"].includes(serviceType) ? rideVehicleType : "bike",
+        intercity_trip_type: intercityTripType,
+        intercity_return_date: intercityReturnDate,
+        intercity_return_time: intercityReturnTime,
         package_category: serviceType === "parcel" ? packageCategory : null,
         package_weight_kg: serviceType === "parcel" ? packageWeight : null,
         package_dimensions: serviceType === "parcel" ? packageDimensions : null,
@@ -2993,7 +3015,7 @@ app.post("/api/rides", async (req, res) => {
     // Return the latest dispatch result so the customer immediately sees the offered driver.
     ride = await dispatchRide(ride.id) || ride;
 
-    res.status(201).json({ ...ride, fare: calculatedFare, fare_rate_per_km: fareRate, ride_vehicle_type: ["ride","intercity"].includes(serviceType) ? rideVehicleType : "bike", wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
+    res.status(201).json({ ...ride, fare: calculatedFare, one_way_fare: oneWayFare, fare_rate_per_km: fareRate, intercity_trip_type: intercityTripType, intercity_return_date: intercityReturnDate, intercity_return_time: intercityReturnTime, ride_vehicle_type: ["ride","intercity"].includes(serviceType) ? rideVehicleType : "bike", wallet_credit_used: walletCreditUsed, customer_payable: customerPayable, route_distance_km: routeDistanceKm, customer_access_token: customerAccessToken });
   } catch (error) {
     console.error(error);
     res.status(error.status || 500).json({
