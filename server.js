@@ -380,6 +380,21 @@ async function initDb() {
     selected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
   await pool.query("CREATE INDEX IF NOT EXISTS customer_location_selections_phone_idx ON customer_location_selections(customer_phone,selected_at DESC)");
+  // Shared catalog of customer-confirmed places, reused by future map searches.
+  await pool.query(`CREATE TABLE IF NOT EXISTS map_saved_locations (
+    id BIGSERIAL PRIMARY KEY,
+    location_key TEXT NOT NULL UNIQUE,
+    place_name TEXT NOT NULL DEFAULT '',
+    complete_address TEXT NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    source TEXT NOT NULL DEFAULT 'customer_pin',
+    selection_count INTEGER NOT NULL DEFAULT 1,
+    last_selected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS map_saved_locations_name_idx ON map_saved_locations(lower(place_name))");
+  await pool.query("CREATE INDEX IF NOT EXISTS map_saved_locations_address_idx ON map_saved_locations(lower(complete_address))");
 
 
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
@@ -1514,6 +1529,23 @@ app.get("/api/maps/search",async(req,res)=>{
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
  const area=valid?getServiceArea(lat,lon):null;if(!area)return res.status(403).json({error:"GPS Location Sirsa या Ellenabad service area में होनी चाहिए।"});
  const key=area.id+"-local-search-v4|"+query.toLowerCase()+"|"+lat.toFixed(3)+"|"+lon.toFixed(3);
+ // Customer-confirmed places are searched before calling external geocoders.
+ if(pool){
+  try{
+   const b=area.bounds;
+   const saved=await pool.query(`SELECT place_name,complete_address,latitude AS lat,longitude AS lon,selection_count
+    FROM map_saved_locations
+    WHERE (place_name ILIKE $1 OR complete_address ILIKE $1)
+      AND latitude BETWEEN $2 AND $3 AND longitude BETWEEN $4 AND $5
+    ORDER BY selection_count DESC,last_selected_at DESC LIMIT 12`,
+    ["%"+query+"%",b.south,b.north,b.west,b.east]);
+   if(saved.rows.length){
+    const results=saved.rows.map(p=>({name:p.place_name||p.complete_address.split(",")[0],display_name:p.complete_address,lat:Number(p.lat),lon:Number(p.lon),source:"Sirsa Ride Saved Locations",type:"saved_place"}));
+    mapSearchMemoryCache.set(key,{results,source:"Sirsa Ride Saved Locations",expires:Date.now()+5*60*1000});
+    return res.json({results,cached:true,source:"Sirsa Ride Saved Locations"});
+   }
+  }catch(savedError){console.warn("Saved customer locations lookup skipped:",savedError.message);}
+ }
  const memoryCached=mapSearchMemoryCache.get(key);
  if(memoryCached&&memoryCached.expires>Date.now())return res.json({results:memoryCached.results,cached:true,source:memoryCached.source});
  // Reuse shared cache regardless of whether Geoapify is configured.
@@ -1579,7 +1611,19 @@ app.post("/api/maps/selections",async(req,res)=>{
   if(!isSirsaServicePoint(lat,lon,address))return res.status(403).json({error:"Pickup और Drop अपने GPS वाले शहर — Sirsa या Ellenabad — की सीमा में चुनें।"});
  let phone=String(body.customer_phone||"").trim().replace(/[\s()-]/g,"");if(/^\d{10}$/.test(phone))phone="+91"+phone;if(phone&&!/^\+91[6-9]\d{9}$/.test(phone))phone=null;
  const accuracy=body.accuracy_m==null?null:Number(body.accuracy_m);if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>100000))return res.status(400).json({error:"Invalid GPS accuracy"});
- try{if(pool){const result=await pool.query("INSERT INTO customer_location_selections(customer_phone,location_role,place_name,complete_address,latitude,longitude,source,accuracy_m) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,selected_at",[phone||null,role,name,address,lat,lon,source,accuracy]);return res.status(201).json({ok:true,id:result.rows[0].id,selected_at:result.rows[0].selected_at});}return res.status(503).json({error:"Location history database unavailable"});}
+ try{if(pool){
+  const result=await pool.query("INSERT INTO customer_location_selections(customer_phone,location_role,place_name,complete_address,latitude,longitude,source,accuracy_m) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,selected_at",[phone||null,role,name,address,lat,lon,source,accuracy]);
+  const locationKey=address.toLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim().slice(0,450)||lat.toFixed(5)+","+lon.toFixed(5);
+  await pool.query(`INSERT INTO map_saved_locations(location_key,place_name,complete_address,latitude,longitude,source)
+   VALUES($1,$2,$3,$4,$5,$6)
+   ON CONFLICT(location_key) DO UPDATE SET
+    place_name=CASE WHEN EXCLUDED.place_name<>'' THEN EXCLUDED.place_name ELSE map_saved_locations.place_name END,
+    complete_address=EXCLUDED.complete_address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,
+    source=EXCLUDED.source,selection_count=map_saved_locations.selection_count+1,last_selected_at=NOW()`,
+   [locationKey,name,address,lat,lon,source]);
+  mapSearchMemoryCache.clear();
+  return res.status(201).json({ok:true,id:result.rows[0].id,selected_at:result.rows[0].selected_at,saved_for_future_search:true});
+ }return res.status(503).json({error:"Location history database unavailable"});}
  catch(error){console.error("Location selection save error:",error);return res.status(500).json({error:"Location history save नहीं हो पाई।"});}
 });
 app.get("/api/maps/route",async(req,res)=>{
