@@ -2346,6 +2346,25 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #bookingCard #pickupInfo,
 #bookingCard #currentLocationBtn{display:none!important}
 
+
+/* Booking flow usability: expose every service mode and show clear two-step progress. */
+#bookingCard .sr-step-one #serviceModeChoices{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+#bookingCard .sr-step-one #serviceModeChoices button{display:block!important;min-height:43px;padding:9px 5px;border:1px solid #dce5ef;border-radius:12px;font-size:11px;font-weight:800;white-space:normal}
+#bookingCard .sr-step-one #intercityDirectionBtn:not(.hidden){display:block!important;width:100%;margin:0 0 10px;padding:11px;border:1px solid #d7e5f5;border-radius:11px;background:#f5f9ff;color:#214b7a;font-size:12px;font-weight:800}
+#bookingCard .sr-step-one #intercityTripOptions:not(.hidden){display:block!important;margin:0 0 13px;padding:13px;border:1px solid #dce7f7;border-radius:13px;background:#f8fbff}
+#bookingCard .sr-step-one #parcelFields:not(.hidden){display:block!important;margin:0 0 13px;padding:13px;border:1px solid #e2e9f0;border-radius:13px;background:#fbfcfe}
+#bookingCard .sr-booking-progress{display:flex;align-items:center;gap:9px;margin:0 0 16px;padding:11px 12px;border:1px solid #e7edf4;border-radius:13px;background:#fbfcfe}
+#bookingCard .sr-booking-progress>i{height:2px;flex:1;background:#dce4ed}
+#bookingCard .sr-progress-step{display:flex;align-items:center;gap:7px;color:#8a97a8;font-size:11px;white-space:nowrap}
+#bookingCard .sr-progress-step span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#edf1f6;color:#64748b;font-weight:850}
+#bookingCard .sr-progress-step.active{color:#1455d9;font-weight:850}
+#bookingCard .sr-progress-step.active span{background:#1455d9;color:#fff}
+
+#bookingCard .sr-step-one label[for="pickup"],#bookingCard .sr-step-one #pickupInfo,#bookingCard .sr-step-one #currentLocationBtn{display:block!important}
+#bookingCard .sr-step-one #currentLocationBtn{min-height:42px;margin:8px 0 12px;padding:10px 12px;border:1px solid #dce8f2;border-radius:11px;background:#f5f9fc;color:#17645e;font-size:12px;font-weight:800}
+#bookingCard .sr-step-two .ride-vehicle-option{min-height:70px}
+@media(max-width:360px){#bookingCard .sr-booking-progress{gap:5px;padding:9px 7px}#bookingCard .sr-progress-step{gap:4px;font-size:10px}}
+
 </style>
 
 <script>
@@ -2376,7 +2395,15 @@ button:disabled{opacity:.58;cursor:not-allowed}
  const nameLabel=customerName&&customerName.previousElementSibling;
  const phoneLabel=customerPhone&&customerPhone.previousElementSibling;
  const firstMode=form.querySelector("#rideModeBtn")?.parentElement;
- if(firstMode)firstMode.classList.add("sr-legacy-mode");
+ // Keep service selection available: hiding these controls made Intercity and Parcel unreachable.
+ const modeChoices=form.querySelector("#serviceModeChoices");
+ const direction=document.getElementById("intercityDirectionBtn");
+ const tripOptions=document.getElementById("intercityTripOptions");
+ const parcelFields=document.getElementById("parcelFields");
+ if(modeChoices)stepOne.appendChild(modeChoices);
+ if(direction)stepOne.appendChild(direction);
+ if(tripOptions)stepOne.appendChild(tripOptions);
+ if(parcelFields)stepOne.appendChild(parcelFields);
  if(pickupLabel)stepOne.appendChild(pickupLabel);
  const pickup=document.getElementById("pickup");
  if(pickup){stepOne.appendChild(pickup);const sug=document.getElementById("pickupSuggestions");if(sug)stepOne.appendChild(sug);}
@@ -2397,19 +2424,42 @@ button:disabled{opacity:.58;cursor:not-allowed}
  if(wallet)stepTwo.appendChild(wallet);
  stepTwo.appendChild(back);stepTwo.appendChild(book);
  const notice=document.getElementById("notice");
+ const progress=document.createElement("div");
+ progress.className="sr-booking-progress";
+ progress.innerHTML='<div class="sr-progress-step active"><span>1</span><b>लोकेशन</b></div><i></i><div class="sr-progress-step"><span>2</span><b>सवारी और किराया</b></div>';
+ card.insertBefore(progress,form);
  form.insertBefore(stepOne,form.firstChild);
  form.insertBefore(stepTwo,form.firstChild);
  if(notice)notice.classList.add("sr-booking-notice");
+ function setProgress(second){
+   progress.classList.toggle("second",second);
+   progress.querySelectorAll(".sr-progress-step").forEach((el,i)=>el.classList.toggle("active",second?i===1:i===0));
+ }
  continueBtn.addEventListener("click",()=>{
    const p=document.getElementById("pickup"),d=document.getElementById("dropoff");
-   if(!window.pickupCoords && !(p&&p.value.trim())){document.getElementById("pickupInfo").textContent="पहले GPS से Pickup Location प्राप्त करें।";return;}
-   if(!window.dropoffCoords && !(d&&d.value.trim())){document.getElementById("dropoffInfo").textContent="पहले Drop Location चुनें।";d&&d.focus();return;}
+   if(!pickupCoords||!(p&&p.value.trim())){document.getElementById("pickupInfo").textContent="पहले Current Location से Pickup चुनें।";return;}
+   if(!dropoffCoords||!(d&&d.value.trim())){document.getElementById("dropoffInfo").textContent="पहले Drop Location खोजकर चुनें।";d&&d.focus();return;}
+   if($("serviceType").value==="intercity"&&intercityTripType==="round_trip"&&(!document.getElementById("intercityReturnDate").value||!document.getElementById("intercityReturnTime").value)){
+     document.getElementById("notice").className="error";
+     document.getElementById("notice").textContent="Round Trip के लिए वापसी की तारीख और समय चुनें।";
+     document.getElementById("intercityReturnDate").focus();return;
+   }
    if(confirm&&!confirm.classList.contains("hidden")&&!confirm.disabled){confirm.click();return;}
-   if(confirm&&confirm.disabled===false&&confirm.classList.contains("hidden")===false){document.getElementById("dropoffInfo").textContent="कृपया Drop Location Confirm करें।";return;}
-   card.classList.add("sr-show-vehicles");
-   if(typeof updateFarePreview==="function")updateFarePreview();
+   if(confirm&&confirm.disabled===false&&!confirm.classList.contains("hidden")){document.getElementById("dropoffInfo").textContent="कृपया Drop Location Confirm करें।";return;}
+   if(!dropoffConfirmed&&$("serviceType").value!=="intercity"){
+     document.getElementById("dropoffInfo").textContent="कृपया Drop Location को Confirm करें।";return;
+   }
+   const parcel=$("serviceType").value==="parcel";
+   chooseTitle.textContent=parcel?"Parcel की जानकारी जाँचें":"अपनी सवारी चुनें";
+   if(choices)choices.style.display=parcel?"none":"grid";
+   if(fare)fare.style.display=parcel?"none":"flex";
+   if(breakdown)breakdown.style.display=parcel?"none":"block";
+   continueBtn.textContent=parcel?"आगे बढ़ें":"सवारी चुनें";
+   card.classList.add("sr-show-vehicles");setProgress(true);
+   if(typeof updateFarePreview==="function"&&!parcel)updateFarePreview();
+   if(notice)notice.textContent="";
  });
- back.addEventListener("click",()=>card.classList.remove("sr-show-vehicles"));
+ back.addEventListener("click",()=>{card.classList.remove("sr-show-vehicles");setProgress(false);});
  // The rates are used internally; customers only see the computed total in each vehicle option.
  const rateNote=card.querySelector(".sr-step-two .section-sub");
  if(rateNote)rateNote.textContent="अपनी सवारी चुनें — कुल किराया";
@@ -2420,10 +2470,6 @@ button:disabled{opacity:.58;cursor:not-allowed}
    window.setTimeout(()=>{if(!card.classList.contains("hidden")&&typeof requestPickupGPS==="function"&&!window.pickupCoords)requestPickupGPS(true);},450);
  }));
 })();
-
-
- });
-});
 </script>
 <script>(function(){const btn=document.getElementById("srWebBook");if(btn)btn.addEventListener("click",function(){const p=document.getElementById("srWebPickup"),d=document.getElementById("srWebDrop"),ap=document.getElementById("pickup"),ad=document.getElementById("dropoff");if(ap&&p&&p.value.trim()&&p.value.trim()!=="Current Location"){ap.value=p.value.trim();ap.dispatchEvent(new Event("input",{bubbles:true}));}if(ad&&d&&d.value.trim()){ad.value=d.value.trim();ad.dispatchEvent(new Event("input",{bubbles:true}));}const open=document.querySelector('[data-open="booking"]');if(open)open.click();});})();</script>
 </body>
