@@ -1613,7 +1613,7 @@ app.post("/api/maps/selections",async(req,res)=>{
  const accuracy=body.accuracy_m==null?null:Number(body.accuracy_m);if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>100000))return res.status(400).json({error:"Invalid GPS accuracy"});
  try{if(pool){
   const result=await pool.query("INSERT INTO customer_location_selections(customer_phone,location_role,place_name,complete_address,latitude,longitude,source,accuracy_m) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,selected_at",[phone||null,role,name,address,lat,lon,source,accuracy]);
-  const locationKey=address.toLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim().slice(0,450)||lat.toFixed(5)+","+lon.toFixed(5);
+  const locationKey=address.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim().slice(0,450)||lat.toFixed(5)+","+lon.toFixed(5);
   await pool.query(`INSERT INTO map_saved_locations(location_key,place_name,complete_address,latitude,longitude,source)
    VALUES($1,$2,$3,$4,$5,$6)
    ON CONFLICT(location_key) DO UPDATE SET
