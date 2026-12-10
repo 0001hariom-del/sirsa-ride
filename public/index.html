@@ -1013,7 +1013,7 @@ function renderTracking(ride){
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   ${paymentHtml}
-  ${["accepted","started"].includes(ride.status)?'<button class="primary" id="customerSosButton" type="button" style="background:#b42318;margin-top:12px">🆘 SOS Emergency Alert</button>':""}
+  ${["accepted","started"].includes(ride.status)?'<button class="secondary" id="shareTripButton" type="button" style="margin-top:12px">🔗 Share Live Trip</button><button class="primary" id="customerSosButton" type="button" style="background:#b42318;margin-top:12px">🆘 SOS Emergency Alert</button>':""}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
   <button class="secondary" id="enableRideNotifications" type="button" style="margin-left:8px">🔔 Ride Notifications चालू करें</button>
@@ -1031,6 +1031,22 @@ function renderTracking(ride){
  if(notifyButton)notifyButton.onclick=enableRideNotifications;
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
+ const shareTripButton=$("shareTripButton");
+ if(shareTripButton)shareTripButton.onclick=async()=>{
+  const shareToken=localStorage.getItem("sirsaBookingToken:"+ride.id)||"";
+  if(!shareToken){alert("इस Booking का secure access token नहीं मिला।");return;}
+  shareTripButton.disabled=true;shareTripButton.textContent="Link बन रहा है...";
+  try{
+   const response=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/share",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":shareToken}});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Share link नहीं बना।");
+   const shareText="Sirsa Ride · Live Trip #"+ride.id+"\nPickup: "+ride.pickup+"\nDrop: "+ride.dropoff+"\nLive status/location: "+data.share_url+"\nयह link 24 घंटे तक काम करेगा।";
+   if(navigator.share){await navigator.share({title:"Sirsa Ride · Live Trip",text:shareText,url:data.share_url});}
+   else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(shareText);alert("Live Trip link copy हो गया। इसे Trusted Contact को भेज दें।");}
+   else{prompt("यह Live Trip link Trusted Contact को भेजें:",data.share_url);}
+   shareTripButton.textContent="🔗 Share Live Trip";
+  }catch(error){if(error.name!=="AbortError")alert(error.message);shareTripButton.textContent="🔗 Share Live Trip";}
+  finally{shareTripButton.disabled=false;}
+ };
  const customerSosButton=$("customerSosButton");
  if(customerSosButton)customerSosButton.onclick=async()=>{
   if(!confirm("क्या आपको या किसी अन्य व्यक्ति को तत्काल मदद चाहिए? SOS Alert Sirsa Ride Admin को भेजें।"))return;
