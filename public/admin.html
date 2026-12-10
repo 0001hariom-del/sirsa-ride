@@ -313,6 +313,7 @@ tbody tr:hover td{background:#10313a!important}
   <button type="button" data-admin-view="finance">📒 Finance</button>
   <button type="button" data-admin-view="customers">👥 Customers</button>
  <button type="button" data-admin-view="support">🛟 Support</button>
+ <button type="button" data-admin-view="sos">🚨 SOS Alerts</button>
  <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
 </nav>
@@ -436,7 +437,12 @@ tbody tr:hover td{background:#10313a!important}
  </form>
  <p id="settingsMessage" class="form-message" aria-live="polite"></p>
 </div>
-<div class="panel admin-panel hidden" data-admin-panel="support" style="margin-top:20px">
+<div class="panel admin-panel hidden" data-admin-panel="sos" style="margin-top:20px">
+<div class="section-title"><div><h2>🚨 Emergency SOS Control Room</h2><p class="small-text">Customer के active ride से आए emergency alerts. जरूरत पड़ने पर सीधे 112 पर संपर्क करें।</p></div><button class="secondary" id="refreshSosBtn">Refresh SOS</button></div>
+<div class="cards" style="margin:14px 0"><div class="card"><small>Open SOS Alerts</small><h2 id="sosOpenCount">0</h2></div><div class="card"><small>In Progress</small><h2 id="sosProgressCount">0</h2></div><div class="card"><small>Resolved</small><h2 id="sosResolvedCount">0</h2></div></div>
+<p class="small-text" id="sosUpdatedAt" aria-live="polite">Alerts refresh automatically every 10 seconds while Admin is open.</p>
+<div class="table-wrap"><table style="min-width:1100px"><thead><tr><th>Alert</th><th>Booking / Ride</th><th>Customer</th><th>Captain</th><th>Pickup</th><th>Current Captain GPS</th><th>Alert Message</th><th>Received</th><th>Status / Action</th></tr></thead><tbody id="sosAlertsBody"><tr><td colspan="9">Loading SOS alerts...</td></tr></tbody></table></div>
+<p class="small-text">GPS केवल तभी दिखेगा जब Captain ने location share की हो और location timestamp उपलब्ध हो। यह panel emergency services का विकल्प नहीं है।</p></div><div class="panel admin-panel hidden" data-admin-panel="support" style="margin-top:20px">
  <div class="section-title"><h2>🛟 Customer Complaints & Support</h2><button class="secondary" id="refreshSupportBtn">Refresh</button></div>
  <p class="small-text">Customer की शिकायत, Booking ID, status और Admin reply यहाँ manage करें।</p>
  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>Ticket</th><th>Booking</th><th>Customer</th><th>Category</th><th>Message</th><th>Status</th><th>Admin Note / Action</th></tr></thead><tbody id="supportBody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
@@ -763,6 +769,28 @@ $("settingsForm").addEventListener("submit",async event=>{
  }catch(e){$("settingsMessage").textContent=e.message;}
  finally{button.disabled=false;}
 });
+async function loadSosAlerts(){
+ const host=$("sosAlertsBody");
+ try{
+  const alerts=await api("/api/admin/sos"),counts={open:0,in_progress:0,resolved:0};
+  alerts.forEach(x=>{if(Object.prototype.hasOwnProperty.call(counts,x.status))counts[x.status]++;});
+  $("sosOpenCount").textContent=counts.open;$("sosProgressCount").textContent=counts.in_progress;$("sosResolvedCount").textContent=counts.resolved;
+  $("sosUpdatedAt").textContent="Last refreshed: "+new Date().toLocaleTimeString("en-IN");host.innerHTML="";
+  if(!alerts.length){host.innerHTML='<tr><td colspan="9">अभी कोई SOS alert दर्ज नहीं है।</td></tr>';return;}
+  alerts.forEach(item=>{
+   const tr=document.createElement("tr"),add=v=>{const td=document.createElement("td");td.textContent=String(v??"—");tr.appendChild(td);};
+   add("#"+item.id);add("#"+item.ride_id+" · "+(item.ride_status||"Unknown"));add(item.customer_name);add(item.captain_name||item.driver_name||"Captain assigned नहीं");add(item.pickup||"—");
+   add(item.driver_latitude!=null&&item.driver_longitude!=null?Number(item.driver_latitude).toFixed(5)+", "+Number(item.driver_longitude).toFixed(5)+(item.driver_location_updated_at?" · "+new Date(item.driver_location_updated_at).toLocaleTimeString("en-IN"):""):"GPS उपलब्ध नहीं");
+   add(String(item.message||"").replace(/^SOS ALERT:\s*/,""));add(item.created_at?new Date(item.created_at).toLocaleString("en-IN"):"—");
+   const td=document.createElement("td"),select=document.createElement("select");
+   [["open","Open"],["in_progress","In Progress"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;select.appendChild(o);});
+   select.value=item.status;const save=document.createElement("button");save.textContent="Update";save.className="success";save.style.marginLeft="6px";
+   save.onclick=async()=>{save.disabled=true;try{await api("/api/admin/support/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:select.value,admin_note:item.admin_note||""})});await loadSosAlerts();}catch(e){alert(e.message);save.disabled=false;}};
+   td.append(select,save);tr.appendChild(td);host.appendChild(tr);
+  });
+ }catch(error){host.innerHTML='<tr><td colspan="9">'+escapeHTML(error.message)+'</td></tr>';$("sosUpdatedAt").textContent="SOS load failed";}
+}
+
 async function loadSupport(){
  try{
   const tickets=await api("/api/admin/support"),host=$("supportBody");host.innerHTML="";
@@ -1157,6 +1185,8 @@ $("refreshWithdrawalsBtn").addEventListener("click", loadWithdrawals);
 $("refreshUpiPaymentsBtn").addEventListener("click", loadPaymentVerifications);
 $("refreshCashDepositsBtn").addEventListener("click", loadCashDeposits);
 $("refreshSupportBtn").addEventListener("click", loadSupport);
+$("refreshSosBtn").addEventListener("click", loadSosAlerts);
+setInterval(()=>{if(!$("dashboard").classList.contains("hidden")&&document.querySelector('[data-admin-panel="sos"]:not(.hidden)'))loadSosAlerts();},10000);
 $("reloadSettingsBtn").addEventListener("click", loadSettings);
 
 $("logoutBtn").addEventListener("click", async () => {
