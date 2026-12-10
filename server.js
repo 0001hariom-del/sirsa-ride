@@ -2012,6 +2012,8 @@ app.patch(
       }
 
       let location;
+      let routeGeometry=null;
+      let deviationState={streak:0,lastAlertAt:null};
 
       if (pool) {
         const result = await pool.query(
@@ -2022,12 +2024,12 @@ app.patch(
            WHERE id=$1
              AND driver_id=$2
              AND status='started'
-           RETURNING id,driver_latitude,driver_longitude,
-                     driver_location_updated_at`,
+           RETURNING id,driver_latitude,driver_longitude,driver_location_updated_at,route_geometry,route_deviation_streak,route_deviation_last_alert_at`,
           [rideId, req.driverId, latitude, longitude]
         );
-
-        location = result.rows[0];
+        location=result.rows[0];
+        routeGeometry=location && location.route_geometry;
+        deviationState={streak:Number(location && location.route_deviation_streak || 0),lastAlertAt:location && location.route_deviation_last_alert_at};
       } else {
         const ride = memoryRides.find(
           r => String(r.id) === rideId &&
@@ -2039,14 +2041,9 @@ app.patch(
           ride.driver_latitude = latitude;
           ride.driver_longitude = longitude;
           ride.driver_location_updated_at = new Date().toISOString();
-
-          location = {
-            id: ride.id,
-            driver_latitude: ride.driver_latitude,
-            driver_longitude: ride.driver_longitude,
-            driver_location_updated_at:
-              ride.driver_location_updated_at
-          };
+          routeGeometry=ride.route_geometry||null;
+          deviationState=memoryRouteDeviationState.get(String(rideId))||{streak:0,lastAlertAt:null};
+          location={id:ride.id,driver_latitude:ride.driver_latitude,driver_longitude:ride.driver_longitude,driver_location_updated_at:ride.driver_location_updated_at};
         }
       }
 
@@ -2056,10 +2053,30 @@ app.patch(
         });
       }
 
-      res.json({
-        ok: true,
-        location
-      });
+      let deviationDistance=null;
+      if(routeGeometry){
+        deviationDistance=distanceToRouteMeters(latitude,longitude,routeGeometry);
+        const nextStreak=deviationDistance!=null&&deviationDistance>200?deviationState.streak+1:0;
+        const lastAlertTime=deviationState.lastAlertAt?new Date(deviationState.lastAlertAt).getTime():0;
+        const cooldownElapsed=!lastAlertTime||Date.now()-lastAlertTime>=5*60*1000;
+        if(pool){await pool.query("UPDATE rides SET route_deviation_streak=$2 WHERE id=$1 AND driver_id=$3 AND status='started'",[rideId,nextStreak,req.driverId]);}
+        else{const current=memoryRides.find(r=>String(r.id)===rideId&&String(r.driver_id)===String(req.driverId));if(current)current.route_deviation_streak=nextStreak;}
+        deviationState.streak=nextStreak;
+        if(nextStreak>=3&&cooldownElapsed){
+          const message="Captain की GPS planned route से लगभग "+Math.round(deviationDistance)+" मीटर दूर लगातार 3 updates पर मिली। Admin कृपया जाँच करें।";
+          try{
+            if(pool){
+              await pool.query("INSERT INTO safety_incidents(ride_id,reported_by,reporter_id,incident_type,message,latitude,longitude) VALUES($1,'captain',$2,'route_deviation',$3,$4,$5)",[rideId,req.driverId,message,latitude,longitude]);
+              await pool.query("UPDATE rides SET route_deviation_last_alert_at=NOW() WHERE id=$1",[rideId]);
+            }else{
+              memorySafetyIncidents.unshift({id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"captain",reporter_id:req.driverId,incident_type:"route_deviation",message,latitude,longitude,status:"open",admin_note:null,created_at:new Date().toISOString()});
+              deviationState.lastAlertAt=new Date().toISOString();memoryRouteDeviationState.set(String(rideId),deviationState);
+              const current=memoryRides.find(r=>String(r.id)===rideId);if(current)current.route_deviation_last_alert_at=deviationState.lastAlertAt;
+            }
+          }catch(alertError){console.error("Route deviation alert failed:",alertError.message);}
+        }
+      }
+      res.json({ok:true,location,route_deviation:deviationDistance==null?null:{distance_meters:Math.round(deviationDistance),threshold_meters:200,consecutive_updates:deviationState.streak}});
     } catch (error) {
       console.error(error);
       res.status(500).json({
