@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const { Pool } = require("pg");
 const path = require("path");
 const { selectNearestEligibleDriver } = require("./dispatch-utils");
+const { dedupeRoutes } = require("./route-utils");
 
 const app = express();
 const server = http.createServer(app);
@@ -1564,7 +1565,7 @@ app.get("/api/driver/navigation-route",requireDriver,async(req,res)=>{
   const types=process.env.GEOAPIFY_API_KEY?["balanced","short"]:["balanced"];
   const settled=await Promise.allSettled(types.map(type=>fetchRoadRoute(a[0],a[1],b[0],b[1],"motorcycle",type)));
   const routes=settled.filter(x=>x.status==="fulfilled").map((x,i)=>({id:i+1,distance_m:x.value.distance_m,distance_km:x.value.distance_m/1000,duration_s:x.value.duration_s,geometry:x.value.geometry,source:x.value.source,mode:x.value.mode,instructions:x.value.instructions||[]}));
-  const unique=routes.filter((route,index)=>routes.findIndex(other=>Math.abs(other.distance_m-route.distance_m)>25)===index);
+  const unique=dedupeRoutes(routes,25);
   if(!unique.length)throw new Error("No motorcycle route options");
   unique.sort((x,y)=>(x.duration_s??Infinity)-(y.duration_s??Infinity)||x.distance_m-y.distance_m);
   const shortestIndex=unique.reduce((best,x,i)=>x.distance_m<unique[best].distance_m?i:best,0);
