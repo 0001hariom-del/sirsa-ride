@@ -25,6 +25,8 @@ let memoryRides = [];
 let memoryDrivers = [];
 let memoryWithdrawals = [];
 let memorySupportTickets = [];
+let memorySafetyIncidents = [];
+const safetyIncidentRateLimits = new Map();
 let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:99, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
 
@@ -407,6 +409,21 @@ async function initDb() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS safety_incidents (
+    id BIGSERIAL PRIMARY KEY,
+    ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+    reported_by TEXT NOT NULL CHECK (reported_by IN ('customer','captain')),
+    reporter_id TEXT,
+    incident_type TEXT NOT NULL CHECK (incident_type IN ('emergency','accident','unsafe')),
+    message TEXT NOT NULL DEFAULT '',
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','resolved')),
+    admin_note TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    resolved_at TIMESTAMPTZ
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS safety_incidents_status_created_idx ON safety_incidents(status,created_at DESC)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id=1), settings JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS push_subscriptions (
     id BIGSERIAL PRIMARY KEY,
@@ -869,6 +886,76 @@ app.patch("/api/admin/support/:id", requireAdmin, async (req,res)=>{
     Object.assign(ticket,{status,admin_note:note||null,updated_at:new Date().toISOString()});
     return res.json({ok:true,ticket});
   }catch(error){console.error(error);res.status(500).json({error:"Support ticket update नहीं हुआ।"});}
+});
+
+// =====================================
+// SAFETY INCIDENTS / SOS
+// =====================================
+function validIncidentLocation(body){
+  const lat=body?.latitude==null?null:Number(body.latitude);
+  const lng=body?.longitude==null?null:Number(body.longitude);
+  if(lat===null&&lng===null)return {latitude:null,longitude:null};
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180)return null;
+  return {latitude:lat,longitude:lng};
+}
+function safetyRateLimited(key){
+  const now=Date.now(),last=safetyIncidentRateLimits.get(key)||0;
+  if(now-last<10000)return true;
+  safetyIncidentRateLimits.set(key,now);
+  if(safetyIncidentRateLimits.size>5000)for(const [k,v] of safetyIncidentRateLimits)if(now-v>60000)safetyIncidentRateLimits.delete(k);
+  return false;
+}
+app.post("/api/rides/:id/sos",async(req,res)=>{
+  const rideId=String(req.params.id||""),token=String(req.headers["x-booking-token"]||"");
+  const incidentType=String(req.body?.incident_type||"emergency"),message=String(req.body?.message||"").trim().slice(0,500),location=validIncidentLocation(req.body||{});
+  if(!/^[0-9]+$/.test(rideId))return res.status(400).json({error:"Invalid Booking ID"});
+  if(token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
+  if(!["emergency","accident","unsafe"].includes(incidentType))return res.status(400).json({error:"Incident type सही नहीं है।"});
+  if(!location)return res.status(400).json({error:"GPS coordinates सही नहीं हैं।"});
+  if(safetyRateLimited("customer:"+rideId))return res.status(429).json({error:"SOS request अभी भेजी गई है। कुछ सेकंड बाद दोबारा कोशिश करें।"});
+  try{
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");let ride;
+    if(pool){const result=await pool.query(`SELECT r.id,r.status,t.token_hash FROM rides r JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1`,[rideId]);ride=result.rows[0];if(!ride||!safeEqual(ride.token_hash,tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});}
+    else{ride=memoryRides.find(x=>String(x.id)===rideId);if(!ride||!safeEqual(memoryRideTokens.get(rideId)||"",tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});}
+    if(!["accepted","started"].includes(ride.status))return res.status(409).json({error:"SOS सिर्फ Active Ride के दौरान भेज सकते हैं।"});
+    let incident;
+    if(pool){const saved=await pool.query(`INSERT INTO safety_incidents(ride_id,reported_by,incident_type,message,latitude,longitude) VALUES($1,'customer',$2,$3,$4,$5) RETURNING id,ride_id,reported_by,incident_type,message,latitude,longitude,status,created_at`,[rideId,incidentType,message,location.latitude,location.longitude]);incident=saved.rows[0];}
+    else{incident={id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"customer",incident_type:incidentType,message,...location,status:"open",admin_note:null,created_at:new Date().toISOString()};memorySafetyIncidents.unshift(incident);}
+    return res.status(201).json({ok:true,message:"SOS Alert Admin Control Center को भेज दिया गया है। जरूरत पड़ने पर स्थानीय Emergency Services को भी कॉल करें।",incident});
+  }catch(error){console.error("Customer SOS error:",error);return res.status(500).json({error:"SOS alert नहीं भेजा जा सका।"});}
+});
+app.post("/api/driver/rides/:id/sos",requireDriver,async(req,res)=>{
+  const rideId=String(req.params.id||""),incidentType=String(req.body?.incident_type||"emergency"),message=String(req.body?.message||"").trim().slice(0,500),location=validIncidentLocation(req.body||{});
+  if(!/^[0-9]+$/.test(rideId))return res.status(400).json({error:"Invalid Booking ID"});
+  if(!["emergency","accident","unsafe"].includes(incidentType))return res.status(400).json({error:"Incident type सही नहीं है।"});
+  if(!location)return res.status(400).json({error:"GPS coordinates सही नहीं हैं।"});
+  if(safetyRateLimited("captain:"+req.driverId+":"+rideId))return res.status(429).json({error:"SOS request अभी भेजी गई है। कुछ सेकंड बाद दोबारा कोशिश करें।"});
+  try{
+    let ride;
+    if(pool){const result=await pool.query("SELECT id,status FROM rides WHERE id=$1 AND driver_id=$2",[rideId,req.driverId]);ride=result.rows[0];}
+    else ride=memoryRides.find(x=>String(x.id)===rideId&&String(x.driver_id)===req.driverId);
+    if(!ride)return res.status(404).json({error:"यह Booking आपके Captain Account से जुड़ी नहीं है।"});
+    if(!["accepted","started"].includes(ride.status))return res.status(409).json({error:"SOS सिर्फ Active Ride के दौरान भेज सकते हैं।"});
+    let incident;
+    if(pool){const saved=await pool.query(`INSERT INTO safety_incidents(ride_id,reported_by,reporter_id,incident_type,message,latitude,longitude) VALUES($1,'captain',$2,$3,$4,$5,$6) RETURNING id,ride_id,reported_by,incident_type,message,latitude,longitude,status,created_at`,[rideId,req.driverId,incidentType,message,location.latitude,location.longitude]);incident=saved.rows[0];}
+    else{incident={id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"captain",reporter_id:req.driverId,incident_type:incidentType,message,...location,status:"open",admin_note:null,created_at:new Date().toISOString()};memorySafetyIncidents.unshift(incident);}
+    return res.status(201).json({ok:true,message:"SOS Alert Admin Control Center को भेज दिया गया है। जरूरत पड़ने पर स्थानीय Emergency Services को भी कॉल करें।",incident});
+  }catch(error){console.error("Captain SOS error:",error);return res.status(500).json({error:"SOS alert नहीं भेजा जा सका।"});}
+});
+app.get("/api/admin/safety-incidents",requireAdmin,async(_req,res)=>{
+  try{
+    if(pool){const result=await pool.query(`SELECT s.id,s.ride_id,s.reported_by,s.reporter_id,s.incident_type,s.message,s.latitude,s.longitude,s.status,s.admin_note,s.created_at,s.resolved_at,d.name AS captain_name FROM safety_incidents s LEFT JOIN drivers d ON s.reporter_id=d.id::text ORDER BY CASE s.status WHEN 'open' THEN 0 ELSE 1 END,s.created_at DESC LIMIT 300`);return res.json(result.rows);}
+    return res.json(memorySafetyIncidents.map(x=>({...x,captain_name:x.reported_by==="captain"?(memoryDrivers.find(d=>String(d.id)===x.reporter_id)?.name||"Captain"):""})));
+  }catch(error){console.error(error);return res.status(500).json({error:"Safety incidents लोड नहीं हो सके।"});}
+});
+app.patch("/api/admin/safety-incidents/:id",requireAdmin,async(req,res)=>{
+  const id=String(req.params.id||""),status=String(req.body?.status||""),note=String(req.body?.admin_note||"").trim().slice(0,1000);
+  if(!/^[0-9]+$/.test(id)||!["open","resolved"].includes(status))return res.status(400).json({error:"Invalid incident update"});
+  try{
+    if(pool){const result=await pool.query(`UPDATE safety_incidents SET status=$2,admin_note=$3,resolved_at=CASE WHEN $2='resolved' THEN NOW() ELSE NULL END WHERE id=$1 RETURNING id,ride_id,status,admin_note,resolved_at`,[id,status,note||null]);if(!result.rowCount)return res.status(404).json({error:"Incident नहीं मिला।"});return res.json({ok:true,incident:result.rows[0]});}
+    const incident=memorySafetyIncidents.find(x=>String(x.id)===id);if(!incident)return res.status(404).json({error:"Incident नहीं मिला।"});
+    Object.assign(incident,{status,admin_note:note||null,resolved_at:status==="resolved"?new Date().toISOString():null});return res.json({ok:true,incident});
+  }catch(error){console.error(error);return res.status(500).json({error:"Incident update नहीं हुआ।"});}
 });
 
 // =====================================
