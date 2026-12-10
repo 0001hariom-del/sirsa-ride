@@ -1013,7 +1013,7 @@ function renderTracking(ride){
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   ${paymentHtml}
-  ${["accepted","started"].includes(ride.status)?'<button class="secondary" id="shareTripButton" type="button" style="margin-top:12px">🔗 Share Live Trip</button><button class="primary" id="customerSosButton" type="button" style="background:#b42318;margin-top:12px">🆘 SOS Emergency Alert</button>':""}
+  ${["accepted","started"].includes(ride.status)?'<button class="secondary" id="shareTripButton" type="button" style="margin-top:12px">🔗 Share Live Trip</button><button class="secondary" id="trustedContactsButton" type="button" style="margin:8px 0 0 8px">👥 Trusted Contacts</button><button class="primary" id="customerSosButton" type="button" style="background:#b42318;margin-top:12px">🆘 SOS Emergency Alert</button>':""}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
   <button class="secondary" id="enableRideNotifications" type="button" style="margin-left:8px">🔔 Ride Notifications चालू करें</button>
@@ -1031,6 +1031,23 @@ function renderTracking(ride){
  if(notifyButton)notifyButton.onclick=enableRideNotifications;
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
+ const trustedContactsButton=$("trustedContactsButton");
+ if(trustedContactsButton)trustedContactsButton.onclick=()=>{
+  const key="sirsaTrustedContacts";let contacts=[];
+  try{contacts=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(contacts))contacts=[];}catch(e){contacts=[];}
+  const menu=contacts.map((c,i)=>(i+1)+". "+c.name+" · "+c.phone).join("\n")||"अभी कोई Trusted Contact सेव नहीं है।";
+  const action=prompt("Trusted Contacts (अधिकतम 5)\n"+menu+"\n\n1 = नया जोड़ें, 2 = हटाएँ, Cancel = बंद करें");
+  if(action==="1"){
+   if(contacts.length>=5){alert("अधिकतम 5 Trusted Contacts सेव कर सकते हैं।");return;}
+   const name=prompt("Contact का नाम लिखें:");if(!name||!name.trim())return;
+   const phone=String(prompt("मोबाइल नंबर लिखें (country code सहित या बिना):")||"").replace(/[^0-9]/g,"");
+   if(phone.length<10||phone.length>15){alert("मोबाइल नंबर सही नहीं है।");return;}
+   contacts.push({name:name.trim().slice(0,60),phone});localStorage.setItem(key,JSON.stringify(contacts));alert("Trusted Contact इसी फोन में सेव हो गया।");
+  }else if(action==="2"){
+   if(!contacts.length){alert("हटाने के लिए कोई contact नहीं है।");return;}
+   const n=Number(prompt("किस contact को हटाना है? 1 से "+contacts.length));if(Number.isInteger(n)&&n>=1&&n<=contacts.length){contacts.splice(n-1,1);localStorage.setItem(key,JSON.stringify(contacts));alert("Contact हटाया गया।");}
+  }
+ };
  const shareTripButton=$("shareTripButton");
  if(shareTripButton)shareTripButton.onclick=async()=>{
   const shareToken=localStorage.getItem("sirsaBookingToken:"+ride.id)||"";
