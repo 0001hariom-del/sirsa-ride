@@ -609,8 +609,8 @@ async function dispatchRideNow(rideId) {
          WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
            AND latitude IS NOT NULL AND longitude IS NOT NULL
            AND location_updated_at>NOW()-INTERVAL '90 seconds'
-           AND LOWER(vehicle_type)=LOWER($1)`
-           AND ($2::boolean=FALSE OR parcel_deposit_status='verified')
+           AND LOWER(vehicle_type)=LOWER($1)
+           AND ($2::boolean=FALSE OR parcel_deposit_status='verified')`
       , [ride.ride_vehicle_type || 'bike', ride.service_type === 'parcel']);
       const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
         ? ride.dispatch_attempted_driver_ids.map(String) : [];
