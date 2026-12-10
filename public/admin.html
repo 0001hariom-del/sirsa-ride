@@ -139,6 +139,11 @@ th{background:#eff6ff}
  <p class="small-text">Customer की शिकायत, Booking ID, status और Admin reply यहाँ manage करें।</p>
  <div class="table-wrap"><table style="min-width:900px"><thead><tr><th>Ticket</th><th>Booking</th><th>Customer</th><th>Category</th><th>Message</th><th>Status</th><th>Admin Note / Action</th></tr></thead><tbody id="supportBody"><tr><td colspan="7">Loading...</td></tr></tbody></table></div>
 </div>
+<div class="panel admin-panel hidden" data-admin-panel="support" style="margin-top:20px">
+ <div class="section-title"><h2>🚨 SOS & Safety Incidents</h2><button class="secondary" id="refreshSafetyBtn">Refresh Alerts</button></div>
+ <p class="small-text">Customer और Captain के emergency alerts यहाँ दिखाई देंगे। Open alerts को तुरंत जाँचें और action लेने के बाद resolve करें।</p>
+ <div class="table-wrap"><table style="min-width:1000px"><thead><tr><th>Alert</th><th>Booking</th><th>Reported By</th><th>Type</th><th>Message</th><th>Location</th><th>Status</th><th>Admin Note / Action</th></tr></thead><tbody id="safetyBody"><tr><td colspan="8">Loading...</td></tr></tbody></table></div>
+</div>
 <div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
 <div class="section-title">
 <h2>💸 Captain Withdrawal Requests</h2>
@@ -387,6 +392,23 @@ async function loadSupport(){
   });
  }catch(error){$("supportBody").innerHTML='<tr><td colspan="7">'+escapeHTML(error.message)+'</td></tr>';}
 }
+async function loadSafetyIncidents(){
+ try{
+  const incidents=await api("/api/admin/safety-incidents"),host=$("safetyBody");host.innerHTML="";
+  if(!incidents.length){host.innerHTML='<tr><td colspan="8">अभी कोई SOS Alert नहीं है।</td></tr>';return;}
+  incidents.forEach(item=>{
+   const tr=document.createElement("tr"),values=[item.id,"#"+item.ride_id,item.reported_by==="customer"?"Customer":("Captain"+(item.captain_name?" · "+item.captain_name:"")),item.incident_type,item.message||"—"];
+   values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
+   const locationTd=document.createElement("td");
+   if(item.latitude!=null&&item.longitude!=null){const link=document.createElement("a");link.href="https://www.google.com/maps?q="+encodeURIComponent(item.latitude+","+item.longitude);link.target="_blank";link.rel="noopener noreferrer";link.textContent=Number(item.latitude).toFixed(5)+", "+Number(item.longitude).toFixed(5);locationTd.appendChild(link);}else locationTd.textContent="Location not shared";
+   tr.appendChild(locationTd);
+   const statusTd=document.createElement("td"),select=document.createElement("select");[["open","Open"],["resolved","Resolved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;select.appendChild(o);});select.value=item.status;statusTd.appendChild(select);tr.appendChild(statusTd);
+   const actionTd=document.createElement("td"),note=document.createElement("input");note.value=item.admin_note||"";note.placeholder="Action taken / admin note";note.maxLength=1000;
+   const save=document.createElement("button");save.textContent="Save";save.className="success";save.onclick=async()=>{save.disabled=true;try{await api("/api/admin/safety-incidents/"+encodeURIComponent(item.id),{method:"PATCH",body:JSON.stringify({status:select.value,admin_note:note.value.trim()})});await loadSafetyIncidents();}catch(e){alert(e.message);save.disabled=false;}};
+   actionTd.append(note,save);tr.appendChild(actionTd);host.appendChild(tr);
+  });
+ }catch(error){$("safetyBody").innerHTML='<tr><td colspan="8">'+escapeHTML(error.message)+'</td></tr>';}
+}
 async function loadDashboard() {
   try {
     const [summary, rides, drivers, stats] = await Promise.all([
@@ -411,6 +433,7 @@ async function loadDashboard() {
     renderDrivers();
     await loadWithdrawals();
     await loadSupport();
+    await loadSafetyIncidents();
     await loadSettings();
 
     $("updatedAt").textContent =
@@ -586,6 +609,7 @@ $("refreshBtn").addEventListener("click", loadDashboard);
 $("refreshDriversBtn").addEventListener("click", loadDrivers);
 $("refreshWithdrawalsBtn").addEventListener("click", loadWithdrawals);
 $("refreshSupportBtn").addEventListener("click", loadSupport);
+$("refreshSafetyBtn").addEventListener("click", loadSafetyIncidents);
 $("reloadSettingsBtn").addEventListener("click", loadSettings);
 
 $("logoutBtn").addEventListener("click", async () => {
