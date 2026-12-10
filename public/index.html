@@ -683,8 +683,9 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 #bookingCard .status,.status{background:#17395e!important;color:#cde3ff!important;border:1px solid #315d8a!important}
 </style>
 
+<link rel="stylesheet" href="/design-system.css?v=20261210">
 </head>
-<body>
+<body class="sirsa-customer">
 
 <div id="locationPermissionIntro" class="permission-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="locationPermissionTitle">
  <div class="permission-card">
@@ -739,16 +740,23 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <div id="appShell" class="hidden">
 
 <section id="customerHome" class="customer-home">
- <div class="home-hero"><div class="home-brand">🏍️ SIRSA RIDE</div><p class="home-tag">अपनी सवारी • अपना शहर • अपना ऐप</p></div>
- <div class="home-greeting"><h1>नमस्ते, <span id="homeCustomerName">Customer</span>!</h1><p class="home-sub">आज कहाँ जाना है?</p></div>
- <button type="button" class="home-book" data-open="booking"><strong class="bike">🏍️</strong><span><b>Bike Taxi बुक करें</b><small>Pickup और Drop डालकर अपनी Ride बुक करें</small></span><i>›</i></button>
- <div class="home-shortcuts">
-  <button type="button" class="home-shortcut" data-open="rides"><strong>🧾</strong><small>मेरी Rides</small></button>
-  <button type="button" class="home-shortcut" data-open="tracking"><strong>📍</strong><small>Ride Track करें</small></button>
-  <button type="button" class="home-shortcut" data-open="profile"><strong>👤</strong><small>मेरी Profile</small></button>
+ <div class="home-map-wrap">
+  <div id="homeMap" class="home-map" aria-label="Sirsa Ride service area map"></div>
+  <div class="home-map-brand">🏍️ SIRSA RIDE</div>
+  <div class="home-location-pill"><span>●</span><b>Sirsa • Ellenabad Service Area</b><small>⌖</small></div>
  </div>
- <div class="home-more"><button type="button" data-open="parcel">📦 Parcel Delivery</button><button type="button" data-open="wallet">💳 Wallet & Payments</button><button type="button" data-open="support">🛟 Help & Support</button><a href="/driver.html" style="white-space:nowrap;border:1px solid #e3eaf4;border-radius:12px;background:#fff;padding:11px 13px;color:#34435a;text-decoration:none;font-size:12px;font-weight:750">🤝 Captain Login</a></div>
- <button type="button" id="customerLogout" class="home-logout">Logout</button>
+ <div class="home-sheet">
+  <div class="home-sheet-handle"></div>
+  <div class="home-greeting"><h1>नमस्ते, <span id="homeCustomerName">Customer</span>!</h1><p class="home-sub">आज कहाँ जाना है?</p></div>
+  <button type="button" class="home-search" data-open="booking"><span class="home-search-icon">⌕</span><span>Pickup और Drop चुनें</span><strong>Book Ride</strong></button>
+  <div class="home-quick-actions">
+   <button type="button" data-open="rides"><strong>◷</strong><small>मेरी Rides</small></button>
+   <button type="button" data-open="tracking"><strong>⌖</strong><small>Ride Track करें</small></button>
+   <button type="button" data-open="profile"><strong>♙</strong><small>Profile</small></button>
+  </div>
+  <p class="home-bottom-caption">अपनी सवारी • अपना शहर • अपना ऐप</p>
+  <button type="button" id="customerLogout" class="home-logout">Logout</button>
+ </div>
 </section>
 <nav id="bottomNav" class="bottom-nav hidden" aria-label="मुख्य Navigation">
  <button type="button" data-nav="home" class="active"><strong>⌂</strong>Home</button><button type="button" data-nav="rides"><strong>◷</strong>My Rides</button><button type="button" data-nav="booking"><strong>🏍️</strong>Book</button><button type="button" data-nav="offers"><strong>🎁</strong>Offers</button><button type="button" data-nav="profile"><strong>♙</strong>Profile</button>
