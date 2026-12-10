@@ -2081,6 +2081,7 @@ app.patch(
               await pool.query("INSERT INTO safety_incidents(ride_id,reported_by,reporter_id,incident_type,message,latitude,longitude) VALUES($1,'captain',$2,'route_deviation',$3,$4,$5)",[rideId,req.driverId,message,latitude,longitude]);
               await pool.query("UPDATE rides SET route_deviation_last_alert_at=NOW() WHERE id=$1",[rideId]);
               void notifyAdmin({title:"Sirsa Ride · Route Deviation",body:"Booking #"+rideId+" · Captain planned route से "+Math.round(deviationDistance)+" मीटर दूर है।",url:"/admin.html",tag:"sirsa-admin-route-"+rideId,kind:"admin",rideId:String(rideId)});
+               void notifyCustomerRide(rideId,{title:"Sirsa Ride · Safety Update",body:"आपकी Ride के रास्ते में बदलाव detect हुआ है। कृपया Captain से संपर्क करें या Live Trip Map देखें।",url:"/index.html?bookingId="+encodeURIComponent(rideId),tag:"sirsa-customer-route-"+rideId,kind:"customer",rideId:String(rideId)});
             }else{
               memorySafetyIncidents.unshift({id:memorySafetyIncidents.length+1,ride_id:Number(rideId),reported_by:"captain",reporter_id:req.driverId,incident_type:"route_deviation",message,latitude,longitude,status:"open",admin_note:null,created_at:new Date().toISOString()});
               deviationState.lastAlertAt=new Date().toISOString();memoryRouteDeviationState.set(String(rideId),deviationState);
