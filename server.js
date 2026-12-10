@@ -30,6 +30,7 @@ const safetyIncidentRateLimits = new Map();
 let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:99, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
 const memoryTripShares = new Map();
+const memoryRouteDeviationState = new Map();
 
 const loginAttempts = new Map();
 const bookingRateLimits = new Map();
@@ -134,6 +135,20 @@ function distanceMeters(lat1, lon1, lat2, lon2) {
   return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function distanceToRouteMeters(latitude, longitude, coordinates) {
+  if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+  const lat0 = latitude * Math.PI / 180, scaleX = 111320 * Math.cos(lat0), scaleY = 110540;
+  const px = longitude * scaleX, py = latitude * scaleY; let minimum = Infinity;
+  for (let i=1;i<coordinates.length;i++) {
+    const a=coordinates[i-1], b=coordinates[i];
+    if (!Array.isArray(a)||!Array.isArray(b)||![a[0],a[1],b[0],b[1]].every(v=>Number.isFinite(Number(v)))) continue;
+    const ax=Number(a[0])*scaleX, ay=Number(a[1])*scaleY, bx=Number(b[0])*scaleX, by=Number(b[1])*scaleY;
+    const dx=bx-ax, dy=by-ay, len=dx*dx+dy*dy;
+    const t=len?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/len)):0;
+    minimum=Math.min(minimum,Math.hypot(px-(ax+t*dx),py-(ay+t*dy)));
+  }
+  return Number.isFinite(minimum)?minimum:null;
+}
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || ""));
   const y = Buffer.from(String(b || ""));
@@ -399,6 +414,11 @@ async function initDb() {
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_latitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS dropoff_longitude DOUBLE PRECISION`);
   await pool.query(`ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_distance_km DOUBLE PRECISION`);
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_geometry JSONB");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_deviation_streak INTEGER NOT NULL DEFAULT 0");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS route_deviation_last_alert_at TIMESTAMPTZ");
+  await pool.query("ALTER TABLE safety_incidents DROP CONSTRAINT IF EXISTS safety_incidents_incident_type_check");
+  await pool.query("ALTER TABLE safety_incidents ADD CONSTRAINT safety_incidents_incident_type_check CHECK (incident_type IN ('emergency','accident','unsafe','route_deviation'))");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_category TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_weight_kg NUMERIC(7,2)");
