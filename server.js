@@ -405,6 +405,8 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_category TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_weight_kg NUMERIC(7,2)");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS package_dimensions TEXT");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS parcel_declared_value INTEGER");
+  await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS parcel_security_status TEXT NOT NULL DEFAULT 'standard'");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS receiver_name TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS receiver_phone TEXT");
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS delivery_stops JSONB NOT NULL DEFAULT '[]'::jsonb");
@@ -2751,6 +2753,7 @@ app.post("/api/rides", async (req, res) => {
     const packageCategory = req.body?.package_category ? String(req.body.package_category) : null;
     const packageWeight = req.body?.package_weight_kg == null || req.body.package_weight_kg === "" ? null : Number(req.body.package_weight_kg);
     const packageDimensions = String(req.body?.package_dimensions || "").trim().slice(0, 80);
+    const parcelDeclaredValue = req.body?.parcel_declared_value == null || req.body.parcel_declared_value === "" ? null : Number(req.body.parcel_declared_value);
     const receiverName = String(req.body?.receiver_name || "").trim().slice(0, 100);
     const receiverPhone = String(req.body?.receiver_phone || "").trim().slice(0, 15);
     const deliveryInstructions = String(req.body?.delivery_instructions || "").trim().slice(0, 250);
@@ -2769,6 +2772,7 @@ app.post("/api/rides", async (req, res) => {
     if(serviceType==="parcel"&&!activeSettings.parcel_enabled)return res.status(403).json({error:"Parcel service फिलहाल बंद है।"});
     if (serviceType === "parcel") {
       if (!["documents", "food", "electronics", "fragile", "general", "other"].includes(packageCategory)) return res.status(400).json({ error: "Parcel category चुनें" });
+      if (!Number.isInteger(parcelDeclaredValue) || parcelDeclaredValue < 1 || parcelDeclaredValue > 10000) return res.status(400).json({ error: "Parcel की सही कीमत दर्ज करें। फिलहाल ₹10,000 से अधिक कीमत वाले Parcel की Online Booking उपलब्ध नहीं है; Admin से संपर्क करें।" });
       if (packageWeight !== null && (!Number.isFinite(packageWeight) || packageWeight <= 0 || packageWeight > 25)) return res.status(400).json({ error: "Bike parcel का वजन 25 KG तक होना चाहिए" });
       if (deliveryStops.some(x => x.length > 250)) return res.status(400).json({ error: "Drop address बहुत लंबा है" });
     }
@@ -2882,6 +2886,8 @@ app.post("/api/rides", async (req, res) => {
            package_category,
            package_weight_kg,
            package_dimensions,
+           parcel_declared_value,
+           parcel_security_status,
            receiver_name,
            receiver_phone,
            delivery_stops,
@@ -2899,7 +2905,7 @@ app.post("/api/rides", async (req, res) => {
            intercity_return_date,
            intercity_return_time
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)
          RETURNING *`,
         [
           customerName,
@@ -2917,6 +2923,8 @@ app.post("/api/rides", async (req, res) => {
           serviceType === "parcel" ? packageCategory : null,
           serviceType === "parcel" ? packageWeight : null,
           serviceType === "parcel" ? packageDimensions : null,
+          serviceType === "parcel" ? parcelDeclaredValue : null,
+          serviceType === "parcel" ? (parcelDeclaredValue > 2000 ? "protected" : "standard") : "not_applicable",
           serviceType === "parcel" ? receiverName : null,
           serviceType === "parcel" ? receiverPhone : null,
           JSON.stringify(serviceType === "parcel" ? deliveryStops : []),
@@ -2997,6 +3005,8 @@ app.post("/api/rides", async (req, res) => {
         package_category: serviceType === "parcel" ? packageCategory : null,
         package_weight_kg: serviceType === "parcel" ? packageWeight : null,
         package_dimensions: serviceType === "parcel" ? packageDimensions : null,
+        parcel_declared_value: serviceType === "parcel" ? parcelDeclaredValue : null,
+        parcel_security_status: serviceType === "parcel" ? (parcelDeclaredValue > 2000 ? "protected" : "standard") : "not_applicable",
         receiver_name: serviceType === "parcel" ? receiverName : null,
         receiver_phone: serviceType === "parcel" ? receiverPhone : null,
         delivery_stops: serviceType === "parcel" ? deliveryStops : [],
