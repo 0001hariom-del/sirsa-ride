@@ -878,26 +878,51 @@ function clearDriverLocation(){
 
 /* TRACKING */
 const notifiedRideStatus={};
-function enableRideNotifications(){
- if(!("Notification" in window)){
-  alert("इस Browser में Notifications उपलब्ध नहीं हैं। App खुला रखकर Refresh से status देख सकते हैं।");return;
- }
- if(!window.isSecureContext){
-  alert("Notifications के लिए HTTPS connection जरूरी है।");return;
- }
- if(Notification.permission==="granted"){
-  alert("Ride Notifications पहले से चालू हैं।");return;
- }
- if(Notification.permission==="denied"){
-  alert("Notifications Browser में बंद हैं। Chrome की Site Settings में Sirsa Ride के Notifications Allow करें।");return;
- }
- Notification.requestPermission().then(permission=>{
-  if(permission==="granted"){
-   alert("Ride Notifications चालू हो गए। App खुला रहने पर Ride Status बदलने की सूचना मिलेगी।");
-  }else{
-   alert("Notifications की अनुमति नहीं मिली। आप Track Booking में status कभी भी देख सकते हैं।");
+function urlBase64ToUint8Array(value){
+ const padding="=".repeat((4-value.length%4)%4);
+ const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+ const raw=atob(base64),output=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)output[i]=raw.charCodeAt(i);
+ return output;
+}
+async function enableRideNotifications(){
+ try{
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+   alert("इस Browser में Web Push supported नहीं है। Chrome का updated version इस्तेमाल करें।");return;
   }
- }).catch(()=>alert("Notification permission अभी उपलब्ध नहीं है।"));
+  if(!window.isSecureContext){alert("Push Notifications के लिए HTTPS जरूरी है।");return;}
+  if(!trackedRideId){alert("पहले अपनी Booking को Track करें।");return;}
+  let permission=Notification.permission;
+  if(permission==="default")permission=await Notification.requestPermission();
+  if(permission!=="granted"){
+   alert(permission==="denied"?"Chrome Site Settings में Sirsa Ride Notifications Allow करें।":"Notification अनुमति नहीं मिली।");
+   return;
+  }
+  const keyResponse=await fetch("/api/push/public-key",{cache:"no-store"});
+  const keyData=await keyResponse.json();
+  if(!keyResponse.ok||!keyData.enabled||!keyData.publicKey){
+   alert("Server पर VAPID Push Keys configure होने के बाद ही Push चालू होगा।");return;
+  }
+  const registration=await navigator.serviceWorker.register("/service-worker.js");
+  await navigator.serviceWorker.ready;
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription){
+   subscription=await registration.pushManager.subscribe({
+    userVisibleOnly:true,
+    applicationServerKey:urlBase64ToUint8Array(keyData.publicKey)
+   });
+  }
+  const token=localStorage.getItem("sirsaBookingToken:"+trackedRideId)||"";
+  if(!token)throw new Error("इस Booking का secure access token नहीं मिला।");
+  const response=await fetch("/api/push/customer/"+encodeURIComponent(trackedRideId),{
+   method:"POST",credentials:"same-origin",
+   headers:{"Content-Type":"application/json","x-booking-token":token},
+   body:JSON.stringify({subscription:subscription.toJSON()})
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Push subscription save नहीं हुई।");
+  alert("Push Notifications इस Booking के लिए चालू हो गए। Browser बंद होने पर भी Ride updates आ सकते हैं।");
+ }catch(error){alert("Push Notifications चालू नहीं हो पाए: "+error.message);}
 }
 function notifyRideStatusChange(ride){
  const id=String(ride.id),status=String(ride.status||"");
@@ -910,9 +935,7 @@ function notifyRideStatusChange(ride){
  }
  if(previous!==status){
   const labels={requested:"आपकी Booking मिल गई है। Nearby Captain खोजा जा रहा है।",accepted:"Captain ने आपकी Booking स्वीकार कर ली है।",started:"आपकी Ride शुरू हो गई है। Live Tracking उपलब्ध है।",completed:"आपकी Ride पूरी हो गई है।",cancelled:"आपकी Booking Cancel हो गई है।"};
-  if("Notification" in window&&Notification.permission==="granted"&&document.visibilityState==="hidden"){
-   try{new Notification("Sirsa Ride · Booking #"+id,{body:labels[status]||"आपकी Ride का Status अपडेट हुआ है।",tag:"sirsa-ride-"+id});}catch(e){}
-  }
+  // Background Web Push is delivered by the Service Worker; avoid duplicate local alerts.
   try{localStorage.setItem(storageKey,status);}catch(e){}
  }
  notifiedRideStatus[id]=status;
@@ -1506,6 +1529,18 @@ $("trackBtn").addEventListener("click",()=>{
 
 $("trackId").value=trackedRideId;
 loadPublicAppSettings();
+
+// Notification clicks reopen the exact booking on this device when its secure token exists.
+try{
+ const notificationBookingId=new URLSearchParams(window.location.search).get("bookingId");
+ const savedProfile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");
+ if(notificationBookingId&&/^[0-9]+$/.test(notificationBookingId)&&localStorage.getItem("sirsaBookingToken:"+notificationBookingId)&&savedProfile){
+  trackedRideId=notificationBookingId;
+  $("trackId").value=trackedRideId;
+  showCustomerApp(savedProfile);
+  openCustomerSection("tracking");
+ }
+}catch(error){console.warn("Push notification deep link could not be opened",error);}
 
 /* Tracking loads only when the customer opens My Rides / Tracking. */
 </script>
