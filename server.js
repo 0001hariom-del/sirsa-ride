@@ -286,6 +286,13 @@ async function initDb() {
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS upi_id TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS kyc_status TEXT NOT NULL DEFAULT 'pending'");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS kyc_note TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_amount INTEGER NOT NULL DEFAULT 2000");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_status TEXT NOT NULL DEFAULT 'pending'");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_reference TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_verified_at TIMESTAMPTZ");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_hold_note TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_refund_reference TEXT");
+  await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_refunded_at TIMESTAMPTZ");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS rc_front TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS rc_back TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS number_plate_photo TEXT");
@@ -557,7 +564,8 @@ async function allDrivers() {
       `SELECT id, name, phone, vehicle_type,
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
        number_plate_photo, dl_front, dl_back, selfie_photo, aadhaar_front, aadhaar_back,
-       daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at
+       daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at,
+       parcel_deposit_amount,parcel_deposit_status,parcel_deposit_reference,parcel_deposit_verified_at,parcel_deposit_hold_note,parcel_deposit_refund_reference,parcel_deposit_refunded_at
        FROM drivers ORDER BY created_at DESC`
     );
     return result.rows;
@@ -596,13 +604,14 @@ async function dispatchRideNow(rideId) {
       const busy = new Set(busyRows.rows.map(row => String(row.driver_id)));
       const candidateRows = await client.query(
         `SELECT id,name,latitude,longitude,status,kyc_status,is_online,
-                location_updated_at,vehicle_type
+                location_updated_at,vehicle_type,parcel_deposit_status
          FROM drivers
          WHERE status='active' AND kyc_status='approved' AND is_online=TRUE
            AND latitude IS NOT NULL AND longitude IS NOT NULL
            AND location_updated_at>NOW()-INTERVAL '90 seconds'
            AND LOWER(vehicle_type)=LOWER($1)`
-      , [ride.ride_vehicle_type || 'bike']);
+           AND ($2::boolean=FALSE OR parcel_deposit_status='verified')
+      , [ride.ride_vehicle_type || 'bike', ride.service_type === 'parcel']);
       const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
         ? ride.dispatch_attempted_driver_ids.map(String) : [];
       const nearest = selectNearestEligibleDriver({
@@ -652,7 +661,7 @@ async function dispatchRideNow(rideId) {
   const nearest = selectNearestEligibleDriver({
     pickupLatitude: ride.pickup_latitude,
     pickupLongitude: ride.pickup_longitude,
-    candidates: memoryDrivers,
+    candidates: ride.service_type === "parcel" ? memoryDrivers.filter(d => d.parcel_deposit_status === "verified") : memoryDrivers,
     requiredVehicleType: ride.ride_vehicle_type || 'bike',
     busyDriverIds: [...busy],
     attemptedDriverIds: tried
@@ -1783,7 +1792,35 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
     console.error(error);
     res.status(500).json({ error: "Could not add driver" });
   }
-});app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
+});
+app.patch("/api/admin/drivers/:id/parcel-deposit", requireAdmin, async (req, res) => {
+  try {
+    const id=String(req.params.id||""), action=String(req.body?.action||"");
+    const reference=String(req.body?.reference||"").trim().slice(0,120);
+    const note=String(req.body?.note||"").trim().slice(0,500);
+    if(!/^\\d+$/.test(id))return res.status(400).json({error:"Invalid Captain ID"});
+    if(!["verify","hold","refund"].includes(action))return res.status(400).json({error:"Invalid deposit action"});
+    if(action==="verify"&&!reference)return res.status(400).json({error:"Payment UTR / receipt reference जरूरी है।"});
+    if(action==="hold"&&!note)return res.status(400).json({error:"Deposit hold करने का कारण जरूरी है।"});
+    if(action==="refund"&&!reference)return res.status(400).json({error:"Refund transaction reference जरूरी है।"});
+    if(pool){
+      let result;
+      if(action==="verify")result=await pool.query("UPDATE drivers SET parcel_deposit_amount=2000,parcel_deposit_status='verified',parcel_deposit_reference=$2,parcel_deposit_verified_at=NOW(),parcel_deposit_hold_note=NULL,parcel_deposit_refund_reference=NULL,parcel_deposit_refunded_at=NULL WHERE id=$1 RETURNING id,parcel_deposit_amount,parcel_deposit_status,parcel_deposit_reference,parcel_deposit_verified_at",[id,reference]);
+      if(action==="hold")result=await pool.query("UPDATE drivers SET parcel_deposit_status='on_hold',parcel_deposit_hold_note=$2 WHERE id=$1 AND parcel_deposit_status='verified' RETURNING id,parcel_deposit_amount,parcel_deposit_status,parcel_deposit_hold_note",[id,note]);
+      if(action==="refund")result=await pool.query("UPDATE drivers SET parcel_deposit_status='refunded',parcel_deposit_refund_reference=$2,parcel_deposit_refunded_at=NOW(),parcel_deposit_hold_note=NULL WHERE id=$1 AND parcel_deposit_status IN ('verified','on_hold') RETURNING id,parcel_deposit_amount,parcel_deposit_status,parcel_deposit_refund_reference,parcel_deposit_refunded_at",[id,reference]);
+      if(!result?.rows?.[0])return res.status(404).json({error:"Captain not found or invalid deposit state"});
+      return res.json({ok:true,deposit:result.rows[0]});
+    }
+    const d=await getDriver(id);if(!d)return res.status(404).json({error:"Captain not found"});
+    d.parcel_deposit_amount=2000;
+    if(action==="verify"){d.parcel_deposit_status="verified";d.parcel_deposit_reference=reference;d.parcel_deposit_verified_at=new Date().toISOString();d.parcel_deposit_hold_note=null;}
+    if(action==="hold"){if(d.parcel_deposit_status!=="verified")return res.status(409).json({error:"Only verified deposit can be put on hold."});d.parcel_deposit_status="on_hold";d.parcel_deposit_hold_note=note;}
+    if(action==="refund"){if(!["verified","on_hold"].includes(d.parcel_deposit_status))return res.status(409).json({error:"Refund only after a verified deposit."});d.parcel_deposit_status="refunded";d.parcel_deposit_refund_reference=reference;d.parcel_deposit_refunded_at=new Date().toISOString();}
+    return res.json({ok:true,deposit:{id:d.id,parcel_deposit_amount:2000,parcel_deposit_status:d.parcel_deposit_status}});
+  }catch(error){console.error(error);return res.status(500).json({error:"Parcel deposit update failed"});}
+});
+
+app.patch("/api/admin/drivers/:id", requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
 
