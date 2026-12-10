@@ -46,21 +46,31 @@ if (process.env.DATABASE_URL) {
 
 const vapidPublicKey = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const vapidPrivateKey = String(process.env.VAPID_PRIVATE_KEY || "").trim();
-const pushConfigured = Boolean(vapidPublicKey && vapidPrivateKey);
+const vapidSubject = String(process.env.VAPID_SUBJECT || "").trim();
+const pushConfigured = Boolean(vapidPublicKey && vapidPrivateKey && vapidSubject);
 if (pushConfigured) {
-  webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || "mailto:admin@sirsaride.in",
-    vapidPublicKey,
-    vapidPrivateKey
-  );
+  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 }
 
 function validPushSubscription(value) {
-  return value && typeof value === "object" &&
-    typeof value.endpoint === "string" &&
-    value.endpoint.startsWith("https://") &&
-    value.keys && typeof value.keys.p256dh === "string" &&
-    typeof value.keys.auth === "string";
+  if (!value || typeof value !== "object" ||
+      typeof value.endpoint !== "string" ||
+      !value.keys || typeof value.keys.p256dh !== "string" ||
+      typeof value.keys.auth !== "string") return false;
+  try {
+    const endpoint = new URL(value.endpoint);
+    const host = endpoint.hostname.toLowerCase();
+    const trustedHost =
+      host === "fcm.googleapis.com" ||
+      host.endsWith(".googleapis.com") ||
+      host === "updates.push.services.mozilla.com" ||
+      host.endsWith(".push.apple.com") ||
+      host.endsWith(".notify.windows.com") ||
+      host === "wns.windows.com";
+    return endpoint.protocol === "https:" &&
+      (!endpoint.port || endpoint.port === "443") &&
+      trustedHost;
+  } catch (_) { return false; }
 }
 
 async function sendPush(subscription, payload, subscriptionId) {
@@ -527,7 +537,7 @@ async function dispatchRideNow(rideId) {
       await client.query("COMMIT");
       const assignedRide=assigned.rows[0] || null;
       if(assignedRide) {
-        await notifyCaptain(nearest.id, {
+        void notifyCaptain(nearest.id, {
           title:"Sirsa Ride · नई Booking",
           body:"Booking #"+assignedRide.id+" आपके पास आई है। 30 सेकंड में Accept या Reject करें।",
           url:"/driver.html",
@@ -582,7 +592,7 @@ async function dispatchRideNow(rideId) {
   ride.driver_id = nearest.id;
   ride.driver_name = nearest.name;
   ride.offer_expires_at = new Date(Date.now() + 30000).toISOString();
-  await notifyCaptain(nearest.id, {
+  void notifyCaptain(nearest.id, {
     title:"Sirsa Ride · नई Booking",
     body:"Booking #"+ride.id+" आपके पास आई है। 30 सेकंड में Accept या Reject करें।",
     url:"/driver.html",
@@ -1611,7 +1621,7 @@ app.patch(
 
      
 
-      await notifyCustomerRide(rideId, {
+      void notifyCustomerRide(rideId, {
         title:"Sirsa Ride · Booking #"+rideId,
         body:({
           accepted:"Captain ने आपकी Booking स्वीकार कर ली है।",
@@ -2195,7 +2205,7 @@ app.post("/api/rides/:id/cancel", async (req, res) => {
       });
     }
    
-    await notifyCustomerRide(id, {
+    void notifyCustomerRide(id, {
       title:"Sirsa Ride · Booking #"+id,
       body:"आपकी Booking Cancel हो गई है।",
       url:"/?bookingId="+encodeURIComponent(id),
