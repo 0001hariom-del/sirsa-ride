@@ -1181,8 +1181,8 @@ function requestPickupGPS(auto=false){
  // Request a precise device fix first; use a clearly labelled coarse fallback only if needed.
  navigator.geolocation.getCurrentPosition(success,()=>{
   if(finished)return;
-  navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:false,timeout:4500,maximumAge:60000});
- },{enableHighAccuracy:true,timeout:7000,maximumAge:10000});
+  navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:false,timeout:3000,maximumAge:60000});
+ },{enableHighAccuracy:true,timeout:5000,maximumAge:30000});
 }
 $("locationPermissionContinue").addEventListener("click",()=>{
  try{localStorage.setItem("sirsaLocationPermissionExplained","yes");}catch(e){}
@@ -1224,7 +1224,7 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 
 $("pickup").addEventListener("input",()=>{
  pickupCoords=null;pickupPlaceMetadata=null;pickupSearchSeq++;$("pickupSuggestions").innerHTML="";clearTimeout(pickupSearchTimer);updateFarePreview();
- pickupSearchTimer=setTimeout(searchPickupText,500);
+ pickupSearchTimer=setTimeout(searchPickupText,350);
 });
 $("dropoff").addEventListener("focus",()=>{});
 $("dropoff").addEventListener("input",()=>{
@@ -1233,7 +1233,7 @@ $("dropoff").addEventListener("input",()=>{
  clearTimeout(dropoffSearchTimer);
  $("dropoffInfo").textContent="दुकान, अस्पताल, मेडिकल, रेस्टोरेंट या जगह का नाम लिखें — आसपास के विकल्प जल्दी दिखेंगे।";
  updateFarePreview();
- dropoffSearchTimer=setTimeout(searchDropoffText,500);
+ dropoffSearchTimer=setTimeout(searchDropoffText,350);
 });
 $("pickup").addEventListener("keydown",e=>{
  if(e.key==="Enter"){e.preventDefault();clearTimeout(pickupSearchTimer);const first=$("pickupSuggestions").querySelector("[data-address-index]");if(first)first.click();else searchPickupText();}
@@ -1864,7 +1864,7 @@ function openCustomerSection(section){
  $("sectionTitle").textContent=({booking:"Bike Taxi Booking",parcel:"Parcel Delivery",tracking:"Track Booking",rides:"My Rides",wallet:"My Wallet & Payments",profile:"My Profile",support:"Help & Support",captain:"Captain"}[section]||"Sirsa Ride");
  if(section==="parcel")$("parcelModeBtn").click(); else if(section==="booking")$("rideModeBtn").click();
  if(section==="booking"){
-  initBookingMiniMap();setTimeout(()=>{initBookingMiniMap();refreshBookingMiniMap();},180);
+  initBookingMiniMap();refreshBookingMiniMap();
   $("pickupAdvancedControls").classList.remove("hidden");
   $("pickupMapPanel").classList.add("hidden");$("dropMapPanel").classList.add("hidden");
   $("pickupInfo").textContent=pickupCoords?"✅ आपकी GPS Pickup Location तैयार है।":"📍 आपकी वर्तमान GPS Location ली जा रही है...";
