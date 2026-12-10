@@ -29,6 +29,7 @@ let memorySafetyIncidents = [];
 const safetyIncidentRateLimits = new Map();
 let memoryAppSettings = { bike_enabled:true, parcel_enabled:true, base_fare:99, per_km_fare:5, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
+const memoryTripShares = new Map();
 
 const loginAttempts = new Map();
 const bookingRateLimits = new Map();
@@ -302,6 +303,17 @@ async function initDb() {
       token_hash TEXT NOT NULL
     )
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS trip_share_links (
+      token_hash TEXT PRIMARY KEY,
+      ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query("CREATE INDEX IF NOT EXISTS trip_share_links_ride_idx ON trip_share_links(ride_id,expires_at)");
+
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS drivers (
@@ -886,6 +898,58 @@ app.patch("/api/admin/support/:id", requireAdmin, async (req,res)=>{
     Object.assign(ticket,{status,admin_note:note||null,updated_at:new Date().toISOString()});
     return res.json({ok:true,ticket});
   }catch(error){console.error(error);res.status(500).json({error:"Support ticket update नहीं हुआ।"});}
+});
+
+// =====================================
+// SECURE LIVE TRIP SHARING
+// =====================================
+app.post("/api/rides/:id/share",async(req,res)=>{
+  const rideId=String(req.params.id||""),token=String(req.headers["x-booking-token"]||"");
+  if(!/^[0-9]+$/.test(rideId)||token.length<40||token.length>100)return res.status(403).json({error:"Booking access token जरूरी है।"});
+  try{
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+    let ride;
+    if(pool){
+      const access=await pool.query("SELECT r.id,r.status,t.token_hash FROM rides r JOIN ride_customer_tokens t ON t.ride_id=r.id WHERE r.id=$1",[rideId]);
+      ride=access.rows[0];
+      if(!ride||!safeEqual(ride.token_hash,tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});
+    }else{
+      ride=memoryRides.find(x=>String(x.id)===rideId);
+      if(!ride||!safeEqual(memoryRideTokens.get(rideId)||"",tokenHash))return res.status(404).json({error:"Booking access नहीं मिला।"});
+    }
+    if(!["accepted","started"].includes(ride.status))return res.status(409).json({error:"Live Trip Sharing सिर्फ active ride के दौरान उपलब्ध है।"});
+    const rawToken=crypto.randomBytes(32).toString("hex");
+    const shareHash=crypto.createHash("sha256").update(rawToken).digest("hex");
+    const expiresAt=new Date(Date.now()+24*60*60*1000).toISOString();
+    if(pool){
+      await pool.query("INSERT INTO trip_share_links(token_hash,ride_id,expires_at) VALUES($1,$2,$3)",[shareHash,rideId,expiresAt]);
+    }else{
+      memoryTripShares.set(shareHash,{ride_id:Number(rideId),expires_at:expiresAt});
+    }
+    return res.status(201).json({ok:true,share_url:req.protocol+"://"+req.get("host")+"/share.html?token="+rawToken,expires_at:expiresAt});
+  }catch(error){console.error("Trip share create error:",error);return res.status(500).json({error:"Trip share link नहीं बन पाया।"});}
+});
+app.get("/api/trip-share/:token",async(req,res)=>{
+  const rawToken=String(req.params.token||"");
+  if(!/^[a-f0-9]{64}$/.test(rawToken))return res.status(404).json({error:"Share link सही नहीं है।"});
+  try{
+    const shareHash=crypto.createHash("sha256").update(rawToken).digest("hex");
+    let ride;
+    if(pool){
+      const result=await pool.query(`SELECT r.id,r.customer_name,r.pickup,r.dropoff,r.status,r.driver_name,r.driver_latitude,r.driver_longitude,r.driver_location_updated_at,r.created_at,d.vehicle_number
+        FROM trip_share_links s JOIN rides r ON r.id=s.ride_id LEFT JOIN drivers d ON d.id=r.driver_id
+        WHERE s.token_hash=$1 AND s.expires_at>NOW()`,[shareHash]);
+      ride=result.rows[0];
+    }else{
+      const share=memoryTripShares.get(shareHash);
+      if(share&&new Date(share.expires_at).getTime()>Date.now()){
+        const source=memoryRides.find(x=>String(x.id)===String(share.ride_id));
+        if(source)ride={id:source.id,customer_name:source.customer_name,pickup:source.pickup,dropoff:source.dropoff,status:source.status,driver_name:source.driver_name||null,driver_latitude:source.driver_latitude??null,driver_longitude:source.driver_longitude??null,driver_location_updated_at:source.driver_location_updated_at||null,created_at:source.created_at||null,vehicle_number:source.vehicle_number||null};
+      }
+    }
+    if(!ride)return res.status(404).json({error:"यह Trip Share Link expire या invalid हो चुका है।"});
+    return res.json({id:ride.id,customer_name:ride.customer_name,pickup:ride.pickup,dropoff:ride.dropoff,status:ride.status,driver_name:ride.driver_name||null,vehicle_number:ride.vehicle_number||null,driver_latitude:ride.driver_latitude??null,driver_longitude:ride.driver_longitude??null,driver_location_updated_at:ride.driver_location_updated_at||null,expires_in:"24 hours"});
+  }catch(error){console.error("Trip share read error:",error);return res.status(500).json({error:"Trip details अभी उपलब्ध नहीं हैं।"});}
 });
 
 // =====================================
