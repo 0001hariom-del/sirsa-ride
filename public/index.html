@@ -213,6 +213,35 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 #bookingCard #notice{margin-top:12px}
 @media(max-width:380px){.booking-mode-switch button{font-size:11px;padding:10px 6px}#bookingCard .address-tools button{min-width:92px;font-size:9px}}
 
+
+/* SIRSA RIDE BOOKING — FAST, LOCATION-FIRST TEAL / DEEP BLUE REFRESH */
+:root{--blue:#087f8c;--blue2:#073b4c;--green:#138a72}
+#bookingCard{border:1px solid #dce9ed;box-shadow:0 14px 38px #073b4c12;background:#fff}
+#bookingCard .booking-screen-head{background:linear-gradient(120deg,#062f43 0%,#075b70 58%,#078b91 100%);box-shadow:0 8px 20px #073b4c24}
+#bookingCard .booking-eyebrow{color:#07818a}
+#bookingCard .booking-intro h2{color:#073b4c}
+#bookingCard .booking-mode-switch{background:#eaf4f4;border:1px solid #d8e9e8}
+#bookingCard .booking-mode-switch #rideModeBtn{background:linear-gradient(110deg,#075b70,#078b91);box-shadow:0 5px 13px #075b7028}
+#bookingCard .booking-mode-switch #parcelModeBtn{background:#fff;color:#075b70;border:1px solid #cfe3e3}
+#bookingCard .pickup-auto{background:#eff8f7;border-color:#cfe7e4}
+#bookingCard .pickup-auto-icon{background:#d7eeeb;color:#075b70}
+#bookingCard .secondary{background:#edf6f6;border-color:#d3e7e5;color:#075b70}
+#bookingCard input:not([type=hidden]):not([type=checkbox]){background:#fbfdfd;border-color:#d8e5e8}
+#bookingCard input:focus{border-color:#078b91;box-shadow:0 0 0 3px #078b911c}
+#bookingCard .map-label>span{background:#e2f2f0;color:#087f8c}
+#bookingCard .vehicle{background:linear-gradient(110deg,#eff8f7,#f7fbfb);border-color:#cfe5e2}
+#bookingCard .vehicle-icon{background:#d8efec}
+#bookingCard .status{background:#e2f5ed;color:#08744f}
+#bookingCard .fare{background:#f0f8f7;border-color:#d8eae7}
+#bookingCard .fare strong{color:#075b70}
+#bookingCard #bookBtn{background:linear-gradient(110deg,#06465a,#078b91);box-shadow:0 8px 22px #075b7038}
+.booking-customer-details{margin:18px 0 12px;padding:14px;border:1px solid #e0ebed;border-radius:15px;background:#fbfdfd}
+.booking-customer-details .booking-summary-label{margin:0 0 8px;font-size:13px;font-weight:850;color:#073b4c}
+.booking-customer-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.booking-customer-grid label{margin:5px 0 0;font-size:11px;color:#344b59}
+.booking-customer-grid input{display:block;margin-top:6px;min-width:0}
+@media(max-width:380px){.booking-customer-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -323,13 +352,6 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
     <label style="display:flex;align-items:center;gap:9px"><input id="fragileFlag" type="checkbox" style="width:auto;margin:0"> ⚠️ Fragile / Handle With Care</label>
     <p class="muted" style="margin:8px 0 0">अभी Parcel delivery Bike/Scooter से होगी। अन्य वाहन बाद के चरण में जोड़े जाएंगे।</p>
    </section>
-   <label>आपका नाम</label>
-   <input id="customerName" maxlength="100" required placeholder="अपना नाम लिखें">
-   <label>मोबाइल नंबर (अभी OTP के बिना)</label>
-   <input id="customerPhone" type="tel" inputmode="numeric" maxlength="15" required placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel">
-   <p class="muted" aria-live="polite">अभी booking के लिए मोबाइल नंबर जरूरी है। OTP verification बाद में जोड़ी जाएगी।</p>
-   <p class="muted" id="customerProfileStatus" aria-live="polite">पहली बार नाम और मोबाइल सेव करें — अगली बार अपने आप भर जाएंगे।</p>
-
    <div class="map-label"><span>1</span><div><b>Pickup Location</b><small>आपको कहाँ से लेना है?</small></div></div>
    <input id="pickup" type="hidden" maxlength="250">
    <div class="pickup-auto">
@@ -353,6 +375,16 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
     <div id="dropMap"></div>
     <div class="pickup-info" id="dropoffInfo">Drop Map पर टैप करें या Pin खींचकर मंजिल चुनें।</div>
    </div>
+
+   <section class="booking-customer-details" aria-label="Customer details">
+    <div class="booking-summary-label">आपकी जानकारी</div>
+    <div class="booking-customer-grid">
+     <label for="customerName">आपका नाम<input id="customerName" maxlength="100" required placeholder="अपना नाम लिखें" autocomplete="name"></label>
+     <label for="customerPhone">मोबाइल नंबर<input id="customerPhone" type="tel" inputmode="numeric" maxlength="15" required placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel"></label>
+    </div>
+    <p class="muted" aria-live="polite">Booking अपडेट के लिए मोबाइल नंबर जरूरी है। OTP verification अभी उपलब्ध नहीं है।</p>
+    <p class="muted" id="customerProfileStatus" aria-live="polite">पहली बार नाम और मोबाइल सेव करें — अगली बार अपने आप भर जाएंगे।</p>
+   </section>
 
    <div class="booking-summary-label">आपकी Ride का विवरण</div>
    <div class="vehicle">
