@@ -35,6 +35,8 @@ const bookingRateLimits = new Map();
 const mapSearchRateLimits = new Map();
 const mapReverseRateLimits = new Map();
 const mapNavigationRateLimits = new Map();
+const mapRouteMemoryCache = new Map();
+const mapSearchMemoryCache = new Map();
 
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "18mb", verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
@@ -1463,7 +1465,7 @@ async function fetchMapReverse(lat,lon){
  if(!address)throw new Error("No address found");
  return {lat,lon,place_name:d.name||a.amenity||a.shop||a.road||"",complete_address:address,source:"OpenStreetMap Nominatim",accuracy_m:null};
 }
-async function fetchRoadRoute(fromLat,fromLon,toLat,toLon,mode="motorcycle",routeType="balanced"){
+async function fetchRoadRouteUncached(fromLat,fromLon,toLat,toLon,mode="motorcycle",routeType="balanced"){
  const travelMode=["motorcycle","scooter","drive"].includes(String(mode))?String(mode):"motorcycle";
  if(process.env.GEOAPIFY_API_KEY){
   try{
@@ -1480,38 +1482,62 @@ async function fetchRoadRoute(fromLat,fromLon,toLat,toLon,mode="motorcycle",rout
  if(d.code!=="Ok"||!routes.length)throw new Error("No drivable road route");
  const x=routes[0];return {distance_m:Number(x.distance),duration_s:Number(x.duration)||null,geometry:x.geometry,source:"OSRM",mode:"driving_fallback",instructions:[]};
 }
+async function fetchRoadRoute(fromLat,fromLon,toLat,toLon,mode="motorcycle",routeType="balanced"){
+ const key=[Number(fromLat).toFixed(5),Number(fromLon).toFixed(5),Number(toLat).toFixed(5),Number(toLon).toFixed(5),String(mode),String(routeType)].join("|");
+ const cached=mapRouteMemoryCache.get(key);
+ if(cached&&cached.expires>Date.now())return cached.value;
+ if(cached?.promise)return cached.promise;
+ const pending=fetchRoadRouteUncached(fromLat,fromLon,toLat,toLon,mode,routeType).then(value=>{
+  mapRouteMemoryCache.set(key,{value,expires:Date.now()+5*60*1000});
+  if(mapRouteMemoryCache.size>300){const first=mapRouteMemoryCache.keys().next().value;mapRouteMemoryCache.delete(first);}
+  return value;
+ }).catch(error=>{mapRouteMemoryCache.delete(key);throw error;});
+ mapRouteMemoryCache.set(key,{promise:pending,expires:0});
+ return pending;
+}
 app.get("/api/maps/search",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";
  if(!mapRateLimit(mapSearchRateLimits,ip,180))return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});
- const query=String(req.query.q||"").trim().replace(/\s+/g," ");
+ const query=String(req.query.q||"").trim().replace(/\\s+/g," ");
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
  const area=valid?getServiceArea(lat,lon):null;if(!area)return res.status(403).json({error:"GPS Location Sirsa या Ellenabad service area में होनी चाहिए।"});
- const centerLat=lat,centerLon=lon,key=area.id+"-local-search-v4|"+query.toLowerCase()+"|"+centerLat.toFixed(3)+"|"+centerLon.toFixed(3);
- // Cache is an optimization only; database/cache failures must not disable live search.
- if(pool&&!process.env.GEOAPIFY_API_KEY){
-  try{const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);if(cached.rows[0])return res.json({results:cached.rows[0].results||[],cached:true,source:"OpenStreetMap"});}
-  catch(cacheError){console.warn("Map search cache read skipped:",cacheError.message);}
+ const key=area.id+"-local-search-v4|"+query.toLowerCase()+"|"+lat.toFixed(3)+"|"+lon.toFixed(3);
+ const memoryCached=mapSearchMemoryCache.get(key);
+ if(memoryCached&&memoryCached.expires>Date.now())return res.json({results:memoryCached.results,cached:true,source:memoryCached.source});
+ // Reuse shared cache regardless of whether Geoapify is configured.
+ if(pool){
+  try{
+   const cached=await pool.query("SELECT results FROM map_search_cache WHERE query_key=$1 AND fetched_at>NOW()-make_interval(hours => 6)",[key]);
+   if(cached.rows[0]){
+    const results=cached.rows[0].results||[],source=results[0]?.source||"OpenStreetMap";
+    mapSearchMemoryCache.set(key,{results,source,expires:Date.now()+5*60*1000});
+    return res.json({results,cached:true,source});
+   }
+  }catch(cacheError){console.warn("Map search cache read skipped:",cacheError.message);}
  }
  try{
-  const [baseResult,localResult]=await Promise.allSettled([
-   fetchMapSearch(query,centerLat,centerLon),
-   fetchLocalNamedPlaces(query,centerLat,centerLon)
-  ]);
-  const base=baseResult.status==="fulfilled"?baseResult.value:[];
-  const local=localResult.status==="fulfilled"?localResult.value:[];
-  if(localResult.status==="rejected")console.warn("Local POI autocomplete fallback:",localResult.reason?.message||localResult.reason);
+  // Ask the fast geocoder first; call the heavier Overpass lookup only if needed.
+  const base=await fetchMapSearch(query,lat,lon);
+  const needsLocal=/med|chemist|pharm|medicine|दवा|मेडिकल|दवाई|hosp|हॉस्पिटल|अस्पताल|clin|क्लिनिक|rest|रेस्टोरेंट|ढाबा|hotel|होटल|gen|grocer|किराना|store|दुकान/i.test(query);
+  let local=[];
+  if(base.length<3||needsLocal){
+   try{local=await fetchLocalNamedPlaces(query,lat,lon);}
+   catch(localError){console.warn("Local POI lookup skipped; keeping geocoder results:",localError.message);}
+  }
   const seen=new Set(),results=[];
   for(const place of [...local,...base]){
-   const key=Number(place.lat).toFixed(5)+","+Number(place.lon).toFixed(5);
-   if(!seen.has(key)){seen.add(key);results.push(place);}
+   const placeKey=Number(place.lat).toFixed(5)+","+Number(place.lon).toFixed(5);
+   if(!seen.has(placeKey)){seen.add(placeKey);results.push(place);}
   }
-  if(!results.length&&baseResult.status==="rejected")throw baseResult.reason;
-  if(pool&&!process.env.GEOAPIFY_API_KEY){
+  const source=results[0]?.source||"OpenStreetMap";
+  mapSearchMemoryCache.set(key,{results,source,expires:Date.now()+5*60*1000});
+  if(mapSearchMemoryCache.size>500){const first=mapSearchMemoryCache.keys().next().value;mapSearchMemoryCache.delete(first);}
+  if(pool){
    try{await pool.query("INSERT INTO map_search_cache(query_key,results,fetched_at) VALUES($1,$2::jsonb,NOW()) ON CONFLICT(query_key) DO UPDATE SET results=EXCLUDED.results,fetched_at=NOW()",[key,JSON.stringify(results)]);}
    catch(cacheError){console.warn("Map search cache write skipped:",cacheError.message);}
   }
-  return res.json({results,cached:false,source:results[0]?.source||"OpenStreetMap"});
+  return res.json({results,cached:false,source});
  }catch(error){console.error("Map search error:",error);return res.status(502).json({error:"Map Search सेवा से जवाब नहीं मिला। कुछ सेकंड बाद फिर कोशिश करें या Map पर Pin लगाएँ।"});}
 });
 app.get("/api/maps/nearby",async(req,res)=>{
