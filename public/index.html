@@ -399,211 +399,7 @@ body{background:var(--sr-paper);color:#172033}
 @media(max-width:380px){#bookingCard{padding:14px 12px}#bookingCard .launch-title{font-size:16px}#bookingCard .launch-bike{width:120px}}
 
 
-/* PREMIUM CUSTOMER AUTH — Login, Sign Up and OTP */
-.auth-screen{min-height:100svh;padding:24px 18px;background:radial-gradient(ellipse at 85% 8%,#31588f 0,transparent 35%),linear-gradient(145deg,#0d1933 0%,#142b50 58%,#203e68 100%)}
-.auth-card{position:relative;max-width:430px;padding:28px 23px 22px;border:1px solid #ffffff30;border-radius:27px;background:#fff;box-shadow:0 24px 75px #020b1d66}
-.auth-card:before{content:"";display:block;width:52px;height:5px;margin:0 auto 20px;border-radius:9px;background:linear-gradient(90deg,#f07812,#ffb15c)}
-.auth-brand{color:#142b50;font-size:26px;letter-spacing:.8px}
-.auth-tag{margin:7px 0 25px;color:#8290a5;font-size:11px;letter-spacing:.25px}
-.auth-tabs{gap:5px;padding:5px;border:1px solid #e9edf3;border-radius:14px;background:#f5f7fa}
-.auth-tabs button{min-height:43px;border-radius:10px;color:#637188;font-size:13px}
-.auth-tabs button.active{background:linear-gradient(110deg,#142b50,#244a7a);color:#fff;box-shadow:0 5px 13px #142b5030}
-.auth-card h1{margin:5px 0 7px;color:#152642;font-size:23px;font-weight:850;letter-spacing:-.45px}
-.auth-sub{margin:0 0 17px;color:#738198;font-size:12px;line-height:1.65}
-.auth-card label{display:block;margin:14px 0 7px;color:#33445e;font-size:12px;font-weight:800}
-.auth-card input{width:100%;min-height:49px;padding:12px 14px;border:1px solid #dfe6ef;border-radius:13px;background:#fbfcfe;color:#17243b;font-size:15px;outline:none;transition:border-color .18s,box-shadow .18s}
-.auth-card input:focus{border-color:#f29a4d;box-shadow:0 0 0 4px #ff92231c}
-.auth-card .primary,.auth-card .secondary{width:100%;min-height:50px;border:0;border-radius:13px;font-size:14px;font-weight:850}
-.auth-card .primary{margin-top:17px;background:linear-gradient(110deg,#ed7410,#ffa13f);color:#fff;box-shadow:0 8px 18px #f0781233}
-.auth-card .secondary{margin-top:9px;background:#f1f4f8;color:#344761}
-#recaptcha-container{display:flex;justify-content:center;overflow:hidden}
-#otpPanel{margin-top:17px;padding:16px;border:1px solid #f1dfce;border-radius:17px;background:linear-gradient(145deg,#fffaf5,#fff)}
-#otpPanel label{margin-top:0;color:#243650}
-#customerOtp{text-align:center;font-size:22px;font-weight:850;letter-spacing:8px}
-#otpPanel .primary{margin-top:13px}
-#otpPanel .secondary{margin-top:8px}
-.auth-message{min-height:22px;margin-top:13px;padding:0 2px;font-size:12px;line-height:1.55}
-.auth-message.error{color:#b42318}.auth-message.success{color:#16834a}
-.auth-foot{margin-top:19px;padding-top:14px;border-top:1px solid #edf0f4;color:#8793a5;font-size:10px;line-height:1.6}
-@media(max-width:380px){.auth-card{padding:23px 17px 18px;border-radius:22px}.auth-card h1{font-size:21px}}
-@media(prefers-reduced-motion:reduce){.auth-card input{transition:none}}
-
- .ride-vehicle-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 14px}.ride-vehicle-option{display:flex;align-items:center;gap:8px;min-width:0;padding:11px 9px;border:1px solid #e3e9f2;border-radius:14px;background:#fff;color:#24344d;text-align:left}.ride-vehicle-option.selected{border:2px solid #f28b2e;background:#fff7ef;box-shadow:0 3px 12px #ed8a2820}.ride-vehicle-option:disabled{opacity:.45}.vehicle-choice-icon{font-size:25px}.ride-vehicle-option span:nth-child(2){display:grid;gap:3px;flex:1}.ride-vehicle-option small{font-size:10px;color:#6d7b90}.ride-vehicle-option strong{font-size:14px;color:#d86c0b;white-space:nowrap}
-
-/* SIRSA RIDE — refreshed yellow booking experience */
-:root{--sr-orange:#f5c400;--sr-navy:#111827;--sr-blue:#18243b;--sr-paper:#f5f6f8}
-body,.customer-home{background:#f5f6f8;color:#111827}
-.home-map-wrap{height:25vh;min-height:190px;max-height:250px}
-.home-map-brand{background:#111827;color:#ffd21a;border-radius:14px;font-size:14px;font-weight:950}
-.home-location-pill{border:1px solid #e8eaf0;background:#fff}
-.home-location-pill span{color:#16a36a}
-.home-sheet{top:22vh;padding:12px 16px 116px;border-radius:25px 25px 0 0;background:#f5f6f8;box-shadow:0 -8px 28px #10182718}
-.home-sheet-handle{margin-bottom:13px}
-.sr-home-book{width:100%;display:flex;align-items:center;gap:13px;padding:16px 15px;border:0;border-radius:17px;background:linear-gradient(110deg,#ffd51b,#ffbf00);color:#111827;text-align:left;box-shadow:0 8px 20px #d6a90030}
-.sr-home-bike{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:#fff8d8;font-size:27px;flex-shrink:0}
-.sr-home-book span:nth-child(2){display:grid;gap:4px;flex:1}
-.sr-home-book b{font-size:15px;font-weight:950}
-.sr-home-book small{font-size:10px;color:#4c4630;line-height:1.4}
-.sr-home-book>strong{font-size:25px}
-.home-search{margin-top:13px;border:1px solid #e6e9ef;border-radius:15px;background:#fff;box-shadow:0 5px 18px #1018270d}
-.home-search-icon{background:#fff5c9;color:#b58b00}
-.home-speak{background:#111827;color:#ffd21a}
-.home-place-grid{margin-top:16px}
-.home-place{border:1px solid #e6e9ef;border-radius:15px;background:#fff;box-shadow:0 4px 13px #10182709}
-.place-photo{background:#fff5ce!important;border-radius:11px}
-.home-bottom-caption{color:#667085}
-.home-logout{background:#fff;border:1px solid #e4e7ec;color:#b42318}
-.bottom-nav{background:#fff;border-top:1px solid #e7e9ee}
-.bottom-nav button.active{color:#111827}
-.bottom-nav button.active strong{background:#fff2b8;color:#9a7600}
-.section-nav{background:#fff}
-.section-nav button{background:#fff2b8;color:#725900}
-#bookingCard{border:1px solid #e8eaf0;border-radius:23px;background:#fff;box-shadow:0 10px 30px #10182712;padding:15px 14px 22px}
-#bookingCard .booking-screen-head{background:#111827;color:#fff;border-radius:15px}
-#bookingCard .booking-screen-head small{color:#e5e7eb}
-#bookingCard .booking-mark{background:#ffd21a;color:#111827}
-#bookingCard .ride-launch{background:linear-gradient(120deg,#111827,#293449);border:1px solid #354052}
-#bookingCard .launch-title em{color:#ffd21a}
-#bookingCard .launch-caption{color:#f5df83}
-#bookingCard h2{color:#111827!important}
-#bookingCard .section-sub{color:#697386}
-#bookingCard #rideModeBtn,#bookingCard #parcelModeBtn{border-radius:13px}
-#bookingCard #rideModeBtn[aria-pressed=true],#bookingCard #parcelModeBtn[aria-pressed=true]{background:#fff4bf!important;border:1px solid #f0ca32!important;color:#554300!important}
-#bookingCard .booking-field-label{color:#263244!important}
-#bookingCard #pickupInfo{background:#fffdf3;border-color:#f1e5ad;color:#4d4937}
-#bookingCard #currentLocationBtn,#bookingCard .map-toggle{background:#fff8d9!important;border-color:#f0df91!important;color:#5b4b08!important}
-#bookingCard input#dropoff,#bookingCard #parcelFields input,#bookingCard #parcelFields select,#bookingCard #parcelFields textarea{border-color:#e1e5eb!important;background:#fff!important}
-#bookingCard input#dropoff:focus{border-color:#e1b900!important;box-shadow:0 0 0 3px #ffd21a30!important}
-#bookingCard #pickupMap,#bookingCard #dropMap{border-color:#e5e7eb!important}
-#bookingCard .vehicle{background:#fffdf5!important;border-color:#eee5c5!important}
-#bookingCard .vehicle-icon{background:#fff1a8!important;color:#6b5200!important}
-#bookingCard .fare{background:#fff9dc!important;border-color:#f2dc75!important}
-#bookingCard .fare strong{color:#171717!important}
-#bookingCard #bookBtn{background:linear-gradient(110deg,#ffd21a,#ffbf00)!important;color:#111827!important;box-shadow:0 8px 18px #d6a90038!important}
-#bookingCard #bookBtn:disabled{opacity:.6}
-@media(max-width:600px){.home-map-wrap{height:23vh;min-height:175px}.home-sheet{top:20vh;padding-left:14px;padding-right:14px}.sr-home-book{padding:14px 12px}.sr-home-book b{font-size:14px}}
-
-/* FULL CUSTOMER UI REDESIGN — approved reference */
-:root{--sr-yellow:#ffd400;--sr-ink:#101828;--sr-bg:#f4f5f7}
-body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
-.home-map-wrap{height:0;min-height:0;max-height:0;overflow:hidden}
-.home-sheet{position:relative;top:auto!important;margin:0 auto;padding:12px 13px 105px;max-width:600px;border-radius:0;background:var(--sr-bg);box-shadow:none}
-.home-sheet-handle{display:none}
-.home-location-pill{top:12px;left:14px;right:14px;z-index:5;background:#fff;border:1px solid #eaecf0;border-radius:14px;padding:11px 14px;box-shadow:0 3px 14px #10182812}
-.home-location-pill b{color:#101828}
-.home-map-brand{top:68px;left:14px;background:#111827;color:#ffd400;border-radius:12px;font-weight:950}
-.sr-home-book{display:none}
-.home-search{margin-top:6px;min-height:54px;background:#fff;border:1px solid #e4e7ec;border-radius:15px;box-shadow:0 4px 14px #1018280c}
-.home-search-icon{background:#fff4b8;color:#725b00}
-.home-speak{background:#111827;color:#ffd400}
-.sr-category-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0 16px}
-.sr-category-row button{min-width:0;min-height:62px;border:1px solid #eaecf0;border-radius:13px;background:#fff;color:#111827;font-size:20px;box-shadow:0 3px 10px #10182808}
-.sr-category-row small{display:block;margin-top:4px;font-size:9px;font-weight:800;line-height:1.15;color:#344054}
-.sr-popular-head{display:flex;align-items:center;justify-content:space-between;margin:15px 2px 9px;font-size:14px}
-.sr-popular-head button{border:0;background:transparent;color:#475467;font-size:11px;font-weight:800}
-.home-place-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:0}
-.home-place{padding:6px;border:1px solid #eaecf0;border-radius:13px;background:#fff;box-shadow:0 3px 12px #1018280b}
-.place-photo{height:75px;border-radius:9px;background:linear-gradient(135deg,#fff2a8,#ffe16a)!important;font-size:30px}
-.home-place b{font-size:10px;min-height:26px;color:#344054}
-.home-bottom-caption{display:none}
-.bottom-nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:7px 5px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eaecf0;box-shadow:0 -5px 20px #10182812}
-.bottom-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;color:#667085;font-size:9px}
-.bottom-nav button strong{width:31px;height:28px;display:grid;place-items:center;border-radius:10px;font-size:18px}
-.bottom-nav button.active{color:#111827}
-.bottom-nav button.active strong{background:var(--sr-yellow);color:#111827}
-.section-nav{background:#fff;border-bottom:1px solid #eaecf0}
-.section-nav button{background:#fff2a6;color:#443700}
-#bookingCard{max-width:600px;margin:0 auto 30px;padding:12px 13px 22px;border:0;border-radius:0;background:var(--sr-bg);box-shadow:none}
-.sr-route-map-card{position:relative;height:220px;margin:0 -13px 12px;background:#e7edf2;border-bottom:1px solid #e4e7ec;overflow:hidden}
-#bookingMiniMap{width:100%;height:100%;min-height:220px}
-.sr-map-legend{position:absolute;z-index:400;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:11px;background:#ffffffed;box-shadow:0 3px 12px #10182820;font-size:10px;font-weight:800}
-.sr-map-legend small{margin-left:auto;color:#667085}
-#bookingCard .booking-screen-head{margin:0 0 10px;padding:12px 14px;background:#111827;border-radius:14px}
-#bookingCard .booking-mark{background:var(--sr-yellow);color:#111827}
-#bookingCard .ride-launch{height:0;min-height:0;margin:0;padding:0;overflow:hidden;border:0}
-#bookingCard h2{margin:12px 0 5px!important;font-size:21px!important}
-#bookingCard .section-sub{margin-bottom:12px}
-#bookingCard form>div:first-child{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}
-#bookingCard #rideModeBtn,#bookingCard #parcelModeBtn{min-height:45px;border-radius:12px}
-#bookingCard #rideModeBtn[aria-pressed=true],#bookingCard #parcelModeBtn[aria-pressed=true]{background:var(--sr-yellow)!important;border:1px solid #e4bd00!important;color:#111827!important}
-#bookingCard .ride-vehicle-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#bookingCard .ride-vehicle-option{border-radius:13px!important;background:#fff!important;border:1px solid #e4e7ec!important}
-#bookingCard .ride-vehicle-option.selected{background:#fff9d9!important;border:2px solid #f0c800!important}
-#bookingCard .booking-field-label{color:#344054!important;font-size:12px!important}
-#bookingCard #pickupInfo{background:#fff;border-color:#eaecf0;border-radius:12px}
-#bookingCard #currentLocationBtn,#bookingCard .map-toggle{background:#fff!important;border-color:#e4e7ec!important;color:#344054!important}
-#bookingCard input#dropoff,#bookingCard #parcelFields input,#bookingCard #parcelFields select,#bookingCard #parcelFields textarea{background:#fff!important;border-color:#e4e7ec!important}
-#bookingCard #pickupMap,#bookingCard #dropMap{height:190px!important;border-radius:13px!important}
-#bookingCard .fare{background:#fff9d9!important;border:1px solid #f0d65c!important;border-radius:13px!important}
-#bookingCard .fare strong{color:#111827!important}
-#bookingCard #bookBtn{min-height:53px;background:var(--sr-yellow)!important;color:#111827!important;border-radius:14px!important;font-weight:950!important;box-shadow:0 5px 14px #d7b00030!important}
-@media(max-width:380px){.home-sheet{padding-left:10px;padding-right:10px}.sr-category-row{gap:5px}.sr-category-row small{font-size:8px}.place-photo{height:65px}.sr-route-map-card{height:195px}}
-
-
-/* Explicitly hide the name/mobile labels and OTP note while retaining fields for booking logic */
-#bookingCard label:has(+ #customerName),
-#bookingCard label:has(+ #customerPhone),
-#bookingCard #customerName,
-#bookingCard #customerPhone,
-#bookingCard #customerPhone + p[aria-live="polite"]{display:none!important}
-
-
-/* Minimal customer ride-tracking screen */
-#trackingCard>h2,
-#trackingCard>.section-sub{display:none!important}
-#trackingCard{padding:14px}
-#trackingCard>label{margin:0 0 6px}
-#trackingCard #trackId{margin-bottom:8px}
-#trackingCard #trackBtn{width:100%;margin-bottom:4px}
-#trackingResult>hr{margin:10px 0!important}
-#trackingResult>p:first-of-type{display:none!important}
-#trackingResult>h2{font-size:18px;margin:8px 0!important}
-#trackingResult .ride-details{padding:10px 0;line-height:1.7}
-#trackingResult .steps{margin:12px 0}
-#trackingResult .payment-note{font-size:12px;line-height:1.45}
-#trackingResult #refreshNowButton,
-#trackingResult #cancelRideButton{margin-top:10px}
-#mapSection>p.muted{display:none!important}
-#rideMapTools{display:none!important}
-
-
-/* Rapido-inspired Sirsa Ride public-style homepage */
-.customer-home{max-width:none;width:100%;min-height:100vh;margin:0;padding:0;background:#fff;color:#15233b}
-.sr-website{width:100%;overflow:hidden;background:#fff}
-.sr-site-nav{max-width:1200px;margin:auto;padding:17px 28px;display:flex;align-items:center;justify-content:space-between;gap:22px}
-.sr-site-logo{display:flex;align-items:center;gap:9px;color:#0c347b;text-decoration:none;font-weight:950;font-size:23px;white-space:nowrap}.sr-site-logo small{display:block;font-size:9px;color:#66758c;font-weight:650;letter-spacing:.2px}
-.sr-site-links{display:flex;gap:25px;align-items:center}.sr-site-links a,.sr-site-footer a{color:#33435b;text-decoration:none;font-size:13px;font-weight:700}
-.sr-nav-cta,.sr-web-book{border:0;border-radius:10px;background:#1455d9;color:#fff;padding:13px 20px;font-weight:850}
-.sr-site-hero{max-width:1200px;margin:auto;padding:45px 28px 65px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:40px}
-.sr-kicker,.sr-section-heading>span,.sr-captain>div>span{font-size:11px;letter-spacing:1.6px;font-weight:900;color:#1455d9}
-.sr-hero-copy h1{font-size:clamp(36px,5vw,58px);line-height:1.13;letter-spacing:-1.5px;margin:15px 0;color:#14233b}.sr-hero-copy h1 em{font-style:normal;color:#1455d9}
-.sr-hero-copy>p{font-size:17px;line-height:1.7;color:#62718a;max-width:510px}.sr-hero-points{display:flex;gap:16px;flex-wrap:wrap;margin-top:24px;color:#28518d;font-size:12px;font-weight:800}
-.sr-hero-visual{min-height:390px;border-radius:26px;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e9f2ff,#d6e7ff 55%,#f7faff);overflow:visible}
-.sr-hero-glow{position:absolute;width:270px;height:270px;border-radius:50%;background:#a9ccff88;filter:blur(4px)}.sr-hero-bike{position:absolute;top:72px;left:13%;font-size:150px;filter:drop-shadow(0 18px 12px #163c702b);z-index:1}
-.sr-hero-road{position:absolute;bottom:0;left:0;right:0;height:90px;background:linear-gradient(180deg,#1d3760,#0d2345);border-radius:0 0 26px 26px;transform:skewY(-5deg);transform-origin:left}
-.sr-hero-caption{position:absolute;left:25px;bottom:18px;z-index:2;color:#fff;display:grid;gap:3px}.sr-hero-caption small{font-size:11px;color:#d9e8ff}
-.sr-quick-book{position:absolute;right:20px;top:28px;width:min(270px,60%);padding:19px;background:#fff;border-radius:17px;box-shadow:0 15px 45px #17365d25;z-index:3}
-.sr-quick-book h2{font-size:18px;margin:0 0 10px}.sr-quick-book label{margin:10px 0 5px;font-size:11px}.sr-quick-book input{padding:11px;font-size:12px}.sr-quick-book .sr-web-book{width:100%;margin-top:13px;display:flex;justify-content:space-between}.sr-quick-book>small{display:block;text-align:center;margin-top:8px;color:#8591a3;font-size:10px}
-.sr-site-services,.sr-benefits{max-width:1200px;margin:auto;padding:65px 28px}.sr-section-heading{text-align:center;margin-bottom:28px}.sr-section-heading h2{font-size:30px;margin:9px 0;color:#17243b}.sr-section-heading p{color:#718096;font-size:13px}
-.sr-service-grid,.sr-benefit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.sr-service-grid article,.sr-benefit-grid>div{border:1px solid #e8edf5;border-radius:18px;padding:24px;background:#fff;box-shadow:0 8px 24px #17365d08}
-.sr-service-grid article>div{width:54px;height:54px;border-radius:15px;background:#edf4ff;display:grid;place-items:center;font-size:29px}.sr-service-grid h3,.sr-benefit-grid h3{margin:15px 0 7px;font-size:18px}.sr-service-grid p,.sr-benefit-grid p{font-size:13px;color:#718096;line-height:1.6;min-height:42px}
-.sr-service-grid article button{border:0;background:transparent;color:#1455d9;font-weight:850;padding:8px 0}
-.sr-benefits{background:#f6f9ff;max-width:none;padding-left:max(28px,calc((100% - 1144px)/2));padding-right:max(28px,calc((100% - 1144px)/2))}.sr-benefit-grid>div>b{font-size:25px;color:#1455d9}
-.sr-captain{max-width:1144px;margin:55px auto;padding:35px 40px;border-radius:22px;background:linear-gradient(110deg,#082d76,#1455d9);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px}
-.sr-captain>div>span{color:#c7dcff}.sr-captain h2{font-size:28px;margin:8px 0}.sr-captain p{color:#e0eaff;font-size:13px;margin:0}.sr-captain>a{background:#fff;color:#1455d9;text-decoration:none;padding:14px 20px;border-radius:10px;font-weight:850;white-space:nowrap}
-.sr-site-footer{padding:35px max(28px,calc((100% - 1144px)/2));background:#0b1f43;color:#fff;display:grid;grid-template-columns:1fr auto;gap:20px}.sr-site-footer>div:first-child b{font-size:19px}.sr-site-footer p{font-size:11px;color:#c5d5ef}.sr-site-footer>div:nth-child(2){display:flex;gap:20px;align-items:center}.sr-site-footer a{color:#d8e6ff}.sr-site-footer>small{grid-column:1/-1;color:#9eb2d1;font-size:10px}
-.sr-legacy-home{display:none!important}
-@media(max-width:760px){.sr-site-nav{padding:14px 16px;flex-wrap:wrap}.sr-site-links{order:3;width:100%;overflow:auto;gap:18px;padding:7px 0}.sr-site-links a{white-space:nowrap;font-size:12px}.sr-nav-cta{padding:10px 13px}.sr-site-hero{padding:25px 16px 42px;grid-template-columns:1fr;gap:25px}.sr-hero-copy h1{font-size:38px}.sr-hero-copy>p{font-size:14px}.sr-hero-visual{min-height:350px}.sr-hero-bike{font-size:115px;top:95px;left:5%}.sr-quick-book{right:12px;top:15px;width:62%;padding:14px}.sr-site-services,.sr-benefits{padding:45px 16px}.sr-section-heading h2{font-size:24px}.sr-service-grid,.sr-benefit-grid{grid-template-columns:1fr;gap:12px}.sr-service-grid article,.sr-benefit-grid>div{padding:18px}.sr-service-grid p,.sr-benefit-grid p{min-height:0}.sr-captain{margin:30px 16px;padding:25px;display:block}.sr-captain h2{font-size:23px}.sr-captain>a{display:inline-block;margin-top:18px}.sr-site-footer{padding:30px 18px;grid-template-columns:1fr}.sr-site-footer>div:nth-child(2){flex-wrap:wrap}.sr-site-footer>small{grid-column:auto}}
-
-
-#srPaymentMethod{margin:14px 0 4px}
-.sr-payment-title{font-size:13px;font-weight:850;color:#243b53;margin-bottom:9px}
-.sr-payment-options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.sr-payment-option{display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:8px;text-align:left;padding:12px;border:1px solid #dfe7ed;border-radius:13px;background:#fff;color:#243b53}
-.sr-payment-option>span{grid-row:span 2;font-size:22px}
-.sr-payment-option b{font-size:13px}
-.sr-payment-option small{font-size:10px;color:#718096;margin-top:3px}
-.sr-payment-option.selected{border:1.5px solid #159b91;background:#effaf8;box-shadow:0 0 0 2px #159b9110}
+/* Customer sign-in: phone-based device profile, no SMS OTP */
 </style>
 <link rel="stylesheet" href="/theme.css">
 
@@ -709,7 +505,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
   </div>
   <div id="loginPanel">
    <h1>वापसी पर स्वागत है!</h1>
-   <p class="auth-sub">अपने रजिस्टर्ड मोबाइल नंबर से आगे बढ़ें।</p>
+   <p class="auth-sub">अपने मोबाइल नंबर से आगे बढ़ें। OTP की जरूरत नहीं है।</p>
    <label for="loginPhone">मोबाइल नंबर</label>
    <input id="loginPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10 अंकों का मोबाइल नंबर">
    <button type="button" class="primary" id="loginContinue">Login करें</button>
@@ -727,14 +523,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
    <button type="button" class="primary" id="signupContinue">Sign Up करें</button>
   </div>
   <div id="authMessage" class="auth-message" aria-live="polite"></div>
-  <div id="recaptcha-container" style="margin-top:12px"></div>
-  <div id="otpPanel" class="hidden">
-   <label for="customerOtp">SMS से आया 6 अंकों का OTP</label>
-   <input id="customerOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 अंकों का OTP">
-   <button type="button" class="primary" id="verifyCustomerOtp">OTP Verify करें</button>
-   <button type="button" class="secondary" id="resendCustomerOtp">OTP दोबारा भेजें</button>
-  </div>
-  <div class="auth-foot" id="authFoot">OTP verification status जाँचा जा रहा है...</div>
+  <div class="auth-foot" id="authFoot">साधारण Login सक्रिय है। SMS OTP नहीं भेजा जाएगा।</div>
  </div>
 </section>
 <div id="appShell" class="hidden">
@@ -847,9 +636,9 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
    </section>
    <label>आपका नाम</label>
    <input id="customerName" maxlength="100" required placeholder="अपना नाम लिखें">
-   <label>मोबाइल नंबर (अभी OTP के बिना)</label>
+   <label>मोबाइल नंबर</label>
    <input id="customerPhone" type="tel" inputmode="numeric" maxlength="15" required placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel">
-   <p class="muted" aria-live="polite">अभी booking के लिए मोबाइल नंबर जरूरी है। OTP verification बाद में जोड़ी जाएगी।</p>
+   <p class="muted" aria-live="polite">Booking updates के लिए सही मोबाइल नंबर दर्ज करें।</p>
    <p class="muted" id="customerProfileStatus" aria-live="polite">पहली बार नाम और मोबाइल सेव करें — अगली बार अपने आप भर जाएंगे।</p>
 
    <label class="booking-field-label" for="pickup">📍 Pickup Location</label>
@@ -981,8 +770,6 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
 
 <script>
@@ -2106,127 +1893,51 @@ function setAuthMode(mode){
  $("authMessage").textContent="";
  $("authMessage").className="auth-message";
 }
+function makeLocalCustomerProfile(name,phone,email=""){
+ return {customerId:"SR-"+Math.random().toString(36).slice(2,8).toUpperCase(),name,phone,email,createdAt:new Date().toISOString()};
+}
+function showAuthMessage(message,type="error"){
+ $("authMessage").className="auth-message "+type;
+ $("authMessage").textContent=message;
+}
+function setAuthMode(mode){
+ const signup=mode==="signup";
+ $("loginPanel").classList.toggle("hidden",signup);
+ $("signupPanel").classList.toggle("hidden",!signup);
+ $("loginTab").classList.toggle("active",!signup);
+ $("signupTab").classList.toggle("active",signup);
+ $("authMessage").textContent="";
+ $("authMessage").className="auth-message";
+}
 $("loginTab").addEventListener("click",()=>setAuthMode("login"));
 $("signupTab").addEventListener("click",()=>setAuthMode("signup"));
-let firebaseConfig=null, firebaseConfirmation=null, firebaseRecaptcha=null, pendingCustomerName="",pendingCustomerEmail="",pendingCustomerConsent=false;
 window.sirsaCustomerIdToken="";
-async function saveCustomerProfileToServer(profile){
- if(!window.sirsaCustomerIdToken||!profile||!pendingCustomerConsent)return;
- try{
-  const response=await fetch("/api/customer/profile",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+window.sirsaCustomerIdToken},body:JSON.stringify({name:profile.name,email:profile.email||"",consent:true})});
-  if(!response.ok){const data=await response.json().catch(()=>({}));console.warn("Customer profile sync:",data.error||response.status);}
- }catch(error){console.warn("Customer profile sync failed",error);}
-}
-
-async function loadFirebaseAuthConfig(){
- try{
-  const response=await fetch("/api/public/firebase-config",{cache:"no-store"}),data=await response.json();
-  if(!data.enabled){$("authFoot").textContent="SMS OTP चालू करने के लिए Firebase Web Config और Billing setup जरूरी है।";return false;}
-  firebaseConfig=data.config;
-  if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
-  firebase.auth().useDeviceLanguage();
-  firebase.auth().onAuthStateChanged(async user=>{
-   if(!user)return;
-   try{
-    window.sirsaCustomerIdToken=await user.getIdToken();
-    const profile={customerId:"SR-"+user.uid.slice(0,8).toUpperCase(),name:pendingCustomerName||$("customerName").value||"Customer",phone:normalizeCustomerPhone(user.phoneNumber)};
-    if(profile.phone.length===10){localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));showCustomerApp(profile);}
-   }catch(e){console.warn("Customer auth state error",e);}
-  });
-  $("authFoot").textContent="मोबाइल OTP से सुरक्षित Login / Sign Up करें। SMS शुल्क लागू हो सकता है।";
-  return true;
- }catch(error){$("authFoot").textContent="OTP configuration अभी उपलब्ध नहीं है।";return false;}
-}
-async function sendCustomerOtp(){
- const signup=!$("signupPanel").classList.contains("hidden");
- const phone=normalizeCustomerPhone(signup?$("signupPhone").value:$("loginPhone").value);
- const savedProfile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"{}");
-  const name=signup?$("signupName").value.trim():(savedProfile.name||"Customer");
-  pendingCustomerEmail=signup?$("signupEmail").value.trim().toLowerCase():(savedProfile.email||"");
-  pendingCustomerConsent=signup?$("customerDataConsent").checked:(savedProfile.consent===true);
- if(!/^[6-9]\d{9}$/.test(phone)){ $("authMessage").className="auth-message error";$("authMessage").textContent="सही 10 अंकों का मोबाइल नंबर डालें।";return; }
- if(signup&&name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="अपना पूरा नाम लिखें।";return;}
-  if(signup&&!pendingCustomerConsent){$("authMessage").className="auth-message error";$("authMessage").textContent="Customer details save करने के लिए consent दें।";return;}
-  if(pendingCustomerEmail&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(pendingCustomerEmail)){$("authMessage").className="auth-message error";$("authMessage").textContent="Valid Email ID दर्ज करें।";return;}
- if(!firebaseConfig){
-  const ok=await loadFirebaseAuthConfig();
-  if(!ok){
-   $("authFoot").textContent="अभी अस्थायी device login है; OTP चालू होने तक Referral Wallet locked रहेगा।";
-   if(signup){
-    if(name.length<2){$("authMessage").className="auth-message error";$("authMessage").textContent="अपना पूरा नाम लिखें।";return;}
-    const profile={customerId:"SR-"+Math.random().toString(36).slice(2,8).toUpperCase(),name,phone};
-    try{localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}catch(e){$("authMessage").textContent="Profile सेव नहीं हो पाया।";return;}
-    $("authMessage").className="auth-message success";$("authMessage").textContent="अस्थायी device profile बना। मोबाइल OTP अभी verified नहीं है।";showCustomerApp(profile);
-   }else{
-    let profile=null;try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");}catch(e){}
-    if(phone.length!==10||!profile||normalizeCustomerPhone(profile.phone)!==phone){$("authMessage").className="auth-message error";$("authMessage").textContent="इस device पर अकाउंट नहीं मिला। Sign Up करें।";return;}
-    $("authMessage").className="auth-message success";$("authMessage").textContent="अस्थायी device login। OTP verified नहीं है।";showCustomerApp(profile);
-   }
-   return;
-  }
- }
- try{
-  pendingCustomerName=name;
-  if(firebaseRecaptcha){try{firebaseRecaptcha.clear();}catch(e){}firebaseRecaptcha=null;}
-  firebaseRecaptcha=new firebase.auth.RecaptchaVerifier("recaptcha-container",{size:"normal"});
-  await firebaseRecaptcha.render();
-  firebaseConfirmation=await firebase.auth().signInWithPhoneNumber("+91"+phone,firebaseRecaptcha);
-  $("otpPanel").classList.remove("hidden");
-  $("authMessage").className="auth-message success";$("authMessage").textContent="OTP भेज दिया गया है। SMS में आया code दर्ज करें।";
- }catch(error){
-  if(firebaseRecaptcha){try{firebaseRecaptcha.clear();}catch(e){}firebaseRecaptcha=null;}
-  if(error&&error.code==="auth/billing-not-enabled"){
-   $("otpPanel").classList.add("hidden");
-   const profile={customerId:"SR-"+Math.random().toString(36).slice(2,8).toUpperCase(),name,phone};
-   try{
-    if(signup){localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}
-    else{
-     const existing=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");
-     if(!existing||normalizeCustomerPhone(existing.phone)!==phone){
-      $("authMessage").className="auth-message error";
-      $("authMessage").textContent="Firebase SMS Billing बंद है। इस device पर अकाउंट नहीं मिला; पहले Sign Up करें।";
-      $("authFoot").textContent="OTP Login के लिए Firebase Billing enable करना होगा।";
-      return;
-     }
-     profile.customerId=existing.customerId||profile.customerId;
-     profile.name=existing.name||name;
-    }
-    $("authMessage").className="auth-message success";
-    $("authMessage").textContent="अभी OTP उपलब्ध नहीं है। Device Login जारी है; मोबाइल नंबर verified नहीं है।";
-    $("authFoot").textContent="अस्थायी Device Login सक्रिय है। Referral Wallet और OTP-verified सुविधाएँ बंद रहेंगी।";
-    showCustomerApp(profile);
-   }catch(storageError){
-    $("authMessage").className="auth-message error";
-    $("authMessage").textContent="Device profile सेव नहीं हो पाया। दोबारा कोशिश करें।";
-   }
-   return;
-  }
-  $("authMessage").className="auth-message error";$("authMessage").textContent=error.message||"OTP भेजा नहीं जा सका।";
- }
-}
-async function verifyCustomerOtp(){
- const code=$("customerOtp").value.trim();
- if(!firebaseConfirmation||!/^\d{6}$/.test(code)){$("authMessage").className="auth-message error";$("authMessage").textContent="SMS का 6 अंकों का OTP दर्ज करें।";return;}
- try{
-  const result=await firebaseConfirmation.confirm(code),user=result.user;
-  window.sirsaCustomerIdToken=await user.getIdToken(true);
-  const profile={customerId:"SR-"+user.uid.slice(0,8).toUpperCase(),name:pendingCustomerName||"Customer",phone:normalizeCustomerPhone(user.phoneNumber)};
-  localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));
-  $("customerOtp").value="";$("otpPanel").classList.add("hidden");
-  $("authMessage").className="auth-message success";$("authMessage").textContent="मोबाइल OTP verified।";
-  showCustomerApp(profile);
- }catch(error){$("authMessage").className="auth-message error";$("authMessage").textContent="OTP गलत या expire है। दोबारा कोशिश करें।";}
-}
-$("loginContinue").addEventListener("click",sendCustomerOtp);
-$("signupContinue").addEventListener("click",sendCustomerOtp);
-$("verifyCustomerOtp").addEventListener("click",verifyCustomerOtp);
-$("resendCustomerOtp").addEventListener("click",()=>{firebaseConfirmation=null;sendCustomerOtp();});
-loadFirebaseAuthConfig();
+$("signupContinue").addEventListener("click",()=>{
+ const name=$("signupName").value.trim();
+ const phone=normalizeCustomerPhone($("signupPhone").value);
+ const email=$("signupEmail").value.trim().toLowerCase();
+ if(name.length<2)return showAuthMessage("अपना पूरा नाम लिखें।");
+ if(!/^[6-9]\\d{9}$/.test(phone))return showAuthMessage("सही 10 अंकों का मोबाइल नंबर डालें।");
+ if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return showAuthMessage("सही Email ID दर्ज करें।");
+ if(!$("customerDataConsent").checked)return showAuthMessage("आगे बढ़ने के लिए अपनी सहमति दें।");
+ const profile=makeLocalCustomerProfile(name,phone,email);
+ try{localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}
+ catch(error){return showAuthMessage("इस device पर profile सेव नहीं हो पाई।");}
+ showCustomerApp(profile);
+});
+$("loginContinue").addEventListener("click",()=>{
+ const phone=normalizeCustomerPhone($("loginPhone").value);
+ if(!/^[6-9]\\d{9}$/.test(phone))return showAuthMessage("सही 10 अंकों का मोबाइल नंबर डालें।");
+ let profile=null;
+ try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");}catch(error){}
+ if(!profile||normalizeCustomerPhone(profile.phone)!==phone)return showAuthMessage("इस device पर इस नंबर का अकाउंट नहीं मिला। पहले Sign Up करें।");
+ showCustomerApp(profile);
+});
 try{
  const saved=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");
  if(saved&&saved.phone)$("loginPhone").value=saved.phone;
-}catch(e){}
-
+}catch(error){}
+ 
 /* BOOKING SUCCESS SOUND */
 let bookingAudioContext=null;
 function unlockBookingAudio(){
