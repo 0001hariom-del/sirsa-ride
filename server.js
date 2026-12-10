@@ -2610,6 +2610,8 @@ app.post("/api/rides", async (req, res) => {
     if (bookingRateLimits.size > 10000) {
       for (const [ip, entry] of bookingRateLimits) if (entry.resetAt <= now) bookingRateLimits.delete(ip);
     }
+    const paymentMethod = String(req.body?.payment_method || "cash").toLowerCase();
+    if (!["cash", "upi"].includes(paymentMethod)) return res.status(400).json({error:"Cash या UPI payment method चुनें।"});
     const customerName = String(req.body?.customer_name || "").trim();
     const pickup = String(req.body?.pickup || "").trim();
     const dropoff = String(req.body?.dropoff || "").trim();
@@ -2754,9 +2756,10 @@ app.post("/api/rides", async (req, res) => {
            dropoff_place_name,
            dropoff_complete_address,
            dropoff_location_source,
-           route_geometry
+           route_geometry,
+           payment_method
          )
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
          RETURNING *`,
         [
           customerName,
@@ -2785,7 +2788,8 @@ app.post("/api/rides", async (req, res) => {
           dropoffPlaceName,
           dropoffCompleteAddress,
           dropoffLocationSource,
-          JSON.stringify(selectedRoute.geometry||null)
+          JSON.stringify(selectedRoute.geometry||null),
+          paymentMethod
         ]
       );
 
