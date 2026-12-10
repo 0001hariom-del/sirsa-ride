@@ -1511,7 +1511,7 @@ async function fetchRoadRoute(fromLat,fromLon,toLat,toLon,mode="motorcycle",rout
 app.get("/api/maps/search",async(req,res)=>{
  const ip=req.ip||req.socket.remoteAddress||"unknown";
  if(!mapRateLimit(mapSearchRateLimits,ip,180))return res.status(429).json({error:"बहुत तेज़ Search हो रही है। कुछ सेकंड बाद कोशिश करें।"});
- const query=String(req.query.q||"").trim().replace(/\\s+/g," ");
+ const query=String(req.query.q||"").trim().replace(/\s+/g," ");
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
  const area=valid?getServiceArea(lat,lon):null;if(!area)return res.status(403).json({error:"GPS Location Sirsa या Ellenabad service area में होनी चाहिए।"});
