@@ -1364,18 +1364,16 @@ async function fetchMapSearch(query,lat,lon){
  const normalize=(items,source)=>items.map(p=>({lat:Number(p.lat),lon:Number(p.lon),display_name:String(p.display_name||p.formatted||[p.name,p.address_line1,p.street,p.suburb,p.city||p.town||p.village,p.county||p.district,p.state,p.postcode,p.country].filter(Boolean).join(", ")||"Location"),name:String(p.name||p.address_line1||""),type:String(p.type||p.result_type||p.osm_value||p.osm_key||"place"),place_id:p.place_id||p.osm_id||null,source})).filter(p=>isSirsaServicePoint(p.lat,p.lon,p.display_name));
  const merge=lists=>{const seen=new Set(),out=[];for(const list of lists)for(const p of list){const key=p.lat.toFixed(5)+","+p.lon.toFixed(5);if(!seen.has(key)){seen.add(key);out.push(p);}}return out.slice(0,20);};
  if(process.env.GEOAPIFY_API_KEY){
-  const attempts=await Promise.allSettled(queries.map(async q=>{
+  const attempts=queries.map(async q=>{
    const url="https://api.geoapify.com/v1/geocode/autocomplete?text="+encodeURIComponent(q)+"&format=json&limit=10&filter=rect:"+rect+"&bias=proximity:"+lon+","+lat+"&lang=en&apiKey="+encodeURIComponent(process.env.GEOAPIFY_API_KEY);
    const response=await fetch(url,{signal:AbortSignal.timeout(5500),headers:{Accept:"application/json"}});
    if(!response.ok)throw new Error("Geoapify search HTTP "+response.status);
-   const data=await response.json();
-   return normalize(data.results||[],"Geoapify");
-  }));
-  const available=attempts.filter(x=>x.status==="fulfilled").map(x=>x.value);
-  const combined=merge(available);
-  if(combined.length)return combined;
-  for(const failure of attempts.filter(x=>x.status==="rejected"))console.warn("Geoapify autocomplete fallback:",failure.reason?.message||failure.reason);
-  console.warn("Geoapify returned no map suggestions; trying Photon.");
+   const data=await response.json(),results=normalize(data.results||[],"Geoapify");
+   if(!results.length)throw new Error("No Geoapify matches");
+   return results;
+  });
+  try{return await Promise.any(attempts);}
+  catch(error){console.warn("Geoapify autocomplete fallback:",error.message||"No matching result");}
  }
  // allSettled preserves original-query results if Hindi transliteration fails.
  const settled=await Promise.allSettled(queries.map(async q=>{
