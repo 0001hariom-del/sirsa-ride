@@ -1694,6 +1694,25 @@ app.patch(
       }
 
       let ride;
+      let plannedRouteGeometry = null;
+      if (newStatus === "started") {
+        try {
+          let pins;
+          if (pool) {
+            const result = await pool.query("SELECT pickup_latitude,pickup_longitude,dropoff_latitude,dropoff_longitude FROM rides WHERE id=$1 AND driver_id=$2 AND status='accepted'",[rideId,req.driverId]);
+            pins = result.rows[0];
+          } else {
+            pins = memoryRides.find(r=>String(r.id)===String(rideId)&&String(r.driver_id)===String(req.driverId)&&r.status==="accepted");
+          }
+          if (pins && [pins.pickup_latitude,pins.pickup_longitude,pins.dropoff_latitude,pins.dropoff_longitude].every(v=>Number.isFinite(Number(v)))) {
+            const url = "https://router.project-osrm.org/route/v1/driving/"+Number(pins.pickup_longitude)+","+Number(pins.pickup_latitude)+";"+Number(pins.dropoff_longitude)+","+Number(pins.dropoff_latitude)+"?overview=full&geometries=geojson&steps=false";
+            const response = await fetch(url,{signal:AbortSignal.timeout(7000)});
+            const data = response.ok ? await response.json() : null;
+            const coordinates = data && data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates;
+            if (data && data.code==="Ok" && Array.isArray(coordinates) && coordinates.length>=2) plannedRouteGeometry=coordinates;
+          }
+        } catch (routeError) { console.warn("Route deviation monitoring unavailable for ride",rideId,routeError.message); }
+      }
 
       // Completing a ride requires a fresh GPS fix within 200 metres of the saved drop pin.
       if (newStatus === "completed") {
@@ -1753,13 +1772,16 @@ app.patch(
                offer_expires_at=CASE WHEN $3='accepted' THEN NULL ELSE offer_expires_at END,
                driver_latitude=CASE WHEN $3='completed' THEN NULL ELSE driver_latitude END,
                driver_longitude=CASE WHEN $3='completed' THEN NULL ELSE driver_longitude END,
-               driver_location_updated_at=CASE WHEN $3='completed' THEN NULL ELSE driver_location_updated_at END
+               driver_location_updated_at=CASE WHEN $3='completed' THEN NULL ELSE driver_location_updated_at END,
+               route_geometry=CASE WHEN $3='started' THEN $5::jsonb ELSE route_geometry END,
+               route_deviation_streak=CASE WHEN $3='started' THEN 0 ELSE route_deviation_streak END,
+               route_deviation_last_alert_at=CASE WHEN $3='started' THEN NULL ELSE route_deviation_last_alert_at END
            WHERE id=$1
              AND driver_id=$2
              AND status=$4
              AND ($3 <> 'accepted' OR offer_expires_at > NOW())
            RETURNING *`,
-          [rideId, req.driverId, newStatus, previousStatus]
+          [rideId, req.driverId, newStatus, previousStatus, plannedRouteGeometry ? JSON.stringify(plannedRouteGeometry) : null]
         );
 
         ride = result.rows[0];
@@ -1773,6 +1795,7 @@ app.patch(
         if (ride && transitions[ride.status] === newStatus && (newStatus !== "accepted" || offerStillValid)) {
           ride.status = newStatus;
           if (newStatus === "accepted") ride.offer_expires_at = null;
+          if (newStatus === "started") { ride.route_geometry=plannedRouteGeometry; ride.route_deviation_streak=0; ride.route_deviation_last_alert_at=null; memoryRouteDeviationState.set(String(rideId),{streak:0,lastAlertAt:null}); }
 
           if (newStatus === "completed") {
             ride.driver_latitude = null;
