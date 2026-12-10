@@ -100,6 +100,7 @@ footer{text-align:center;padding:20px;color:#64748b}
 <div id="gpsMessage" class="gps">📍 GPS बंद है। Online होने पर आपकी location nearby booking के लिए साझा होगी।</div>
 <button id="onlineButton" class="green">🟢 Go Online & Share Location</button>
 <button id="offlineButton" class="grey" disabled>Go Offline</button>
+<button id="enableCaptainPush" class="grey" type="button">📲 Push Notifications चालू करें</button>
 <button id="soundButton" class="grey" type="button" aria-pressed="false">🔔 Booking Sound: OFF</button>
 <p class="small-text">नई Ride या Parcel request आने पर तेज़ आवाज़ में लगातार alert बजेगा, जब तक आप request खोलकर जवाब नहीं देते।</p>
 </div>
@@ -254,6 +255,46 @@ function message(element,text,error=false){
 function gpsMessage(text,error=false){
   $("gpsMessage").textContent=text;
   $("gpsMessage").className="gps"+(error?" error":"");
+}
+function captainPushKeyBytes(value){
+  const padding="=".repeat((4-value.length%4)%4);
+  const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+  const raw=atob(base64),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
+}
+async function enableCaptainPush(){
+  const button=$("enableCaptainPush");
+  button.disabled=true;
+  try{
+    if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw new Error("इस Browser में Web Push supported नहीं है। Chrome update करें।");
+    if(!window.isSecureContext)throw new Error("Push Notifications के लिए HTTPS जरूरी है।");
+    let permission=Notification.permission;
+    if(permission==="default")permission=await Notification.requestPermission();
+    if(permission!=="granted")throw new Error("Chrome Site Settings में Sirsa Ride Notifications Allow करें।");
+    const keyResponse=await fetch("/api/push/public-key",{cache:"no-store"});
+    const keyData=await keyResponse.json();
+    if(!keyResponse.ok||!keyData.enabled||!keyData.publicKey)throw new Error("Server पर VAPID Push Keys configure होने बाकी हैं।");
+    const registration=await navigator.serviceWorker.register("/service-worker.js");
+    await navigator.serviceWorker.ready;
+    let subscription=await registration.pushManager.getSubscription();
+    if(!subscription)subscription=await registration.pushManager.subscribe({
+      userVisibleOnly:true,
+      applicationServerKey:captainPushKeyBytes(keyData.publicKey)
+    });
+    const response=await fetch("/api/push/captain",{
+      method:"POST",credentials:"same-origin",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({subscription:subscription.toJSON()})
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"Push subscription save नहीं हुई।");
+    button.textContent="✅ Push Notifications चालू हैं";
+    gpsMessage("📲 नई Booking के Push Alerts चालू हो गए हैं।");
+  }catch(error){
+    gpsMessage("Push setup: "+error.message,true);
+    button.disabled=false;
+  }
 }
 
 function showCaptainView(view){
@@ -791,6 +832,7 @@ $("logoutButton").onclick=async()=>{
 };
 
 $("refreshButton").onclick=loadDashboard;
+$("enableCaptainPush").onclick=enableCaptainPush;
 $("onlineButton").onclick=()=>{unlockBookingAudio();goOnline();};
 $("soundButton").onclick=()=>{
   unlockBookingAudio();
