@@ -476,6 +476,8 @@ function showDashboard(driver){
     '<div class="profile-line"><b>Vehicle Type:</b> '+escapeHTML(driver.vehicle_type||"Bike")+'</div>'+
     '<div class="profile-line"><b>KYC Status:</b> '+escapeHTML(driver.kyc_status||"Pending")+'</div>'+
     '<div class="profile-line"><b>Account Status:</b> '+escapeHTML(driver.status||"Active")+'</div>';
+     '<div class="profile-line"><b>Parcel Security Deposit:</b> ₹'+Number(driver.parcel_deposit_amount||2000).toLocaleString("en-IN")+' · '+escapeHTML(driver.parcel_deposit_status||"Pending")+'</div>'+
+     '<div class="profile-line"><small>Parcel delivery access तभी मिलेगा जब Admin ₹2,000 deposit verify करेगा। यह deposit refundable है।</small></div>';
   showCaptainView("home");
   loadDashboard();
 
