@@ -2456,5 +2456,49 @@ button:disabled{opacity:.58;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 </style>
+
+<style id="sirsa-minimal-booking-final">
+/* Minimal customer booking: only the decisions needed to request a ride */
+:root{--sr-teal:#159b91;--sr-teal-dark:#087d78;--sr-deep:#12304f;--sr-line:#e4ebf1;--sr-bg:#f5f8fa}
+#bookingCard{max-width:570px;margin:10px auto 24px;padding:17px 15px 20px!important;background:#fff;border:1px solid var(--sr-line);border-radius:20px;box-shadow:0 8px 26px #12304f0c}
+#bookingCard .sr-route-map-card,#bookingCard .ride-launch{display:none!important}
+#bookingCard .booking-screen-head{margin:0 0 15px!important;padding:0 0 12px!important;border-radius:0!important;border-bottom:1px solid var(--sr-line);background:transparent!important;color:var(--sr-deep)!important}
+#bookingCard .booking-screen-head strong{font-size:18px;color:var(--sr-deep)}
+#bookingCard .booking-screen-head small{color:#718096;font-size:11px}
+#bookingCard .booking-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:#e6f5f3;color:var(--sr-teal-dark);font-size:20px}
+#bookingCard h2{margin:3px 0 4px!important;color:var(--sr-deep);font-size:20px;font-weight:850}
+#bookingCard .section-sub{margin:0 0 14px!important;color:#718096;font-size:12px}
+#bookingCard #serviceModeChoices,#bookingCard #intercityDirectionBtn,#bookingCard #parcelFields{display:none!important}
+#bookingCard #rideVehicleChoices{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 16px}
+#bookingCard .ride-vehicle-option{display:flex!important;align-items:center;gap:8px;min-height:62px;padding:10px;border:1px solid #dfe8ed;border-radius:14px;background:#fff;color:var(--sr-deep)}
+#bookingCard .ride-vehicle-option.selected{border:1.5px solid var(--sr-teal);background:#effaf8;box-shadow:0 0 0 2px #159b9110}
+#bookingCard .ride-vehicle-option .vehicle-choice-icon{font-size:23px}
+#bookingCard .ride-vehicle-option b{font-size:13px}
+#bookingCard .ride-vehicle-option strong{margin-left:auto;color:var(--sr-deep);font-size:13px}
+#bookingCard #customerName,#bookingCard #customerPhone,#bookingCard form>label:not(.booking-field-label),#bookingCard #customerProfileStatus,#bookingCard form>p.muted[aria-live="polite"]{display:none!important}
+#bookingCard label.booking-field-label{display:block!important;margin:13px 0 6px!important;color:#33465c;font-size:12px;font-weight:800}
+#bookingCard #pickup,#bookingCard #dropoff{display:block!important;width:100%!important;min-height:49px!important;padding:12px 13px!important;border:1px solid #dce6eb!important;border-radius:12px!important;background:#fbfdfd!important;color:var(--sr-deep);font-size:13px!important;box-shadow:none!important}
+#bookingCard #pickup:focus,#bookingCard #dropoff:focus{border-color:var(--sr-teal)!important;box-shadow:0 0 0 3px #159b9118!important}
+#bookingCard #pickupSuggestions:not(:empty),#bookingCard #dropSuggestions:not(:empty){display:block!important;margin-top:5px}
+#bookingCard #currentLocationBtn{display:flex!important;width:100%!important;justify-content:center;align-items:center;margin-top:7px!important;padding:10px 12px;border:1px solid #d7ece9;border-radius:11px;background:#f0faf8;color:#087d78;font-size:12px;font-weight:750}
+#bookingCard #pickupAdvancedControls{display:block!important;margin-top:7px}
+#bookingCard #togglePickupMapBtn,#bookingCard #toggleDropMapBtn{display:block!important;width:100%;margin-top:7px;padding:9px 11px;border:1px solid #e2eaf0;border-radius:10px;background:#fff;color:#486078;font-size:11px;font-weight:700}
+#bookingCard #pickupMapPanel:not(.hidden),#bookingCard #dropMapPanel:not(.hidden){display:block!important}
+#bookingCard #pickupMap,#bookingCard #dropMap{display:block!important;height:185px!important;margin-top:7px;border-radius:11px}
+#bookingCard .map-view-tools,#bookingCard #pickupNearbyPlaces{display:none!important}
+#bookingCard #pickupInfo,#bookingCard #dropoffInfo{display:block!important;margin-top:6px;padding:8px 10px;border-radius:9px;background:#f6f9fa;color:#647789;font-size:10px;line-height:1.5}
+#bookingCard .map-data-attribution{font-size:9px;color:#8795a3}
+#bookingCard #confirmDropLocationBtn{width:100%;margin-top:8px}
+#bookingCard .fare{display:flex!important;align-items:center;margin-top:14px;padding:13px;border:1px solid #e1ecec;border-radius:13px;background:#f4faf9}
+#bookingCard .fare span{color:#526779;font-size:12px}
+#bookingCard .fare strong{color:var(--sr-teal-dark);font-size:21px}
+#bookingCard #fareBreakdown{display:block!important;margin:5px 2px;color:#718096;font-size:10px}
+#bookingCard #referralWalletBookingOption{display:none!important}
+#bookingCard #bookBtn{display:block!important;width:100%;min-height:51px;margin-top:13px;padding:14px;border:0;border-radius:13px;background:linear-gradient(110deg,#087d78,#159b91)!important;color:#fff;font-size:15px;font-weight:850;box-shadow:0 6px 16px #159b912b;position:static!important}
+#bookingCard #bookBtn:disabled{opacity:.55}
+#bookingCard #notice{font-size:12px;line-height:1.5}
+@media(max-width:600px){#bookingCard{margin:8px 0 20px;padding:15px 13px 18px!important;border-radius:18px}#bookingCard #pickupMap,#bookingCard #dropMap{height:170px!important}}
+</style>
+
 </body>
 </html>
