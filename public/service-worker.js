@@ -6,8 +6,6 @@ self.addEventListener("push", event => {
   const title = data.title || "Sirsa Ride";
   const options = {
     body: data.body || "आपकी Ride में नया अपडेट है।",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
     tag: data.tag || "sirsa-ride-update",
     renotify: true,
     data: {
