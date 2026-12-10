@@ -2498,7 +2498,108 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #bookingCard #bookBtn:disabled{opacity:.55}
 #bookingCard #notice{font-size:12px;line-height:1.5}
 @media(max-width:600px){#bookingCard{margin:8px 0 20px;padding:15px 13px 18px!important;border-radius:18px}#bookingCard #pickupMap,#bookingCard #dropMap{height:170px!important}}
+
+/* Minimal two-step customer booking refresh */
+#bookingCard .sr-route-map-card,
+#bookingCard .ride-launch,
+#bookingCard .launch-stars,
+#bookingCard .ufo-light,
+#bookingCard .ufo-craft,
+#bookingCard .launch-bike{display:none!important}
+#bookingCard .booking-screen-head{background:#fff;color:#17243b;border:0;border-bottom:1px solid #edf0f5;border-radius:0;padding:5px 2px 12px;margin:0 0 15px}
+#bookingCard .booking-screen-head small{color:#66758c}
+#bookingCard .booking-mark{display:none}
+#bookingCard .booking-screen-head strong{font-size:17px}
+#bookingCard .sr-step-two{display:none}
+#bookingCard.sr-show-vehicles .sr-step-one{display:none!important}
+#bookingCard.sr-show-vehicles .sr-step-two{display:block}
+#bookingCard .sr-continue{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#1455d9;color:#fff;font-size:14px;font-weight:800}
+#bookingCard .sr-step-two .ride-vehicle-choices{display:grid;gap:10px;margin:10px 0}
+#bookingCard .sr-step-two .ride-vehicle-option{min-height:74px;border:1px solid #e1e7ef;background:#fff;border-radius:14px;padding:13px}
+#bookingCard .sr-step-two .ride-vehicle-option.selected{border:2px solid #1455d9;background:#f5f8ff}
+#bookingCard .sr-step-two .fare{margin-top:12px}
+#bookingCard .sr-step-two #bookBtn{position:static;margin-top:14px}
+#bookingCard #currentLocationBtn{border:1px solid #dce4ef;background:#f8fafc;color:#17243b;box-shadow:none}
+#bookingCard #pickupInfo{background:#f8fafc;color:#34435a;border:1px solid #e5eaf2}
+#bookingCard #pickupMapPanel,#bookingCard #togglePickupMapBtn,#bookingCard #toggleDropMapBtn,#bookingCard #dropMapPanel,
+#bookingCard .map-data-attribution{display:none!important}
+#bookingCard #dropoffInfo{margin-top:7px}
+#bookingCard .sr-back-step{width:100%;margin:0 0 12px;padding:10px;border:1px solid #e2e8f0;border-radius:11px;background:#fff;color:#34435a;font-weight:750}
+
 </style>
 
+<script>
+
+/* Two-step minimal booking: pickup/drop first, total-fare vehicle selection second. */
+(function(){
+ const card=document.getElementById("bookingCard"),form=card&&card.querySelector("form");
+ if(!card||!form||card.dataset.minimalFlowReady)return;
+ card.dataset.minimalFlowReady="1";
+ const choices=document.getElementById("rideVehicleChoices");
+ const fare=card.querySelector(".fare");
+ const breakdown=document.getElementById("fareBreakdown");
+ const wallet=document.getElementById("referralWalletBookingOption");
+ const book=document.getElementById("bookBtn");
+ const confirm=document.getElementById("confirmDropLocationBtn");
+ const dropInfo=document.getElementById("dropoffInfo");
+ const continueBtn=document.createElement("button");
+ continueBtn.type="button";continueBtn.className="sr-continue";continueBtn.textContent="Continue";
+ const stepOne=document.createElement("section");stepOne.className="sr-step-one";
+ const stepTwo=document.createElement("section");stepTwo.className="sr-step-two";
+ const back=document.createElement("button");back.type="button";back.className="sr-back-step";back.textContent="← वापस Pickup / Drop बदलें";
+ // Keep the existing location controls and customer details intact; only reorganize the ride-selection stage.
+ const pickupLabel=card.querySelector('label[for="pickup"]');
+ const dropLabel=card.querySelector('label[for="dropoff"]');
+ const customerName=document.getElementById("customerName");
+ const customerPhone=document.getElementById("customerPhone");
+ const nameLabel=customerName&&customerName.previousElementSibling;
+ const phoneLabel=customerPhone&&customerPhone.previousElementSibling;
+ const firstMode=form.querySelector("#rideModeBtn")?.parentElement;
+ if(firstMode)firstMode.classList.add("sr-legacy-mode");
+ if(pickupLabel)stepOne.appendChild(pickupLabel);
+ const pickup=document.getElementById("pickup");
+ if(pickup){stepOne.appendChild(pickup);const sug=document.getElementById("pickupSuggestions");if(sug)stepOne.appendChild(sug);}
+ const pickupInfo=document.getElementById("pickupInfo");if(pickupInfo)stepOne.appendChild(pickupInfo);
+ const gps=document.getElementById("currentLocationBtn");if(gps)stepOne.appendChild(gps);
+ if(dropLabel)stepOne.appendChild(dropLabel);
+ const drop=document.getElementById("dropoff");
+ if(drop){stepOne.appendChild(drop);const sug=document.getElementById("dropSuggestions");if(sug)stepOne.appendChild(sug);}
+ if(dropInfo)stepOne.appendChild(dropInfo);
+ if(confirm)stepOne.appendChild(confirm);
+ stepOne.appendChild(continueBtn);
+ // Required customer details remain in the form and are retained for booking.
+ if(nameLabel&&customerName){stepOne.insertBefore(nameLabel,stepOne.firstChild);stepOne.insertBefore(customerName,nameLabel.nextSibling);}
+ if(phoneLabel&&customerPhone){stepOne.insertBefore(phoneLabel,customerName?customerName.nextSibling:stepOne.firstChild);stepOne.insertBefore(customerPhone,phoneLabel.nextSibling);}
+ if(choices)stepTwo.appendChild(choices);
+ if(fare)stepTwo.appendChild(fare);
+ if(breakdown)stepTwo.appendChild(breakdown);
+ if(wallet)stepTwo.appendChild(wallet);
+ stepTwo.appendChild(back);stepTwo.appendChild(book);
+ const notice=document.getElementById("notice");
+ form.insertBefore(stepOne,form.firstChild);
+ form.insertBefore(stepTwo,form.firstChild);
+ if(notice)notice.classList.add("sr-booking-notice");
+ continueBtn.addEventListener("click",()=>{
+   const p=document.getElementById("pickup"),d=document.getElementById("dropoff");
+   if(!window.pickupCoords && !(p&&p.value.trim())){document.getElementById("pickupInfo").textContent="पहले GPS से Pickup Location प्राप्त करें।";return;}
+   if(!window.dropoffCoords && !(d&&d.value.trim())){document.getElementById("dropoffInfo").textContent="पहले Drop Location चुनें।";d&&d.focus();return;}
+   if(confirm&&!confirm.classList.contains("hidden")&&!confirm.disabled){confirm.click();return;}
+   if(confirm&&confirm.disabled===false&&confirm.classList.contains("hidden")===false){document.getElementById("dropoffInfo").textContent="कृपया Drop Location Confirm करें।";return;}
+   card.classList.add("sr-show-vehicles");
+   if(typeof updateFarePreview==="function")updateFarePreview();
+ });
+ back.addEventListener("click",()=>card.classList.remove("sr-show-vehicles"));
+ // The rates are used internally; customers only see the computed total in each vehicle option.
+ const rateNote=card.querySelector(".sr-step-two .section-sub");
+ if(rateNote)rateNote.textContent="अपनी सवारी चुनें — कुल किराया";
+ const head=card.querySelector(".booking-screen-head");
+ if(head){head.querySelector("strong").textContent="SIRSA RIDE";head.querySelector("small").textContent="अपनी सवारी • अपना शहर • अपना ऐप";}
+ // Request GPS automatically when the customer opens the booking tab; button remains available for retry.
+ document.querySelectorAll('[data-nav="booking"],.home-book').forEach(el=>el.addEventListener("click",()=>{
+   window.setTimeout(()=>{if(!card.classList.contains("hidden")&&typeof requestPickupGPS==="function"&&!window.pickupCoords)requestPickupGPS(true);},450);
+ }));
+})();
+
+</script>
 </body>
 </html>
