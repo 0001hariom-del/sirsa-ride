@@ -12,6 +12,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Synchronize npm lockfile
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "Sync package lockfile for web-push"
+            git push
+          fi
+      - name: Verify clean install
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check backend JavaScript
         run: node --check server.js
       - name: Check inline browser JavaScript
