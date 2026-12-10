@@ -602,6 +602,8 @@ async function loadRides(){
       }
       if(ride.service_type==="parcel"){
         fields.push(["Package",ride.package_category||"General"]);
+        fields.push(["Declared Value","₹"+Number(ride.parcel_declared_value||0).toLocaleString("en-IN")]);
+        fields.push(["Security Level",ride.parcel_security_status==="protected"?"Extra Protection":"Standard"]);
         if(ride.package_weight_kg)fields.push(["Weight",ride.package_weight_kg+" KG"]);
         if(ride.receiver_name)fields.push(["Receiver",ride.receiver_name]);
         if(ride.receiver_phone)fields.push(["Receiver Mobile",ride.receiver_phone]);
