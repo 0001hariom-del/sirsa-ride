@@ -1054,7 +1054,8 @@ function drawFleetDispatchZones(){
   L.marker([area.north-0.004,area.west+0.004],{interactive:false,icon:L.divIcon({className:"fleet-zone-label",html:'<span>'+area.name+' ZONES</span>',iconSize:[100,18]})}).addTo(fleetZoneLayer);
  });
 }
-const SIRSA_LOCAL_BOUNDS=L.latLngBounds([[29.35,74.55],[29.65,75.20]]);\nfunction initFleetMap(){if(fleetMap||!window.L||!$("sirsaFleetMap"))return;fleetMap=L.map("sirsaFleetMap",{maxBounds:SIRSA_LOCAL_BOUNDS,maxBoundsViscosity:1,minZoom:9,worldCopyJump:false}).fitBounds(SIRSA_LOCAL_BOUNDS,{padding:[12,12],maxZoom:10});L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{minZoom:9,maxZoom:19,noWrap:true,bounds:SIRSA_LOCAL_BOUNDS,attribution:"&copy; OpenStreetMap"}).addTo(fleetMap);drawFleetDispatchZones();}
+const SIRSA_LOCAL_BOUNDS=L.latLngBounds([[29.35,74.55],[29.65,75.20]]);
+function initFleetMap(){if(fleetMap||!window.L||!$("sirsaFleetMap"))return;fleetMap=L.map("sirsaFleetMap",{maxBounds:SIRSA_LOCAL_BOUNDS,maxBoundsViscosity:1,minZoom:9,worldCopyJump:false}).fitBounds(SIRSA_LOCAL_BOUNDS,{padding:[12,12],maxZoom:10});L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{minZoom:9,maxZoom:19,noWrap:true,bounds:SIRSA_LOCAL_BOUNDS,attribution:"&copy; OpenStreetMap"}).addTo(fleetMap);drawFleetDispatchZones();}
 function fleetPin(kind){return L.divIcon({className:"",html:'<div class="fleet-pin '+kind+'"></div>',iconSize:[18,18],iconAnchor:[9,17]});}
 function fleetCaptainIcon(){return L.divIcon({className:"",html:'<div class="captain-map-marker"><span>🏍️</span></div>',iconSize:[32,32],iconAnchor:[15,28]});}
 function validFleetPoint(lat,lng){return Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;}
