@@ -2584,7 +2584,7 @@ app.post("/api/rides", async (req, res) => {
       return res.status(400).json({ error: "कृपया सही 10 अंकों का मोबाइल नंबर डालें।" });
     }
     if (useReferralWallet && String(req.body?.service_type || "ride") !== "ride") return res.status(400).json({error:"Referral wallet credit केवल Bike Taxi booking पर लागू होगा।"});
-    if (useReferralWallet || process.env.CUSTOMER_OTP_REQUIRED === "true" || Boolean(process.env.FIREBASE_WEB_CONFIG)) {
+    if (useReferralWallet || process.env.CUSTOMER_OTP_REQUIRED === "true") {
       const authHeader = String(req.headers.authorization || "");
       const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
       if (!idToken) return res.status(401).json({ error: "Wallet इस्तेमाल करने के लिए मोबाइल OTP verify करें।" });
