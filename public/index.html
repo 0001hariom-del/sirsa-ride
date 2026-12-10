@@ -1069,7 +1069,20 @@ function renderTracking(ride){
   if(!confirm("क्या आपको या किसी अन्य व्यक्ति को तत्काल मदद चाहिए? SOS Alert Sirsa Ride Admin को भेजें।"))return;
   customerSosButton.disabled=true;customerSosButton.textContent="SOS भेजी जा रही है...";let coords={};
   if(navigator.geolocation){try{const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:5000,maximumAge:10000}));coords={latitude:pos.coords.latitude,longitude:pos.coords.longitude};}catch(e){}}
-  try{const response=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/sos",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+ride.id)||""},body:JSON.stringify({incident_type:"emergency",message:"Customer ने Ride के दौरान SOS alert भेजा।",...coords})});const result=await response.json();if(!response.ok)throw new Error(result.error||"SOS नहीं भेजी जा सकी।");customerSosButton.textContent="✅ SOS Alert भेज दी गई";alert(result.message);}
+  try{const response=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/sos",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+ride.id)||""},body:JSON.stringify({incident_type:"emergency",message:"Customer ने Ride के दौरान SOS alert भेजा।",...coords})});const result=await response.json();if(!response.ok)throw new Error(result.error||"SOS नहीं भेजी जा सकी।");customerSosButton.textContent="✅ SOS Alert भेज दी गई";alert(result.message);
+  let contacts=[];try{contacts=JSON.parse(localStorage.getItem("sirsaTrustedContacts")||"[]");if(!Array.isArray(contacts))contacts=[];}catch(e){contacts=[];}
+  if(contacts.length){
+   const choice=prompt("Trusted Contact को भी WhatsApp पर SOS भेजें?\n"+contacts.map((c,i)=>(i+1)+". "+c.name+" · "+c.phone).join("\n")+"\n\nजिसे भेजना है उसका नंबर चुनें (Cancel = छोड़ें):");
+   const index=Number(choice)-1;
+   if(choice!==null&&Number.isInteger(index)&&index>=0&&index<contacts.length){
+    let liveUrl="";
+    try{const shareResponse=await fetch("/api/rides/"+encodeURIComponent(ride.id)+"/share",{method:"POST",headers:{"Content-Type":"application/json","x-booking-token":localStorage.getItem("sirsaBookingToken:"+ride.id)||""}});const shareData=await shareResponse.json();if(shareResponse.ok)liveUrl=shareData.share_url;}catch(e){}
+    const contact=contacts[index],digits=String(contact.phone||"").replace(/[^0-9]/g,"");
+    const locationText=coords.latitude!=null?"\nMy location: https://www.google.com/maps?q="+coords.latitude+","+coords.longitude:"";
+    const message="SOS ALERT · Sirsa Ride\nI need help during my ride. Booking #"+ride.id+"\nPickup: "+ride.pickup+"\nDrop: "+ride.dropoff+locationText+(liveUrl?"\nLive trip: "+liveUrl:"")+"\nPlease contact me immediately. If this is an emergency, call 112.";
+    location.href="https://wa.me/"+digits+"?text="+encodeURIComponent(message);
+   }
+  }}
   catch(error){customerSosButton.disabled=false;customerSosButton.textContent="🆘 SOS Emergency Alert";alert(error.message);}
  };
 
