@@ -236,7 +236,22 @@ tbody tr:hover td{background:#10313a!important}
 </style>
 
 <link rel="stylesheet" href="/design-system.css?v=20261210">
-</head>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<style id="sirsa-live-fleet-map-style">
+#liveFleetPanel{background:linear-gradient(145deg,#0b1c2b,#081522)!important;border:1px solid #1c3d4d!important;border-radius:18px!important;overflow:hidden}
+.fleet-map-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.fleet-map-head h2{color:#eaf6ff!important;margin:0 0 5px}
+.fleet-live-state{display:flex;align-items:center;gap:9px;color:#b9d1df;font-size:12px}.live-dot{width:9px;height:9px;border-radius:50%;background:#16d39a;box-shadow:0 0 12px #16d39a;display:inline-block;animation:fleetPulse 1.6s infinite}
+@keyframes fleetPulse{50%{opacity:.35;box-shadow:0 0 2px #16d39a}}.fleet-map-stats{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}
+.fleet-map-stats span{background:#102a3b;border:1px solid #23475a;padding:8px 13px;border-radius:10px;color:#a9c2d1;font-size:12px}.fleet-map-stats b{color:#fff;font-size:16px;margin-right:4px}
+.fleet-map-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px}#sirsaFleetMap{height:470px;min-height:360px;background:#0b1c2b;border:1px solid #254657;border-radius:13px;z-index:1}
+.fleet-map-legend{background:#0b1b29;border:1px solid #1c3c4d;border-radius:13px;padding:14px;min-width:0}.fleet-map-legend h3{margin:0 0 13px;color:#eaf6ff}
+.fleet-map-legend p{font-size:12px;color:#b8cbd7;margin:10px 0}.legend-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}.captain-dot{background:#16d39a;box-shadow:0 0 8px #16d39a}.pickup-dot{background:#38a5ff}.drop-dot{background:#ffb34e}
+.fleet-ride-list{border-top:1px solid #234252;margin-top:14px;padding-top:8px;max-height:300px;overflow:auto}.fleet-ride-item{padding:9px 0;border-bottom:1px solid #1b3544;font-size:11px;color:#c5d5df;line-height:1.55}.fleet-ride-item strong{color:#fff}.fleet-ride-item .ride-state{color:#16d39a}
+.fleet-map-foot{font-size:11px;color:#829baa;margin:12px 0 0}.captain-map-marker{background:#0b302d;border:2px solid #16d39a;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:30px;height:30px;display:grid;place-items:center;box-shadow:0 3px 14px #0009}.captain-map-marker span{transform:rotate(45deg);font-size:15px}
+.fleet-pin{width:17px;height:17px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0009}.fleet-pin.pickup{background:#1689ef}.fleet-pin.drop{background:#f59e0b}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0d2232;color:#edf7ff}.leaflet-control-zoom a{background:#102a3b!important;color:#fff!important;border-color:#29485a!important}
+@media(max-width:850px){.fleet-map-layout{grid-template-columns:1fr}#sirsaFleetMap{height:390px}.fleet-ride-list{max-height:180px}}
+</style><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script></head>
 <body class="sirsa-admin">
 <header>
 <h2>Sirsa Ride — Admin Panel</h2>
@@ -299,6 +314,12 @@ tbody tr:hover td{background:#10313a!important}
 </div>
 
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
+<section class="panel admin-panel" data-admin-panel="dashboard" id="liveFleetPanel" style="margin-top:20px">
+ <div class="fleet-map-head"><div><h2>🗺️ Live Fleet Map</h2><p class="small-text">Sirsa और Ellenabad में Online Captains, Active Rides और Pickup / Drop locations</p></div><div class="fleet-live-state"><span class="live-dot"></span><span id="fleetMapStatus">Connecting…</span><button type="button" class="secondary" id="fleetMapRefresh">Refresh Map</button></div></div>
+ <div class="fleet-map-stats"><span><b id="fleetOnlineCount">0</b> Online Captains</span><span><b id="fleetActiveCount">0</b> Active Rides</span><span><b id="fleetGpsCount">0</b> Fresh GPS</span></div>
+ <div class="fleet-map-layout"><div id="sirsaFleetMap" role="application" aria-label="Live Sirsa Ride fleet map"></div><aside class="fleet-map-legend"><h3>Map Legend</h3><p><i class="legend-dot captain-dot"></i> Captain Live Location</p><p><i class="legend-dot pickup-dot"></i> Pickup Point</p><p><i class="legend-dot drop-dot"></i> Drop Point</p><div id="fleetRideList" class="fleet-ride-list"><p class="small-text">Live ride details loading…</p></div></aside></div>
+ <p class="fleet-map-foot">Captain के Online रहने और GPS permission चालू होने पर ही location दिखेगी। Map हर 5 सेकंड में refresh होता है; stale GPS को Live नहीं दिखाया जाएगा।</p>
+</section>
 <h2>🟠 Ongoing Rides — अलग सेक्शन</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Booking ID</th><th>Captain</th><th>Customer</th><th>Pickup</th><th>Drop</th><th>Fare</th><th>Live GPS</th></tr></thead>
@@ -503,6 +524,7 @@ document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventLi
 function showDashboard() {
   $("loginPanel").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
+  startFleetMapUpdates();
   showAdminView("dashboard");
 }
 
@@ -1008,6 +1030,38 @@ $("driversBody").addEventListener("click", async event => {
     alert(error.message);
   }
 });
+
+
+let fleetMap=null,fleetCaptainMarkers=new Map(),fleetRideMarkers=new Map(),fleetRouteLines=new Map(),fleetMapTimer=null;
+function initFleetMap(){if(fleetMap||!window.L||!$("sirsaFleetMap"))return;fleetMap=L.map("sirsaFleetMap").setView([29.53,75.03],11);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(fleetMap);}
+function fleetPin(kind){return L.divIcon({className:"",html:'<div class="fleet-pin '+kind+'"></div>',iconSize:[18,18],iconAnchor:[9,17]});}
+function fleetCaptainIcon(){return L.divIcon({className:"",html:'<div class="captain-map-marker"><span>🏍️</span></div>',iconSize:[32,32],iconAnchor:[15,28]});}
+function validFleetPoint(lat,lng){return Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;}
+function setFleetMarker(store,key,p,icon,popup){const ll=[Number(p.lat),Number(p.lng)];let m=store.get(String(key));if(!m){m=L.marker(ll,{icon}).addTo(fleetMap);store.set(String(key),m);}else m.setLatLng(ll);m.bindPopup(popup);}
+function renderFleetMap(data){
+ initFleetMap();if(!fleetMap)return;
+ const now=Date.now(),captains=(data.captains||[]).filter(d=>validFleetPoint(d.latitude,d.longitude)&&d.location_updated_at&&now-new Date(d.location_updated_at).getTime()<=90000),rides=(data.rides||[]).filter(r=>["accepted","started"].includes(r.status));
+ const driverMap=new Map(captains.map(d=>[String(d.id),d])),usedC=new Set(),usedR=new Set(),usedL=new Set(),bounds=[],rideItems=[];
+ captains.forEach(d=>{const key="captain-"+d.id;usedC.add(key);setFleetMarker(fleetCaptainMarkers,key,{lat:d.latitude,lng:d.longitude},fleetCaptainIcon(),'<strong>'+escapeHTML(d.name||"Captain")+'</strong><br>'+escapeHTML(d.vehicle_type||"Bike")+' · '+escapeHTML(d.vehicle_number||"")+'<br><span style="color:#16d39a">● Online · '+escapeHTML(new Date(d.location_updated_at).toLocaleTimeString())+'</span>');bounds.push([+d.latitude,+d.longitude]);});
+ rides.forEach(r=>{
+  const id=String(r.id),d=driverMap.get(String(r.driver_id));let lat=r.status==="started"&&validFleetPoint(r.driver_latitude,r.driver_longitude)?r.driver_latitude:d?.latitude,lng=r.status==="started"&&validFleetPoint(r.driver_latitude,r.driver_longitude)?r.driver_longitude:d?.longitude;
+  if(validFleetPoint(r.pickup_latitude,r.pickup_longitude)){const k="pickup-"+id;usedR.add(k);setFleetMarker(fleetRideMarkers,k,{lat:r.pickup_latitude,lng:r.pickup_longitude},fleetPin("pickup"),'<strong>Pickup · #'+escapeHTML(id)+'</strong><br>'+escapeHTML(r.pickup||"Pickup"));bounds.push([+r.pickup_latitude,+r.pickup_longitude]);}
+  if(validFleetPoint(r.dropoff_latitude,r.dropoff_longitude)){const k="drop-"+id;usedR.add(k);setFleetMarker(fleetRideMarkers,k,{lat:r.dropoff_latitude,lng:r.dropoff_longitude},fleetPin("drop"),'<strong>Drop · #'+escapeHTML(id)+'</strong><br>'+escapeHTML(r.dropoff||"Drop"));bounds.push([+r.dropoff_latitude,+r.dropoff_longitude]);}
+  if(validFleetPoint(lat,lng)){const k="ride-captain-"+id;usedC.add(k);setFleetMarker(fleetCaptainMarkers,k,{lat,lng},fleetCaptainIcon(),'<strong>'+escapeHTML(r.driver_name||d?.name||"Captain")+'</strong><br>Booking #'+escapeHTML(id)+' · '+(r.status==="started"?"Ongoing":"Accepted"));bounds.push([+lat,+lng]);}
+  if(validFleetPoint(r.pickup_latitude,r.pickup_longitude)&&validFleetPoint(r.dropoff_latitude,r.dropoff_longitude)){const k="route-"+id;usedL.add(k);const pts=[[+r.pickup_latitude,+r.pickup_longitude],[+r.dropoff_latitude,+r.dropoff_longitude]];let line=fleetRouteLines.get(k);if(!line){line=L.polyline(pts,{color:r.status==="started"?"#16d39a":"#38a5ff",weight:3,opacity:.8,dashArray:"7 7"}).addTo(fleetMap);fleetRouteLines.set(k,line);}else line.setLatLngs(pts);}
+  rideItems.push('<div class="fleet-ride-item"><strong>#'+escapeHTML(id)+' · '+escapeHTML(r.driver_name||d?.name||"Captain not assigned")+'</strong><br>'+escapeHTML(r.pickup||"Pickup GPS unavailable")+' → '+escapeHTML(r.dropoff||"Drop GPS unavailable")+'<br><span class="ride-state">'+(r.status==="started"?"Ongoing":"Accepted")+'</span></div>');
+ });
+ for(const [k,m] of fleetCaptainMarkers)if(!usedC.has(k)){fleetMap.removeLayer(m);fleetCaptainMarkers.delete(k);}
+ for(const [k,m] of fleetRideMarkers)if(!usedR.has(k)){fleetMap.removeLayer(m);fleetRideMarkers.delete(k);}
+ for(const [k,l] of fleetRouteLines)if(!usedL.has(k)){fleetMap.removeLayer(l);fleetRouteLines.delete(k);}
+ $("fleetOnlineCount").textContent=captains.length;$("fleetActiveCount").textContent=rides.length;$("fleetGpsCount").textContent=captains.length+rides.filter(r=>validFleetPoint(r.driver_latitude,r.driver_longitude)&&r.driver_location_updated_at&&now-new Date(r.driver_location_updated_at).getTime()<=90000).length;
+ $("fleetRideList").innerHTML=rideItems.length?rideItems.join(""):'<p class="small-text">अभी कोई Active Ride नहीं है। Online Captains की location map पर दिखाई देगी।</p>';
+ $("fleetMapStatus").textContent="Live · "+new Date().toLocaleTimeString("en-IN");
+ if(bounds.length&&!fleetMap._sirsaFitDone){fleetMap.fitBounds(bounds,{padding:[35,35],maxZoom:13});fleetMap._sirsaFitDone=true;}
+}
+async function loadFleetMap(){try{renderFleetMap(await api("/api/admin/live-map"));}catch(e){$("fleetMapStatus").textContent="GPS feed unavailable";console.warn(e);}}
+function startFleetMapUpdates(){if(fleetMapTimer)clearInterval(fleetMapTimer);initFleetMap();loadFleetMap();fleetMapTimer=setInterval(()=>{if(!$("dashboard").classList.contains("hidden")&&!$("liveFleetPanel").classList.contains("hidden"))loadFleetMap();},5000);}
+$("fleetMapRefresh").addEventListener("click",loadFleetMap);
 
 // ADMIN LOGIN
 $("loginForm").addEventListener("submit", async event => {
