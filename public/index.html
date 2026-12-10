@@ -547,6 +547,25 @@ body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
 #bookingCard #customerPhone,
 #bookingCard #customerPhone + p[aria-live="polite"]{display:none!important}
 
+
+/* Minimal customer ride-tracking screen */
+#trackingCard>h2,
+#trackingCard>.section-sub{display:none!important}
+#trackingCard{padding:14px}
+#trackingCard>label{margin:0 0 6px}
+#trackingCard #trackId{margin-bottom:8px}
+#trackingCard #trackBtn{width:100%;margin-bottom:4px}
+#trackingResult>hr{margin:10px 0!important}
+#trackingResult>p:first-of-type{display:none!important}
+#trackingResult>h2{font-size:18px;margin:8px 0!important}
+#trackingResult .ride-details{padding:10px 0;line-height:1.7}
+#trackingResult .steps{margin:12px 0}
+#trackingResult .payment-note{font-size:12px;line-height:1.45}
+#trackingResult #refreshNowButton,
+#trackingResult #cancelRideButton{margin-top:10px}
+#mapSection>p.muted{display:none!important}
+#rideMapTools{display:none!important}
+
 </style>
 <link rel="stylesheet" href="/theme.css">
 
@@ -1542,7 +1561,7 @@ function renderTracking(ride){
    paymentHtml=paymentWrapStart+paymentHeader+
     '<div class="payment-choice">'+(walletUsed>0?'':'<button type="button" id="payCashButton">💵 Cash</button>')+'<button type="button" id="payUpiButton">📱 Pay Securely by UPI</button></div>'+
     (walletUsed>0?'<p style="margin-top:10px">Ride Fare: ₹'+Number(ride.fare||0)+' · Wallet Credit: −₹'+walletUsed+' · UPI Payable: <b>₹'+payableAmount+'</b></p>':'')+
-     '<div id="upiPayPanel" style="margin-top:12px"><p>₹'+payableAmount.toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><p class="payment-note">UPI App चुनकर Secure Razorpay Checkout में भुगतान करें। सफल भुगतान की पुष्टि सीधे Sirsa Ride सर्वर पर होगी।</p></div>'+
+     '<div id="upiPayPanel" style="margin-top:12px"><p>₹'+payableAmount.toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><p class="payment-note">सुरक्षित UPI भुगतान Razorpay से होगा।</p></div>'+
     '<div class="payment-note">'+(walletUsed>0?'Wallet credit लागू है। शेष ₹'+payableAmount+' UPI से भुगतान करें; Cash विकल्प उपलब्ध नहीं है। ':'')+'UPI भुगतान Secure Payment Gateway से होगा और सफल पुष्टि पर अपने-आप Paid होगा। Admin approval का इंतजार नहीं करना पड़ेगा। Cash चुनने पर Captain को नकद दें।</div></div>';
   }
  }
@@ -1577,7 +1596,7 @@ function renderTracking(ride){
    🏁 Drop: <b>${escapeHTML(ride.dropoff)}</b><br>
    💰 Fare: <b>₹${Number(ride.fare||0)}</b><br>
    ${Number(ride.wallet_credit_used||0)>0?'🎁 Wallet Credit: <b>−₹'+Number(ride.wallet_credit_used)+'</b><br>💳 Payable: <b>₹'+Number(ride.customer_payable??ride.fare)+'</b><br>':''}
-   🚕 Driver: <b>${escapeHTML(ride.status==="requested"?(ride.driver_id?"Nearby Captain को Booking भेजी गई है":"अभी कोई Captain उपलब्ध नहीं है। हम खोज रहे हैं; Captain Online होते ही Booking भेजी जाएगी।"):(ride.driver_name||"—"))}</b>
+   🚕 Driver: <b>${escapeHTML(ride.status==="requested"?(ride.driver_id?"Nearby Captain को Booking भेजी गई है" :"Captain खोज रहे हैं… Online होते ही Booking भेज दी जाएगी।"):(ride.driver_name||"—"))}</b>
   </div>
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
