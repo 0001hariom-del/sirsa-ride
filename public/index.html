@@ -2074,7 +2074,7 @@ function openCustomerSection(section){
 }
 document.querySelectorAll("[data-open]").forEach(button=>button.addEventListener("click",()=>openCustomerSection(button.dataset.open)));
 document.querySelectorAll("[data-destination]").forEach(button=>button.addEventListener("click",()=>{const dest=button.dataset.destination;openCustomerSection("booking");if(dest==="Current Location"){requestPickupGPS(true);$("pickupInfo").textContent="📍 आपकी वर्तमान Pickup Location ली जा रही है...";return;}$("dropoff").value=dest;$("dropoff").dispatchEvent(new Event("input",{bubbles:true}));}));
-$("homeSpeakBtn").addEventListener("click",event=>{event.stopPropagation();openCustomerSection("booking");startAddressVoice("dropoff","dropVoiceBtn",false);});
+const homeSpeakButton=$("homeSpeakBtn");if(homeSpeakButton)homeSpeakButton.addEventListener("click",event=>{event.stopPropagation();openCustomerSection("booking");startAddressVoice("dropoff","dropVoiceBtn",false);});
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{const section=button.dataset.nav;if(section==="home")showCustomerHome();else if(section==="offers"){openCustomerSection("profile");setTimeout(()=>document.querySelector("[data-profile-action=\"rewards\"]")?.click(),100);}else openCustomerSection(section);}));
 $("backHome").addEventListener("click",showCustomerHome);
 $("customerLogout").addEventListener("click",()=>{window.firebase?.auth?.().signOut().catch(()=>{});window.sirsaCustomerIdToken="";$("appShell").classList.add("hidden");$("authScreen").classList.remove("hidden");stopTrackingPolling();$("bottomNav").classList.add("hidden");});
