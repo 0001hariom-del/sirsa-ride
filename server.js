@@ -1260,6 +1260,24 @@ app.get("/api/rides/:id/support", async (req,res) => {
   }catch(error){console.error(error);res.status(500).json({error:"Complaints लोड नहीं हो सकीं।"});}
 });
 
+app.get("/api/admin/sos", requireAdmin, async (_req,res)=>{
+ try{
+  if(pool){
+   const q=await pool.query(`SELECT t.id,t.ride_id,t.customer_name,t.message,t.status,t.admin_note,t.created_at,
+    r.status AS ride_status,r.pickup,r.dropoff,r.driver_name,r.driver_latitude,r.driver_longitude,r.driver_location_updated_at,d.name AS captain_name
+    FROM support_tickets t LEFT JOIN rides r ON r.id=t.ride_id LEFT JOIN drivers d ON d.id=r.driver_id
+    WHERE t.category='safety' AND t.message LIKE 'SOS ALERT:%'
+    ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,t.created_at DESC LIMIT 300`);
+   return res.json(q.rows);
+  }
+  const alerts=memorySupportTickets.filter(t=>t.category==="safety"&&String(t.message||"").startsWith("SOS ALERT:")).map(t=>{
+   const ride=memoryRides.find(r=>String(r.id)===String(t.ride_id))||{},driver=memoryDrivers.find(d=>String(d.id)===String(ride.driver_id))||{};
+   return {...t,ride_status:ride.status||null,pickup:ride.pickup||null,dropoff:ride.dropoff||null,driver_name:ride.driver_name||driver.name||null,captain_name:driver.name||ride.driver_name||null,driver_latitude:ride.driver_latitude??null,driver_longitude:ride.driver_longitude??null,driver_location_updated_at:ride.driver_location_updated_at??null};
+  }).sort((a,b)=>({open:0,in_progress:1,resolved:2}[a.status]??3)-({open:0,in_progress:1,resolved:2}[b.status]??3)||new Date(b.created_at)-new Date(a.created_at)).slice(0,300);
+  return res.json(alerts);
+ }catch(error){console.error("Admin SOS control room error:",error);res.status(500).json({error:"SOS alerts load नहीं हो सके।"});}
+});
+
 app.get("/api/admin/support", requireAdmin, async (_req,res)=>{
   try{
     if(pool){
