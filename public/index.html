@@ -1595,33 +1595,7 @@ function renderTracking(ride){
   progress='<p class="error"><b>यह Ride Cancel हो गई है।</b></p>';
  }
 
- let paymentHtml="";
- if(ride.status==="completed"||["payment_due","unpaid","pending"].includes(String(ride.payment_status||"").toLowerCase())){
-  const paymentHeader='<b>💳 Ride Payment</b>';
-  const paymentWrapStart='<div style="margin-top:16px;padding:14px;background:#f5f8ff;border-radius:12px">';
-  if(ride.payment_status==="paid"){
-   const verifiedAt=ride.payment_verified_at?new Date(ride.payment_verified_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"Payment Gateway द्वारा verified";
-   paymentHtml=paymentWrapStart+paymentHeader+'<div style="margin-top:10px;padding:12px;background:#fff;border:1px solid #cfe7d5;border-radius:10px"><b>✅ Payment Receipt</b><br>Booking ID: #'+escapeHTML(ride.id)+'<br>Ride Fare: <b>₹'+Number(ride.fare||0).toLocaleString("en-IN")+'</b>'+(Number(ride.wallet_credit_used||0)>0?'<br>Wallet Credit: <b>−₹'+Number(ride.wallet_credit_used)+'</b><br>Paid Amount: <b>₹'+Number(ride.customer_payable??ride.fare)+'</b>':'')+'<br>Mode: '+escapeHTML((ride.payment_method||"").toUpperCase())+'<br>Status: PAID<br>Verified: '+escapeHTML(verifiedAt)+(ride.payment_reference?'<br>UTR: '+escapeHTML(ride.payment_reference):"")+'</div></div>';
-  }else if(ride.payment_status==="cash_collected_customer_confirmed"||ride.payment_status==="cash_deposit_pending"){
-   paymentHtml=paymentWrapStart+paymentHeader+'<p>⏳ Captain को Cash दिया गया है। Sirsa Ride में जमा और Admin verification अभी बाकी है; इसे अभी Platform Paid नहीं माना जाएगा।</p></div>';
-  }else if(ride.payment_status==="upi_verification_pending"){
-   paymentHtml=paymentWrapStart+paymentHeader+'<p>⏳ UPI UTR Admin verification में है: <b>'+escapeHTML(ride.payment_reference||"")+'</b></p><p class="payment-note">भुगतान दोबारा न करें। Admin पुष्टि के बाद Status Paid होगा।</p></div>';
-  }else if(ride.payment_status==="cash_deposit_rejected"||ride.payment_status==="rejected"){
-   paymentHtml=paymentWrapStart+paymentHeader+'<p class="error">Payment verification अस्वीकार हुई। कृपया Support से संपर्क करें।</p></div>';
-  }else if(ride.payment_status==="pending"){
-   paymentHtml=paymentWrapStart+paymentHeader+
-    '<div class="payment-choice">'+
-    '</div><div class="payment-note">आपका Online Payment Gateway पर process हो रहा है। दोबारा भुगतान न करें; पुष्टि मिलते ही Booking अपने-आप Paid हो जाएगी।</div></div>';
-  }else{
-   const payableAmount=Number(ride.customer_payable??ride.fare??0);
-   const walletUsed=Number(ride.wallet_credit_used||0);
-   paymentHtml=paymentWrapStart+paymentHeader+
-    '<div class="payment-choice">'+(walletUsed>0?'':'<button type="button" id="payCashButton">💵 Cash</button>')+'<button type="button" id="payUpiButton">📱 Pay Securely by UPI</button></div>'+
-    (walletUsed>0?'<p style="margin-top:10px">Ride Fare: ₹'+Number(ride.fare||0)+' · Wallet Credit: −₹'+walletUsed+' · UPI Payable: <b>₹'+payableAmount+'</b></p>':'')+
-     '<div id="upiPayPanel" style="margin-top:12px"><p>₹'+payableAmount.toLocaleString("en-IN")+' — Booking #'+escapeHTML(ride.id)+'</p><p class="payment-note">सुरक्षित UPI भुगतान Razorpay से होगा।</p></div>'+
-    '</div>';
-  }
- }
+ // Payment UI is temporarily hidden on the Track Booking screen.
 
  const riderDigits=String(ride.driver_phone||"").replace(/\D/g,"");
  const riderTel=riderDigits.length===10?"+91"+riderDigits:(riderDigits.length>=11&&riderDigits.length<=15?"+"+riderDigits:"");
@@ -1658,7 +1632,6 @@ function renderTracking(ride){
   ${riderContactHtml}
   ${ride.status!=="cancelled"?`<div class="steps">${progress}</div>`:progress}
   ${ride.status==="cancelled"&&ride.cancellation_reason?'<p class="muted">Cancellation Reason: '+escapeHTML(ride.cancellation_reason)+'</p>':""}
-  ${paymentHtml}
   ${ride.status==="completed"?`<section id="rideRatingPanel" style="margin-top:16px;padding:14px;border:1px solid #dbe3ef;border-radius:12px;background:#fbfcff"><b>⭐ अपनी Ride को Rate करें</b><p style="margin:6px 0 10px;color:#526174">आपका Feedback Sirsa Ride की Service बेहतर बनाने में मदद करेगा।</p><div id="rideRatingStars" role="group" aria-label="Star rating" style="display:flex;gap:8px;flex-wrap:wrap">${[1,2,3,4,5].map(n=>'<button type="button" data-ride-rating="'+n+'" aria-label="'+n+' Star" style="font-size:25px;padding:7px 10px;background:#fff;border:1px solid #d7dfeb;border-radius:9px">☆</button>').join("")}</div><textarea id="rideRatingFeedback" maxlength="500" placeholder="अपना अनुभव बताएं (वैकल्पिक)" style="width:100%;min-height:75px;margin-top:10px;padding:10px;border:1px solid #ccd5e2;border-radius:9px"></textarea><button type="button" id="submitRideRating" style="margin-top:9px">Submit Rating</button><p id="rideRatingMessage" aria-live="polite" style="margin:8px 0 0"></p></section>`: ""}
   ${["accepted","started"].includes(ride.status)?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="secondary" id="sosEmergencyButton" type="button" style="flex:1;border:1px solid #b42318;color:#b42318;font-weight:800">🆘 SOS Alert + 112</button><button class="secondary" id="shareRideButton" type="button" style="flex:1">🔗 Share Live Ride</button></div>':""}
 
@@ -1666,9 +1639,6 @@ function renderTracking(ride){
   ${["requested","accepted"].includes(ride.status)&&localStorage.getItem("sirsaBookingToken:"+ride.id)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
  `;
 
- const cashButton=$("payCashButton");
- if(cashButton)cashButton.onclick=()=>savePaymentMethod("cash");
-  const upiButton=$("payUpiButton");if(upiButton)upiButton.onclick=()=>startRazorpayPayment(ride.id);
  $("refreshNowButton").onclick=refreshRide;
  const sosButton=$("sosEmergencyButton");
  if(sosButton)sosButton.onclick=async()=>{
