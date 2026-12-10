@@ -2527,6 +2527,16 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #bookingCard #dropoffInfo{margin-top:7px}
 #bookingCard .sr-back-step{width:100%;margin:0 0 12px;padding:10px;border:1px solid #e2e8f0;border-radius:11px;background:#fff;color:#34435a;font-weight:750}
 
+
+/* Remove remaining booking intro and personal-detail prompts from customer booking UI */
+#bookingCard>h2,
+#bookingCard>.section-sub,
+#bookingCard form>label:not(.booking-field-label),
+#bookingCard #customerName,
+#bookingCard #customerPhone,
+#bookingCard #customerProfileStatus,
+#bookingCard form>p.muted[aria-live="polite"]{display:none!important}
+
 </style>
 
 <script>
