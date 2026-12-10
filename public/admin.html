@@ -634,11 +634,14 @@ function renderRides() {
       const forceComplete = ride.status === "started"
         ? '<button class="success" data-action="force-complete-ride" data-id="' + escapeHTML(ride.id) + '">Complete Ride</button>'
         : "—";
+      const intercitySummary = ride.service_type === "intercity"
+        ? "🚌 Intercity · " + (ride.intercity_trip_type === "round_trip" ? "Round Trip · Return " + (ride.intercity_return_date ? new Date(String(ride.intercity_return_date).slice(0,10)+"T00:00:00").toLocaleDateString("en-IN") : "—") + " " + String(ride.intercity_return_time || "").slice(0,5) : "One Way")
+        : "";
       return `
         <tr>
           <td>${escapeHTML(ride.id)}</td>
           <td>${escapeHTML(ride.customer_name)}</td>
-          <td>${escapeHTML(ride.pickup)}</td>
+          <td>${escapeHTML(ride.pickup)}${intercitySummary ? '<br><small>' + escapeHTML(intercitySummary) + '</small>' : ""}</td>
           <td>${escapeHTML(ride.dropoff)}</td>
           <td>${escapeHTML(ride.driver_name || "Not assigned")}</td>
           <td class="status">${escapeHTML(ride.status)}</td>

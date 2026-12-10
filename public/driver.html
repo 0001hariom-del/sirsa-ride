@@ -576,7 +576,7 @@ async function loadRides(){
       const paymentSettled=["paid","cash_deposit_verified"].includes(String(ride.payment_status||"").toLowerCase());
       const captainShare=Math.round(Number(ride.fare||0)*0.85);
       const vehicleType=String(ride.ride_vehicle_type||"bike").toLowerCase();
-      const serviceLabel=ride.service_type==="parcel"?"📦 PARCEL DELIVERY":vehicleType==="auto"?"🛺 AUTO RIDE":"🏍️ BIKE TAXI";
+      const serviceLabel=ride.service_type==="parcel"?"📦 PARCEL DELIVERY":ride.service_type==="intercity"?(vehicleType==="auto"?"🚌 INTERCITY AUTO":"🚌 INTERCITY BIKE"):vehicleType==="auto"?"🛺 AUTO RIDE":"🏍️ BIKE TAXI";
       const fields=[
         ["Service",serviceLabel],
         ["Customer",ride.customer_name],
@@ -587,6 +587,15 @@ async function loadRides(){
         ["Payment Status",paymentSettled?"PAID":ride.payment_status==="pending"?"ONLINE PAYMENT PENDING":ride.status==="completed"?"UNPAID": "NOT DUE YET (PAY AFTER RIDE)"],
         ["Driver",ride.driver_name]
       ];
+      if(ride.service_type==="intercity"){
+        fields.push(["Intercity Trip",ride.intercity_trip_type==="round_trip"?"ROUND TRIP":"ONE WAY"]);
+        if(ride.intercity_trip_type==="round_trip"){
+          const returnDate=ride.intercity_return_date?new Date(String(ride.intercity_return_date).slice(0,10)+"T00:00:00").toLocaleDateString("en-IN"):"—";
+          const returnTime=String(ride.intercity_return_time||"").slice(0,5)||"—";
+          fields.push(["Return Schedule",returnDate+" · "+returnTime]);
+          fields.push(["Return Journey","Captain से वापसी की उपलब्धता और समय Customer के साथ confirm करें।"]);
+        }
+      }
       if(ride.status==="completed"){
         fields.push(["Captain Share (85%)",paymentSettled?"₹"+captainShare.toLocaleString("en-IN"):"Payment verification के बाद Wallet में जुड़ेगा"]);
         fields.push(["Platform Share (15%)",paymentSettled?"₹"+(Number(ride.fare||0)-captainShare).toLocaleString("en-IN"):"Payment verification pending"]);
