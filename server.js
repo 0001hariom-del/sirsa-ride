@@ -1774,6 +1774,8 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
         vehicle_type: vehicleType,
         vehicle_number: vehicleNumber,
         status: "active",
+        parcel_deposit_amount: 2000,
+        parcel_deposit_status: "pending",
         ...pinData,
         created_at: new Date().toISOString()
       };
