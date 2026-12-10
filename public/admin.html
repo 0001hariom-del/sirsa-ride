@@ -318,7 +318,7 @@ tbody tr:hover td{background:#10313a!important}
  <div class="fleet-map-head"><div><h2>🗺️ Live Fleet Map</h2><p class="small-text">Sirsa और Ellenabad में Online Captains, Active Rides और Pickup / Drop locations</p></div><div class="fleet-live-state"><span class="live-dot"></span><span id="fleetMapStatus">Connecting…</span><button type="button" class="secondary" id="fleetMapRefresh">Refresh Map</button></div></div>
  <div class="fleet-map-stats"><span><b id="fleetOnlineCount">0</b> Online Captains</span><span><b id="fleetActiveCount">0</b> Active Rides</span><span><b id="fleetGpsCount">0</b> Fresh GPS</span></div>
  <div class="fleet-map-layout"><div id="sirsaFleetMap" role="application" aria-label="Live Sirsa Ride fleet map"></div><aside class="fleet-map-legend"><h3>Map Legend</h3><p><i class="legend-dot captain-dot"></i> Captain Live Location</p><p><i class="legend-dot pickup-dot"></i> Pickup Point</p><p><i class="legend-dot drop-dot"></i> Drop Point</p><div id="fleetRideList" class="fleet-ride-list"><p class="small-text">Live ride details loading…</p></div></aside></div>
- <p class="fleet-map-foot">Captain के Online रहने और GPS permission चालू होने पर ही location दिखेगी। Map हर 5 सेकंड में refresh होता है; stale GPS को Live नहीं दिखाया जाएगा।</p>
+ <p class="fleet-map-foot">Captain के Online रहने और GPS permission चालू होने पर ही location दिखेगी। Map हर 5 सेकंड में refresh होता है; routes वास्तविक सड़क नेटवर्क से बनाए जाते हैं। Stale GPS को Live नहीं दिखाया जाएगा।</p>
 </section>
 <h2>🟠 Ongoing Rides — अलग सेक्शन</h2>
 <div class="table-wrap"><table>
@@ -1038,6 +1038,32 @@ function fleetPin(kind){return L.divIcon({className:"",html:'<div class="fleet-p
 function fleetCaptainIcon(){return L.divIcon({className:"",html:'<div class="captain-map-marker"><span>🏍️</span></div>',iconSize:[32,32],iconAnchor:[15,28]});}
 function validFleetPoint(lat,lng){return Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lng))<=180;}
 function setFleetMarker(store,key,p,icon,popup){const ll=[Number(p.lat),Number(p.lng)];let m=store.get(String(key));if(!m){m=L.marker(ll,{icon}).addTo(fleetMap);store.set(String(key),m);}else m.setLatLng(ll);m.bindPopup(popup);}
+
+// Fetch an actual road-following route from the OpenStreetMap road network.
+// Cache by ride + endpoints so the 5-second GPS refresh does not re-request unchanged routes.
+const fleetRoadRouteCache=new Map();
+async function ensureFleetRoadRoute(key,start,end,color){
+ const signature=[start.lat,start.lng,end.lat,end.lng].map(v=>Number(v).toFixed(5)).join(",");
+ const cached=fleetRoadRouteCache.get(key);
+ if(cached&&cached.signature===signature&&(cached.status==="loaded"||Date.now()-cached.at<30000))return;
+ fleetRoadRouteCache.set(key,{signature,status:"loading",at:Date.now()});
+ try{
+  const url="https://router.project-osrm.org/route/v1/driving/"+start.lng+","+start.lat+";"+end.lng+","+end.lat+"?overview=full&geometries=geojson&steps=false";
+  const response=await fetch(url);
+  if(!response.ok)throw new Error("Road routing service HTTP "+response.status);
+  const data=await response.json();
+  if(data.code!=="Ok"||!data.routes?.[0]?.geometry?.coordinates?.length)throw new Error("No road route returned");
+  const roadPoints=data.routes[0].geometry.coordinates.map(([lng,lat])=>[lat,lng]);
+  let line=fleetRouteLines.get(key);
+  if(!line){line=L.polyline(roadPoints,{color,weight:5,opacity:.95,lineCap:"round",lineJoin:"round"}).addTo(fleetMap);fleetRouteLines.set(key,line);}
+  else line.setLatLngs(roadPoints).setStyle({color,weight:5,opacity:.95,dashArray:null});
+  fleetRoadRouteCache.set(key,{signature,status:"loaded",at:Date.now()});
+ }catch(error){
+  console.warn("Road route unavailable for "+key,error);
+  fleetRoadRouteCache.set(key,{signature,status:"failed",at:Date.now()});
+ }
+}
+
 function renderFleetMap(data){
  initFleetMap();if(!fleetMap)return;
  const now=Date.now(),captains=(data.captains||[]).filter(d=>validFleetPoint(d.latitude,d.longitude)&&d.location_updated_at&&now-new Date(d.location_updated_at).getTime()<=90000),rides=(data.rides||[]).filter(r=>["accepted","started"].includes(r.status));
@@ -1048,7 +1074,9 @@ function renderFleetMap(data){
   if(validFleetPoint(r.pickup_latitude,r.pickup_longitude)){const k="pickup-"+id;usedR.add(k);setFleetMarker(fleetRideMarkers,k,{lat:r.pickup_latitude,lng:r.pickup_longitude},fleetPin("pickup"),'<strong>Pickup · #'+escapeHTML(id)+'</strong><br>'+escapeHTML(r.pickup||"Pickup"));bounds.push([+r.pickup_latitude,+r.pickup_longitude]);}
   if(validFleetPoint(r.dropoff_latitude,r.dropoff_longitude)){const k="drop-"+id;usedR.add(k);setFleetMarker(fleetRideMarkers,k,{lat:r.dropoff_latitude,lng:r.dropoff_longitude},fleetPin("drop"),'<strong>Drop · #'+escapeHTML(id)+'</strong><br>'+escapeHTML(r.dropoff||"Drop"));bounds.push([+r.dropoff_latitude,+r.dropoff_longitude]);}
   if(validFleetPoint(lat,lng)){const k="ride-captain-"+id;usedC.add(k);setFleetMarker(fleetCaptainMarkers,k,{lat,lng},fleetCaptainIcon(),'<strong>'+escapeHTML(r.driver_name||d?.name||"Captain")+'</strong><br>Booking #'+escapeHTML(id)+' · '+(r.status==="started"?"Ongoing":"Accepted"));bounds.push([+lat,+lng]);}
-  if(validFleetPoint(r.pickup_latitude,r.pickup_longitude)&&validFleetPoint(r.dropoff_latitude,r.dropoff_longitude)){const k="route-"+id;usedL.add(k);const pts=[[+r.pickup_latitude,+r.pickup_longitude],[+r.dropoff_latitude,+r.dropoff_longitude]];let line=fleetRouteLines.get(k);if(!line){line=L.polyline(pts,{color:r.status==="started"?"#16d39a":"#38a5ff",weight:3,opacity:.8,dashArray:"7 7"}).addTo(fleetMap);fleetRouteLines.set(k,line);}else line.setLatLngs(pts);}
+  const routeStart=(r.status==="accepted"&&validFleetPoint(lat,lng))?{lat:Number(lat),lng:Number(lng)}:(validFleetPoint(r.pickup_latitude,r.pickup_longitude)?{lat:Number(r.pickup_latitude),lng:Number(r.pickup_longitude)}:null);
+  const routeEnd=(r.status==="accepted"&&validFleetPoint(r.pickup_latitude,r.pickup_longitude))?{lat:Number(r.pickup_latitude),lng:Number(r.pickup_longitude)}:(validFleetPoint(r.dropoff_latitude,r.dropoff_longitude)?{lat:Number(r.dropoff_latitude),lng:Number(r.dropoff_longitude)}:null);
+  if(routeStart&&routeEnd){const k="route-"+id;usedL.add(k);ensureFleetRoadRoute(k,routeStart,routeEnd,r.status==="started"?"#16d39a":"#38a5ff");}
   rideItems.push('<div class="fleet-ride-item"><strong>#'+escapeHTML(id)+' · '+escapeHTML(r.driver_name||d?.name||"Captain not assigned")+'</strong><br>'+escapeHTML(r.pickup||"Pickup GPS unavailable")+' → '+escapeHTML(r.dropoff||"Drop GPS unavailable")+'<br><span class="ride-state">'+(r.status==="started"?"Ongoing":"Accepted")+'</span></div>');
  });
  for(const [k,m] of fleetCaptainMarkers)if(!usedC.has(k)){fleetMap.removeLayer(m);fleetCaptainMarkers.delete(k);}
