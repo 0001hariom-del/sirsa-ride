@@ -2359,6 +2359,9 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #bookingCard .sr-progress-step span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#edf1f6;color:#64748b;font-weight:850}
 #bookingCard .sr-progress-step.active{color:#1455d9;font-weight:850}
 #bookingCard .sr-progress-step.active span{background:#1455d9;color:#fff}
+
+#bookingCard .sr-step-one label[for="pickup"],#bookingCard .sr-step-one #pickupInfo,#bookingCard .sr-step-one #currentLocationBtn{display:block!important}
+#bookingCard .sr-step-one #currentLocationBtn{min-height:42px;margin:8px 0 12px;padding:10px 12px;border:1px solid #dce8f2;border-radius:11px;background:#f5f9fc;color:#17645e;font-size:12px;font-weight:800}
 #bookingCard .sr-step-two .ride-vehicle-option{min-height:70px}
 @media(max-width:360px){#bookingCard .sr-booking-progress{gap:5px;padding:9px 7px}#bookingCard .sr-progress-step{gap:4px;font-size:10px}}
 
@@ -2467,10 +2470,6 @@ button:disabled{opacity:.58;cursor:not-allowed}
    window.setTimeout(()=>{if(!card.classList.contains("hidden")&&typeof requestPickupGPS==="function"&&!window.pickupCoords)requestPickupGPS(true);},450);
  }));
 })();
-
-
- });
-});
 </script>
 <script>(function(){const btn=document.getElementById("srWebBook");if(btn)btn.addEventListener("click",function(){const p=document.getElementById("srWebPickup"),d=document.getElementById("srWebDrop"),ap=document.getElementById("pickup"),ad=document.getElementById("dropoff");if(ap&&p&&p.value.trim()&&p.value.trim()!=="Current Location"){ap.value=p.value.trim();ap.dispatchEvent(new Event("input",{bubbles:true}));}if(ad&&d&&d.value.trim()){ad.value=d.value.trim();ad.dispatchEvent(new Event("input",{bubbles:true}));}const open=document.querySelector('[data-open="booking"]');if(open)open.click();});})();</script>
 </body>
