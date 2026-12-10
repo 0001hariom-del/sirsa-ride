@@ -4,6 +4,8 @@ on:
     branches: [main, approved-screen-implementation]
   pull_request:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   syntax:
     runs-on: ubuntu-latest
