@@ -203,6 +203,18 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 </style>
 
 <link rel="stylesheet" href="/design-system.css?v=20261210">
+
+<style id="captain-login-form-spacing">
+/* Keep the Captain login fields clearly separated and aligned. */
+#loginSection #loginForm{display:flex;flex-direction:column;gap:0;width:100%;margin-top:14px}
+#loginSection #loginForm label{display:block;width:100%;margin:12px 0 7px!important;font-size:13px!important;line-height:1.4;font-weight:800;letter-spacing:.1px}
+#loginSection #loginForm input:not([type=file]){display:block;width:100%;min-height:50px;margin:0!important;padding:13px 15px!important;border:1px solid #cbd8e8!important;border-radius:12px!important;background:#f8fafc!important;color:#17243b!important;font-size:15px!important;line-height:1.4}
+#loginSection #loginForm input:focus{border-color:#e98527!important;box-shadow:0 0 0 3px #e9852720!important;outline:none}
+#loginSection #loginForm button{display:block;width:100%;min-height:50px;margin:18px 0 0!important;border-radius:13px}
+#loginSection #loginForm label+input{margin-bottom:2px!important}
+@media(max-width:560px){#loginSection #loginForm label{margin-top:10px!important}#loginSection #loginForm input:not([type=file]){min-height:48px}}
+</style>
+
 </head>
 <body class="sirsa-captain">
 
