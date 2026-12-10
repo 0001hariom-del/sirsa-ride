@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#073b63"><title>Sirsa Ride · Live Trip</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f8;color:#102a43;font-family:Arial,sans-serif;padding:18px}
+main{max-width:520px;margin:24px auto;background:#fff;border-radius:20px;padding:22px;box-shadow:0 8px 30px #17324d18}
+h1{font-size:22px;margin:0 0 6px;color:#073b63}.muted{color:#61758a;font-size:13px}
+.status{display:inline-block;padding:8px 12px;border-radius:20px;background:#e0f2f1;color:#075e59;font-weight:700;margin:14px 0}
+.item{padding:13px 0;border-bottom:1px solid #e8eef3}.item small{display:block;color:#718096;margin-bottom:5px}.item b{overflow-wrap:anywhere}
+a{display:inline-block;background:#087e8b;color:#fff;text-decoration:none;padding:12px 15px;border-radius:11px;margin-top:14px;font-weight:700}
+#updated{font-size:12px;color:#718096;margin-top:18px}#error{color:#b42318}
+</style></head>
+<body><main>
+<h1>🏍️ Sirsa Ride · Live Trip</h1><p class="muted">यह सुरक्षित Trip Sharing Link है। Link 24 घंटे में expire हो जाएगा।</p>
+<div id="status" class="status">Trip details लोड हो रही हैं…</div>
+<div class="item"><small>Booking ID</small><b id="booking">—</b></div>
+<div class="item"><small>Customer</small><b id="customer">—</b></div>
+<div class="item"><small>Pickup</small><b id="pickup">—</b></div>
+<div class="item"><small>Drop</small><b id="drop">—</b></div>
+<div class="item"><small>Captain</small><b id="captain">—</b></div>
+<div class="item"><small>Vehicle</small><b id="vehicle">—</b></div>
+<a id="location" href="#" target="_blank" rel="noopener" hidden>📍 Captain की Location देखें</a>
+<p id="updated">हर 5 सेकंड में अपडेट होगा।</p><p id="error"></p>
+</main>
+<script>
+const token=new URLSearchParams(location.search).get("token");
+const el=id=>document.getElementById(id);
+const labels={requested:"Captain assign होने का इंतज़ार",accepted:"Captain ने Ride स्वीकार कर ली",started:"Ride जारी है",completed:"Ride पूरी हो गई",cancelled:"Ride Cancel हो गई"};
+async function refresh(){
+ if(!token){el("error").textContent="Share token नहीं मिला।";return;}
+ try{
+  const response=await fetch("/api/trip-share/"+encodeURIComponent(token),{cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Trip उपलब्ध नहीं है।");
+  el("booking").textContent="#"+data.id;el("customer").textContent=data.customer_name||"—";
+  el("pickup").textContent=data.pickup||"—";el("drop").textContent=data.dropoff||"—";
+  el("captain").textContent=data.driver_name||"अभी assign नहीं हुआ";
+  el("vehicle").textContent=data.vehicle_number||"—";el("status").textContent=labels[data.status]||data.status;
+  if(data.driver_latitude!=null&&data.driver_longitude!=null){
+   const href="https://www.google.com/maps?q="+encodeURIComponent(data.driver_latitude+","+data.driver_longitude);
+   el("location").href=href;el("location").hidden=false;
+  }else{el("location").hidden=true;}
+  el("error").textContent="";el("updated").textContent="Last updated: "+new Date().toLocaleTimeString();
+ }catch(error){el("error").textContent=error.message;el("updated").textContent="Link unavailable or expired.";}
+}
+refresh();setInterval(refresh,5000);
+</script></body></html>
