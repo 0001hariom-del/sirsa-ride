@@ -222,7 +222,7 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
   <div style="font-size:30px">📍</div>
   <h2 id="locationPermissionTitle">Pickup Location की अनुमति</h2>
   <p>Sirsa Ride को आपकी Location केवल Pickup पता अपने-आप भरने और चलती Ride के दौरान Captain की Live Location दिखाने के लिए चाहिए। Location की अनुमति देने से पहले Android / Browser आपसे पूछेगा।</p>
-  <p>आप अनुमति नहीं देना चाहते तो Map पर Pickup Pin खुद चुन सकते हैं। Microphone, Camera या Photos की अनुमति अभी नहीं माँगी जाएगी—इनकी जरूरत होने पर ही पूछेंगे।</p>
+  <p>आप अनुमति नहीं देना चाहते तो Map पर Pickup Pin खुद चुन सकते हैं। Ride updates के Notifications अलग से आपकी सहमति पर माँगे जाएँगे। Microphone केवल Voice Search और Camera / Photos केवल संबंधित सुविधा में जरूरत होने पर ही माँगे जाएँगे।</p>
   <div class="permission-actions">
    <button type="button" class="permission-secondary" id="locationPermissionLater">अभी नहीं</button>
    <button type="button" class="permission-primary" id="locationPermissionContinue">आगे बढ़ें</button>
@@ -877,6 +877,46 @@ function clearDriverLocation(){
 }
 
 /* TRACKING */
+const notifiedRideStatus={};
+function enableRideNotifications(){
+ if(!("Notification" in window)){
+  alert("इस Browser में Notifications उपलब्ध नहीं हैं। App खुला रखकर Refresh से status देख सकते हैं।");return;
+ }
+ if(!window.isSecureContext){
+  alert("Notifications के लिए HTTPS connection जरूरी है।");return;
+ }
+ if(Notification.permission==="granted"){
+  alert("Ride Notifications पहले से चालू हैं।");return;
+ }
+ if(Notification.permission==="denied"){
+  alert("Notifications Browser में बंद हैं। Chrome की Site Settings में Sirsa Ride के Notifications Allow करें।");return;
+ }
+ Notification.requestPermission().then(permission=>{
+  if(permission==="granted"){
+   alert("Ride Notifications चालू हो गए। App खुला रहने पर Ride Status बदलने की सूचना मिलेगी।");
+  }else{
+   alert("Notifications की अनुमति नहीं मिली। आप Track Booking में status कभी भी देख सकते हैं।");
+  }
+ }).catch(()=>alert("Notification permission अभी उपलब्ध नहीं है।"));
+}
+function notifyRideStatusChange(ride){
+ const id=String(ride.id),status=String(ride.status||"");
+ const storageKey="sirsaLastNotifiedStatus:"+id;
+ let previous=null;
+ try{previous=localStorage.getItem(storageKey);}catch(e){}
+ if(previous===null){
+  try{localStorage.setItem(storageKey,status);}catch(e){}
+  notifiedRideStatus[id]=status;return;
+ }
+ if(previous!==status){
+  const labels={requested:"आपकी Booking मिल गई है। Nearby Captain खोजा जा रहा है।",accepted:"Captain ने आपकी Booking स्वीकार कर ली है।",started:"आपकी Ride शुरू हो गई है। Live Tracking उपलब्ध है।",completed:"आपकी Ride पूरी हो गई है।",cancelled:"आपकी Booking Cancel हो गई है।"};
+  if("Notification" in window&&Notification.permission==="granted"&&document.visibilityState==="hidden"){
+   try{new Notification("Sirsa Ride · Booking #"+id,{body:labels[status]||"आपकी Ride का Status अपडेट हुआ है।",tag:"sirsa-ride-"+id});}catch(e){}
+  }
+  try{localStorage.setItem(storageKey,status);}catch(e){}
+ }
+ notifiedRideStatus[id]=status;
+}
 
 function renderTracking(ride){
  const box=$("trackingResult");
@@ -952,6 +992,7 @@ function renderTracking(ride){
   ${paymentHtml}
 
   <button class="secondary" id="refreshNowButton" type="button">Refresh Now ↻</button>
+  <button class="secondary" id="enableRideNotifications" type="button" style="margin-left:8px">🔔 Ride Notifications चालू करें</button>
   ${["requested","accepted"].includes(ride.status)&&localStorage.getItem("sirsaBookingToken:"+ride.id)?`<button class="secondary" id="cancelRideButton" type="button" style="margin-left:8px;color:#b42318">Cancel Booking</button>`:""}
  `;
 
@@ -962,6 +1003,8 @@ function renderTracking(ride){
  const cardButton=$("payCardButton");
  if(cardButton)cardButton.onclick=()=>startRazorpayPayment("card");
  $("refreshNowButton").onclick=refreshRide;
+ const notifyButton=$("enableRideNotifications");
+ if(notifyButton)notifyButton.onclick=enableRideNotifications;
  const cancelButton=$("cancelRideButton");
  if(cancelButton)cancelButton.onclick=cancelCustomerRide;
 
@@ -1069,6 +1112,7 @@ async function refreshRide(){
 
   if(!ride||ride.id===undefined)throw new Error("Booking की जानकारी उपलब्ध नहीं है।");
 
+  notifyRideStatusChange(ride);
   renderTracking(ride);
 
   if(ride.status==="completed"||ride.status==="cancelled"){
