@@ -22,8 +22,10 @@ self.addEventListener("notificationclick", event => {
   const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
   event.waitUntil((async () => {
     const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    const targetPath = new URL(target).pathname;
     for (const client of windows) {
-      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+      if (new URL(client.url).origin === self.location.origin &&
+          new URL(client.url).pathname === targetPath && "focus" in client) {
         await client.navigate(target);
         return client.focus();
       }
