@@ -141,7 +141,7 @@ th{background:#eff6ff}
 </div>
 <div class="panel admin-panel hidden" data-admin-panel="support" style="margin-top:20px">
  <div class="section-title"><h2>🚨 SOS & Safety Incidents</h2><button class="secondary" id="refreshSafetyBtn">Refresh Alerts</button></div>
- <p class="small-text">Customer और Captain के emergency alerts यहाँ दिखाई देंगे। Open alerts को तुरंत जाँचें और action लेने के बाद resolve करें।</p>
+ <p class="small-text">SOS और Route Deviation alerts यहाँ दिखाई देंगे। Open alerts को तुरंत जाँचें और action लेने के बाद resolve करें।</p>
  <div class="table-wrap"><table style="min-width:1000px"><thead><tr><th>Alert</th><th>Booking</th><th>Reported By</th><th>Type</th><th>Message</th><th>Location</th><th>Status</th><th>Admin Note / Action</th></tr></thead><tbody id="safetyBody"><tr><td colspan="8">Loading...</td></tr></tbody></table></div>
 </div>
 <div class="panel admin-panel hidden" data-admin-panel="captains" style="margin-top:20px">
@@ -404,7 +404,7 @@ async function loadSafetyIncidents(){
   }
   if(!incidents.length){host.innerHTML='<tr><td colspan="8">अभी कोई SOS Alert नहीं है।</td></tr>';return;}
   incidents.forEach(item=>{
-   const tr=document.createElement("tr"),values=[item.id,"#"+item.ride_id,item.reported_by==="customer"?"Customer":("Captain"+(item.captain_name?" · "+item.captain_name:"")),item.incident_type,item.message||"—"];
+   const tr=document.createElement("tr"),values=[item.id,"#"+item.ride_id,item.reported_by==="customer"?"Customer":("Captain"+(item.captain_name?" · "+item.captain_name:"")),(item.incident_type==="route_deviation"?"Route Deviation":item.incident_type),item.message||"—"];
    values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
    const locationTd=document.createElement("td");
    if(item.latitude!=null&&item.longitude!=null){const link=document.createElement("a");link.href="https://www.google.com/maps?q="+encodeURIComponent(item.latitude+","+item.longitude);link.target="_blank";link.rel="noopener noreferrer";link.textContent=Number(item.latitude).toFixed(5)+", "+Number(item.longitude).toFixed(5);locationTd.appendChild(link);}else locationTd.textContent="Location not shared";
