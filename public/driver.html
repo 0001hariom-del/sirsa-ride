@@ -467,6 +467,12 @@ async function loadRides(){
         card.appendChild(bookedTime);
       }
 
+      if(["accepted","started"].includes(ride.status)){
+        const sosButton=document.createElement("button");sosButton.type="button";sosButton.textContent="🆘 SOS Emergency Alert";sosButton.className="red";
+        sosButton.onclick=async()=>{if(!confirm("क्या आपको तत्काल मदद चाहिए? SOS Alert Admin Control Center को भेजें।"))return;sosButton.disabled=true;sosButton.textContent="SOS भेजी जा रही है...";const coords=latestPosition?{latitude:latestPosition.coords.latitude,longitude:latestPosition.coords.longitude}:{};try{const result=await api("/api/driver/rides/"+encodeURIComponent(ride.id)+"/sos",{method:"POST",body:JSON.stringify({incident_type:"emergency",message:"Captain ने Ride के दौरान SOS alert भेजा।",...coords})});sosButton.textContent="✅ SOS भेज दी गई";alert(result.message);}catch(error){sosButton.disabled=false;sosButton.textContent="🆘 SOS Emergency Alert";alert(error.message);}};
+        card.appendChild(sosButton);
+      }
+
       const badge=document.createElement("span");
       badge.className="status";
       badge.textContent=String(ride.status).toUpperCase();
