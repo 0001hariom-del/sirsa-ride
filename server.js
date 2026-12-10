@@ -2759,8 +2759,8 @@ app.post("/api/rides", async (req, res) => {
     if (!["ride", "parcel", "intercity"].includes(serviceType)) return res.status(400).json({ error: "Invalid service type" });
     if (serviceType === "intercity" && !["one_way","round_trip"].includes(intercityTripType)) return res.status(400).json({error:"Intercity यात्रा One Way या Round Trip चुनें।"});
     if (serviceType === "intercity" && intercityTripType === "round_trip") {
-      const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(intercityReturnDate || "") && !Number.isNaN(Date.parse(intercityReturnDate + "T00:00:00"));
-      const validTime = /^([01]\\d|2[0-3]):[0-5]\\d$/.test(intercityReturnTime || "");
+      const validDate = /^\d{4}-\d{2}-\d{2}$/.test(intercityReturnDate || "") && !Number.isNaN(Date.parse(intercityReturnDate + "T00:00:00"));
+      const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(intercityReturnTime || "");
       if (!validDate || !validTime || intercityReturnDate < new Date().toISOString().slice(0,10)) return res.status(400).json({error:"Round Trip के लिए वापसी की सही तारीख और समय चुनें।"});
     }
     const activeSettings=await readAppSettings();
