@@ -247,7 +247,7 @@ tbody tr:hover td{background:#10313a!important}
 .fleet-map-legend{background:#0b1b29;border:1px solid #1c3c4d;border-radius:13px;padding:14px;min-width:0}.fleet-map-legend h3{margin:0 0 13px;color:#eaf6ff}
 .fleet-map-legend p{font-size:12px;color:#b8cbd7;margin:10px 0}.legend-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}.captain-dot{background:#16d39a;box-shadow:0 0 8px #16d39a}.pickup-dot{background:#38a5ff}.drop-dot{background:#ffb34e}
 .fleet-ride-list{border-top:1px solid #234252;margin-top:14px;padding-top:8px;max-height:300px;overflow:auto}.fleet-ride-item{padding:9px 0;border-bottom:1px solid #1b3544;font-size:11px;color:#c5d5df;line-height:1.55}.fleet-ride-item strong{color:#fff}.fleet-ride-item .ride-state{color:#16d39a}
-.fleet-map-foot{font-size:11px;color:#829baa;margin:12px 0 0}.captain-map-marker{background:#0b302d;border:2px solid #16d39a;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:30px;height:30px;display:grid;place-items:center;box-shadow:0 3px 14px #0009}.captain-map-marker span{transform:rotate(45deg);font-size:15px}
+.fleet-zone-label{background:transparent;border:0}.fleet-zone-label span{color:#16d39a;font-weight:800;font-size:10px;text-shadow:0 1px 3px #001}.fleet-map-foot{font-size:11px;color:#829baa;margin:12px 0 0}.captain-map-marker{background:#0b302d;border:2px solid #16d39a;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:30px;height:30px;display:grid;place-items:center;box-shadow:0 3px 14px #0009}.captain-map-marker span{transform:rotate(45deg);font-size:15px}
 .fleet-pin{width:17px;height:17px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0009}.fleet-pin.pickup{background:#1689ef}.fleet-pin.drop{background:#f59e0b}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0d2232;color:#edf7ff}.leaflet-control-zoom a{background:#102a3b!important;color:#fff!important;border-color:#29485a!important}
 @media(max-width:850px){.fleet-map-layout{grid-template-columns:1fr}#sirsaFleetMap{height:390px}.fleet-ride-list{max-height:180px}}
@@ -315,7 +315,7 @@ tbody tr:hover td{background:#10313a!important}
 
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <section class="panel admin-panel" data-admin-panel="dashboard" id="liveFleetPanel" style="margin-top:20px">
- <div class="fleet-map-head"><div><h2>🗺️ Live Fleet Map</h2><p class="small-text">Sirsa और Ellenabad में Online Captains, Active Rides और Pickup / Drop locations</p></div><div class="fleet-live-state"><span class="live-dot"></span><span id="fleetMapStatus">Connecting…</span><button type="button" class="secondary" id="fleetMapRefresh">Refresh Map</button></div></div>
+ <div class="fleet-map-head"><div><h2>🗺️ Live Fleet Map</h2><p class="small-text">Sirsa और Ellenabad में छोटे Dispatch Zones, Online Captains, Active Rides और Pickup / Drop locations</p></div><div class="fleet-live-state"><span class="live-dot"></span><span id="fleetMapStatus">Connecting…</span><button type="button" class="secondary" id="fleetMapRefresh">Refresh Map</button></div></div>
  <div class="fleet-map-stats"><span><b id="fleetOnlineCount">0</b> Online Captains</span><span><b id="fleetActiveCount">0</b> Active Rides</span><span><b id="fleetGpsCount">0</b> Fresh GPS</span></div>
  <div class="fleet-map-layout"><div id="sirsaFleetMap" role="application" aria-label="Live Sirsa Ride fleet map"></div><aside class="fleet-map-legend"><h3>Map Legend</h3><p><i class="legend-dot captain-dot"></i> Captain Live Location</p><p><i class="legend-dot pickup-dot"></i> Pickup Point</p><p><i class="legend-dot drop-dot"></i> Drop Point</p><div id="fleetRideList" class="fleet-ride-list"><p class="small-text">Live ride details loading…</p></div></aside></div>
  <p class="fleet-map-foot">Captain के Online रहने और GPS permission चालू होने पर ही location दिखेगी। Map हर 5 सेकंड में refresh होता है; routes वास्तविक सड़क नेटवर्क से बनाए जाते हैं। Stale GPS को Live नहीं दिखाया जाएगा।</p>
@@ -1033,6 +1033,27 @@ $("driversBody").addEventListener("click", async event => {
 
 
 let fleetMap=null,fleetCaptainMarkers=new Map(),fleetRideMarkers=new Map(),fleetRouteLines=new Map(),fleetMapTimer=null;
+let fleetZoneLayer=null;
+function drawFleetDispatchZones(){
+ if(!fleetMap||fleetZoneLayer)return;
+ fleetZoneLayer=L.layerGroup().addTo(fleetMap);
+ const areas=[
+  {name:"SIRSA",south:29.48,north:29.61,west:74.94,east:75.13},
+  {name:"ELLENABAD",south:29.39,north:29.52,west:74.59,east:74.74}
+ ];
+ const stepLat=0.01,stepLng=0.012;
+ areas.forEach(area=>{
+  let row=0;
+  for(let south=area.south;south<area.north-0.00001;south+=stepLat,row++){
+   let col=0;
+   for(let west=area.west;west<area.east-0.00001;west+=stepLng,col++){
+    const north=Math.min(south+stepLat,area.north),east=Math.min(west+stepLng,area.east);
+    L.rectangle([[south,west],[north,east]],{color:"#16d39a",weight:1,opacity:.32,fillColor:"#16d39a",fillOpacity:.035,interactive:false}).addTo(fleetZoneLayer);
+   }
+  }
+  L.marker([area.north-0.004,area.west+0.004],{interactive:false,icon:L.divIcon({className:"fleet-zone-label",html:'<span>'+area.name+' ZONES</span>',iconSize:[100,18]})}).addTo(fleetZoneLayer);
+ });
+}
 function initFleetMap(){if(fleetMap||!window.L||!$("sirsaFleetMap"))return;fleetMap=L.map("sirsaFleetMap").setView([29.53,75.03],11);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(fleetMap);}
 function fleetPin(kind){return L.divIcon({className:"",html:'<div class="fleet-pin '+kind+'"></div>',iconSize:[18,18],iconAnchor:[9,17]});}
 function fleetCaptainIcon(){return L.divIcon({className:"",html:'<div class="captain-map-marker"><span>🏍️</span></div>',iconSize:[32,32],iconAnchor:[15,28]});}
