@@ -1917,8 +1917,8 @@ $("signupContinue").addEventListener("click",()=>{
  const phone=normalizeCustomerPhone($("signupPhone").value);
  const email=$("signupEmail").value.trim().toLowerCase();
  if(name.length<2)return showAuthMessage("अपना पूरा नाम लिखें।");
- if(!/^[6-9]\\d{9}$/.test(phone))return showAuthMessage("सही 10 अंकों का मोबाइल नंबर डालें।");
- if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return showAuthMessage("सही Email ID दर्ज करें।");
+ if(!/^[6-9]\d{9}$/.test(phone))return showAuthMessage("सही 10 अंकों का मोबाइल नंबर डालें।");
+ if(email&&!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email))return showAuthMessage("सही Email ID दर्ज करें।");
  if(!$("customerDataConsent").checked)return showAuthMessage("आगे बढ़ने के लिए अपनी सहमति दें।");
  const profile=makeLocalCustomerProfile(name,phone,email);
  try{localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}
@@ -1927,7 +1927,7 @@ $("signupContinue").addEventListener("click",()=>{
 });
 $("loginContinue").addEventListener("click",()=>{
  const phone=normalizeCustomerPhone($("loginPhone").value);
- if(!/^[6-9]\\d{9}$/.test(phone))return showAuthMessage("सही 10 अंकों का मोबाइल नंबर डालें।");
+ if(!/^[6-9]\d{9}$/.test(phone))return showAuthMessage("सही 10 अंकों का मोबाइल नंबर डालें।");
  let profile=null;
  try{profile=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");}catch(error){}
  if(!profile||normalizeCustomerPhone(profile.phone)!==phone)return showAuthMessage("इस device पर इस नंबर का अकाउंट नहीं मिला। पहले Sign Up करें।");
