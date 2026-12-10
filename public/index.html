@@ -650,6 +650,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
     <select id="packageCategory" style="width:100%;padding:13px;border:1px solid #dce4ef;border-radius:12px;background:#fbfcff">
      <option value="documents">Documents</option><option value="food">Food / Perishables</option><option value="electronics">Electronics</option><option value="fragile">Fragile Goods</option><option value="general" selected>General Parcel</option><option value="other">Other</option>
     </select>
+    <label>सामान की अनुमानित कीमत (₹) *</label><input id="parcelDeclaredValue" type="number" min="1" max="10000" step="1" required placeholder="जैसे 1500"><p class="muted">₹2,000 से अधिक Parcel पर अतिरिक्त सुरक्षा जाँच लागू होगी। फिलहाल ₹10,000 से अधिक कीमत वाले Parcel स्वीकार नहीं होंगे।</p>
     <label>Approx. Weight (KG)</label><input id="packageWeight" type="number" min="0.1" max="25" step="0.1" placeholder="जैसे 2.5">
     <label>Dimensions (Optional)</label><input id="packageDimensions" maxlength="80" placeholder="लंबाई × चौड़ाई × ऊँचाई (cm)">
     <label>Receiver Name</label><input id="receiverName" maxlength="100" placeholder="जिसे Parcel देना है">
@@ -2079,6 +2080,7 @@ $("bookingForm").addEventListener("submit",async event=>{
     package_category:$("serviceType").value==="parcel"?$("packageCategory").value:null,
     package_weight_kg:$("serviceType").value==="parcel"?$("packageWeight").value:null,
     package_dimensions:$("serviceType").value==="parcel"?$("packageDimensions").value.trim():null,
+    parcel_declared_value:$("serviceType").value==="parcel"?Number($("parcelDeclaredValue").value):null,
     receiver_name:$("serviceType").value==="parcel"?$("receiverName").value.trim():null,
     receiver_phone:$("serviceType").value==="parcel"?$("receiverPhone").value.trim():null,
     delivery_stops:$("serviceType").value==="parcel"?$("deliveryStops").value.split("\n").map(x=>x.trim()).filter(Boolean):[],
