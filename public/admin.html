@@ -251,7 +251,25 @@ tbody tr:hover td{background:#10313a!important}
 .fleet-pin{width:17px;height:17px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0009}.fleet-pin.pickup{background:#1689ef}.fleet-pin.drop{background:#f59e0b}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0d2232;color:#edf7ff}.leaflet-control-zoom a{background:#102a3b!important;color:#fff!important;border-color:#29485a!important}
 @media(max-width:850px){.fleet-map-layout{grid-template-columns:1fr}#sirsaFleetMap{height:390px}.fleet-ride-list{max-height:180px}}
-</style><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script></head>
+</style><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style id="admin-left-sidebar-layout">
+/* Left navigation layout: keep all existing admin sections and handlers intact. */
+#dashboard{display:block;min-width:0}
+#dashboard .admin-shell{display:grid;grid-template-columns:224px minmax(0,1fr);gap:18px;align-items:start}
+#dashboard .admin-sidebar{position:sticky;top:14px;display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #174b50;border-radius:16px;background:linear-gradient(160deg,#0b2029,#071923);box-shadow:0 12px 30px #0005;min-width:0}
+#dashboard .admin-sidebar .admin-nav{position:static;display:flex;flex-direction:column;align-items:stretch;overflow:visible;gap:7px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none}
+#dashboard .admin-sidebar .admin-nav button{width:100%;min-width:0;min-height:44px;text-align:left;padding:11px 13px;border-radius:10px;white-space:normal;justify-content:flex-start}
+#dashboard .admin-content{min-width:0}
+#dashboard .admin-content>.panel:first-child{margin-top:0}
+@media(max-width:850px){
+ #dashboard .admin-shell{grid-template-columns:1fr;gap:12px}
+ #dashboard .admin-sidebar{position:relative;top:auto;padding:9px}
+ #dashboard .admin-sidebar .admin-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #dashboard .admin-sidebar .admin-nav button{text-align:center;padding:10px 7px;font-size:11px}
+}
+@media(max-width:420px){#dashboard .admin-sidebar .admin-nav{grid-template-columns:1fr 1fr}}
+</style>
+</head>
 <body class="sirsa-admin">
 <header>
 <h2>Sirsa Ride — Admin Panel</h2>
@@ -1219,6 +1237,20 @@ $("closeCaptainHistory").addEventListener("click",()=>$("captainHistoryPanel").c
   document.head.appendChild(style);renderRides();renderDrivers();
 })();
 
+</script>
+
+<script id="admin-sidebar-layout-init">
+(function(){
+ const dashboard=document.getElementById("dashboard");
+ const nav=dashboard&&dashboard.querySelector(".admin-nav");
+ if(!dashboard||!nav||dashboard.querySelector(".admin-shell"))return;
+ const shell=document.createElement("div");shell.className="admin-shell";
+ const sidebar=document.createElement("aside");sidebar.className="admin-sidebar";sidebar.setAttribute("aria-label","Admin sections");
+ const content=document.createElement("div");content.className="admin-content";
+ dashboard.insertBefore(shell,dashboard.firstChild);
+ shell.append(sidebar,content);sidebar.appendChild(nav);
+ [...dashboard.children].forEach(node=>{if(node!==shell)content.appendChild(node);});
+})();
 </script>
 </body>
 </html>
