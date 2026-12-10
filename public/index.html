@@ -539,6 +539,14 @@ body,.customer-home{background:var(--sr-bg);color:var(--sr-ink)}
 #bookingCard #bookBtn{min-height:53px;background:var(--sr-yellow)!important;color:#111827!important;border-radius:14px!important;font-weight:950!important;box-shadow:0 5px 14px #d7b00030!important}
 @media(max-width:380px){.home-sheet{padding-left:10px;padding-right:10px}.sr-category-row{gap:5px}.sr-category-row small{font-size:8px}.place-photo{height:65px}.sr-route-map-card{height:195px}}
 
+
+/* Explicitly hide the name/mobile labels and OTP note while retaining fields for booking logic */
+#bookingCard label:has(+ #customerName),
+#bookingCard label:has(+ #customerPhone),
+#bookingCard #customerName,
+#bookingCard #customerPhone,
+#bookingCard #customerPhone + p[aria-live="polite"]{display:none!important}
+
 </style>
 <link rel="stylesheet" href="/theme.css">
 
