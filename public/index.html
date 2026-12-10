@@ -2175,6 +2175,32 @@ async function sendCustomerOtp(){
   $("authMessage").className="auth-message success";$("authMessage").textContent="OTP भेज दिया गया है। SMS में आया code दर्ज करें।";
  }catch(error){
   if(firebaseRecaptcha){try{firebaseRecaptcha.clear();}catch(e){}firebaseRecaptcha=null;}
+  if(error&&error.code==="auth/billing-not-enabled"){
+   $("otpPanel").classList.add("hidden");
+   const profile={customerId:"SR-"+Math.random().toString(36).slice(2,8).toUpperCase(),name,phone};
+   try{
+    if(signup){localStorage.setItem(CUSTOMER_PROFILE_KEY,JSON.stringify(profile));}
+    else{
+     const existing=JSON.parse(localStorage.getItem(CUSTOMER_PROFILE_KEY)||"null");
+     if(!existing||normalizeCustomerPhone(existing.phone)!==phone){
+      $("authMessage").className="auth-message error";
+      $("authMessage").textContent="Firebase SMS Billing बंद है। इस device पर अकाउंट नहीं मिला; पहले Sign Up करें।";
+      $("authFoot").textContent="OTP Login के लिए Firebase Billing enable करना होगा।";
+      return;
+     }
+     profile.customerId=existing.customerId||profile.customerId;
+     profile.name=existing.name||name;
+    }
+    $("authMessage").className="auth-message success";
+    $("authMessage").textContent="अभी OTP उपलब्ध नहीं है। Device Login जारी है; मोबाइल नंबर verified नहीं है।";
+    $("authFoot").textContent="अस्थायी Device Login सक्रिय है। Referral Wallet और OTP-verified सुविधाएँ बंद रहेंगी।";
+    showCustomerApp(profile);
+   }catch(storageError){
+    $("authMessage").className="auth-message error";
+    $("authMessage").textContent="Device profile सेव नहीं हो पाया। दोबारा कोशिश करें।";
+   }
+   return;
+  }
   $("authMessage").className="auth-message error";$("authMessage").textContent=error.message||"OTP भेजा नहीं जा सका।";
  }
 }
