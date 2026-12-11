@@ -653,6 +653,149 @@
       "gps_note": "Decoded from map Plus Code FM25+H7V; listing may refer to same campus as Government Model Sanskriti School; verify campus identity and entrance before production",
       "source": "Google Maps listing Plus Code",
       "duplicate_review_required": true
+    },
+    {
+      "name": "Aziz Pratap Khosa Stadium",
+      "category": "sports_stadium",
+      "address": "Nohar Road, Ellenabad",
+      "latitude": null,
+      "longitude": null,
+      "plus_code": "CMQ5+6RW",
+      "keywords": [
+        "अजीज प्रताप खोसा स्टेडियम",
+        "खोसा स्टेडियम",
+        "Aziz Pratap Khosa Stadium",
+        "Aziz Pratap Stadium Ellenabad",
+        "Khosa Stadium",
+        "Nohar Road Stadium",
+        "खोसा खेल मैदान",
+        "स्टेडियम ऐलनाबाद",
+        "खेल मैदान"
+      ],
+      "gps_status": "plus_code_provided_not_decoded",
+      "gps_note": "User-provided short Plus Code CMQ5+6RW; exact coordinates pending full-code decoding or field pin",
+      "source": "User-provided location and Plus Code"
+    },
+    {
+      "name": "Satluj Sports Complex",
+      "category": "sports_complex",
+      "address": "Mamera, Ellenabad",
+      "latitude": null,
+      "longitude": null,
+      "plus_code": "CMPG+QH",
+      "keywords": [
+        "सतलुज स्पोर्ट्स कॉम्प्लेक्स",
+        "सतलुज खेल परिसर",
+        "Satluj Sports Complex",
+        "Satluj Sports Complex Ellenabad",
+        "Mamera Sports Complex",
+        "Mamera खेल मैदान",
+        "खेल परिसर",
+        "खेल मैदान"
+      ],
+      "gps_status": "short_plus_code_needs_locality",
+      "gps_note": "User-provided short Plus Code CMPG+QH; confirm full Plus Code and exact pin",
+      "source": "User-provided location and Plus Code"
+    },
+    {
+      "name": "Ellenabad Cricket Ground",
+      "category": "cricket_ground",
+      "address": "Ward 5, Ellenabad",
+      "latitude": 29.4590787,
+      "longitude": 74.6718816,
+      "plus_code": "FM5C+JQJ",
+      "keywords": [
+        "ऐलनाबाद क्रिकेट ग्राउंड",
+        "क्रिकेट मैदान",
+        "क्रिकेट ग्राउंड वार्ड 5",
+        "Ellenabad Cricket Ground",
+        "Ellenabad Cricket Stadium",
+        "Cricket Ground Ward 5",
+        "Ward 5 Cricket Ground",
+        "क्रिकेट स्टेडियम",
+        "क्रिकेट खेल मैदान"
+      ],
+      "gps_status": "published_coordinates",
+      "gps_note": "Coordinates and Ward No.5 address published for this Plus Code; field verification recommended",
+      "source": "CricketGround.in venue listing"
+    },
+    {
+      "name": "The Skyland Cricket Academy and Stadium - Ellenabad",
+      "category": "cricket_academy_stadium",
+      "address": "Sir Chhotu Ram Jaat College Campus, Ellenabad-Dabwali Road",
+      "latitude": null,
+      "longitude": null,
+      "keywords": [
+        "द स्काईलैंड क्रिकेट अकादमी",
+        "स्काईलैंड क्रिकेट स्टेडियम",
+        "Skyland Cricket Academy",
+        "The Skyland Cricket Academy and Stadium - Ellenabad",
+        "Skyland Cricket Stadium Ellenabad",
+        "Farmer Sports Club",
+        "Sir Chhotu Ram Jaat College Cricket Ground",
+        "स्काईलैंड क्रिकेट मैदान",
+        "क्रिकेट अकादमी"
+      ],
+      "gps_status": "campus_address_only",
+      "gps_note": "Campus address supported by public listing; exact gate/ground pin not confirmed",
+      "source": "User-provided campus detail; Tripadvisor listing for campus address"
+    },
+    {
+      "name": "Sports Stadium, Mithanpura",
+      "category": "sports_stadium",
+      "address": "Mithanpura",
+      "latitude": null,
+      "longitude": null,
+      "keywords": [
+        "मिथनपुरा खेल स्टेडियम",
+        "मिथनपुरा स्टेडियम",
+        "Sports Stadium Mithanpura",
+        "Mithanpura Sports Ground",
+        "Mithanpura Stadium",
+        "मिथनपुरा खेल मैदान",
+        "खेल मैदान मिथनपुरा"
+      ],
+      "gps_status": "gps_pending",
+      "gps_note": "Village/locality supplied; exact coordinates and entrance pin required",
+      "source": "User-provided location"
+    },
+    {
+      "name": "Cricket Stadium Poharka",
+      "category": "cricket_stadium",
+      "address": "Poharka, Sirsa district, Haryana",
+      "latitude": null,
+      "longitude": null,
+      "keywords": [
+        "पोहड़का क्रिकेट स्टेडियम",
+        "पोहर्का क्रिकेट मैदान",
+        "Cricket Stadium Poharka",
+        "Poharka Cricket Ground",
+        "Poharka Stadium",
+        "क्रिकेट मैदान पोहड़का",
+        "पोहड़का खेल मैदान"
+      ],
+      "gps_status": "gps_pending",
+      "gps_note": "Exact ground coordinates and entrance pin required",
+      "source": "User-provided location"
+    },
+    {
+      "name": "Shaheed Bhagat Singh Stadium Mirzapur",
+      "category": "sports_stadium",
+      "address": "Mirzapur, Sirsa district, Haryana",
+      "latitude": null,
+      "longitude": null,
+      "keywords": [
+        "शहीद भगत सिंह स्टेडियम मिर्जापुर",
+        "भगत सिंह स्टेडियम",
+        "Mirzapur Stadium",
+        "Shaheed Bhagat Singh Stadium Mirzapur",
+        "Bhagat Singh Sports Ground Mirzapur",
+        "मिर्जापुर खेल मैदान",
+        "मिर्जापुर स्टेडियम"
+      ],
+      "gps_status": "gps_pending",
+      "gps_note": "Exact ground coordinates and entrance pin required",
+      "source": "User-provided location"
     }
   ]
 }
