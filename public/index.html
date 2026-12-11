@@ -242,8 +242,6 @@ body{background:#edf2f8}
 #bookingCard .pickup-auto-copy .muted{font-size:11px;color:#61738d;line-height:1.45}
 #bookingCard #currentLocationBtn{display:inline-flex!important;width:auto!important;align-items:center;justify-content:center;margin-top:9px!important;padding:9px 12px;border:1px solid #d5e3f7;border-radius:11px;background:#f5f8fd;color:#1a5eb9;font-size:11px}
 #bookingCard #pickupAdvancedControls{display:block!important;margin-top:8px}
-#bookingCard #pickupAdvancedControls #togglePickupMapBtn{display:none}
-#bookingCard #pickupMapPanel{display:none!important}
 #bookingCard #dropoff{height:55px;padding:0 15px;border:1.5px solid #cbd8e9;border-radius:15px;background:#fff;color:#15243a;font-size:14px;font-weight:650;box-shadow:0 3px 12px #142d4d08}
 #bookingCard #dropoff:focus{border-color:#1769e8;box-shadow:0 0 0 4px #1769e817}
 #bookingCard #dropoff::placeholder{color:#9aa8bb;font-weight:450}
@@ -2405,8 +2403,6 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #bookingCard .sr-step-two #bookBtn{position:static;margin-top:14px}
 #bookingCard #currentLocationBtn{border:1px solid #dce4ef;background:#f8fafc;color:#17243b;box-shadow:none}
 #bookingCard #pickupInfo{background:#f8fafc;color:#34435a;border:1px solid #e5eaf2}
-#bookingCard #pickupMapPanel,#bookingCard #togglePickupMapBtn,#bookingCard #toggleDropMapBtn,#bookingCard #dropMapPanel,
-#bookingCard .map-data-attribution{display:none!important}
 #bookingCard #dropoffInfo{margin-top:7px}
 #bookingCard .sr-back-step{width:100%;margin:0 0 12px;padding:10px;border:1px solid #e2e8f0;border-radius:11px;background:#fff;color:#34435a;font-weight:750}
 
@@ -2487,10 +2483,15 @@ button:disabled{opacity:.58;cursor:not-allowed}
  if(pickup){stepOne.appendChild(pickup);const sug=document.getElementById("pickupSuggestions");if(sug)stepOne.appendChild(sug);}
  const pickupInfo=document.getElementById("pickupInfo");if(pickupInfo)stepOne.appendChild(pickupInfo);
  const gps=document.getElementById("currentLocationBtn");if(gps)stepOne.appendChild(gps);
+ const pickupMapControls=document.getElementById("pickupAdvancedControls");
+ if(pickupMapControls)stepOne.appendChild(pickupMapControls);
  if(dropLabel)stepOne.appendChild(dropLabel);
  const drop=document.getElementById("dropoff");
  if(drop){stepOne.appendChild(drop);const sug=document.getElementById("dropSuggestions");if(sug)stepOne.appendChild(sug);}
+ const dropMapToggle=document.getElementById("toggleDropMapBtn");if(dropMapToggle)stepOne.appendChild(dropMapToggle);
+ const dropMapPanel=document.getElementById("dropMapPanel");if(dropMapPanel)stepOne.appendChild(dropMapPanel);
  if(dropInfo)stepOne.appendChild(dropInfo);
+ const mapAttribution=card.querySelector(".map-data-attribution");if(mapAttribution)stepOne.appendChild(mapAttribution);
  if(confirm)stepOne.appendChild(confirm);
  stepOne.appendChild(continueBtn);
  // Required customer details remain in the form and are retained for booking.
@@ -2543,10 +2544,25 @@ button:disabled{opacity:.58;cursor:not-allowed}
  if(rateNote)rateNote.textContent="अपनी सवारी चुनें — कुल किराया";
  const head=card.querySelector(".booking-screen-head");
  if(head){head.querySelector("strong").textContent="SIRSA RIDE";head.querySelector("small").textContent="अपनी सवारी • अपना शहर • अपना ऐप";}
+ // Show both interactive maps on the location step. Initialize only after the booking screen is visible.
+ const pickupPanel=document.getElementById("pickupMapPanel");
+ const dropPanel=document.getElementById("dropMapPanel");
+ const pickupMapToggle=document.getElementById("togglePickupMapBtn");
+ const dropMapToggle=document.getElementById("toggleDropMapBtn");
+ [pickupPanel,dropPanel].forEach(panel=>panel&&panel.classList.remove("hidden"));
+ if(pickupMapToggle)pickupMapToggle.textContent="✕ Pickup Map बंद करें";
+ if(dropMapToggle)dropMapToggle.textContent="✕ Drop Map बंद करें";
+ function refreshBookingMaps(){
+   if(card.classList.contains("hidden"))return;
+   if(typeof setupPickupMap==="function")setupPickupMap();
+   if(typeof setupDropMap==="function")setupDropMap();
+   window.setTimeout(()=>{if(pickupMap)pickupMap.invalidateSize();if(dropoffMap)dropoffMap.invalidateSize();},180);
+ }
  // Request GPS automatically when the customer opens the booking tab; button remains available for retry.
  document.querySelectorAll('[data-nav="booking"],.home-book').forEach(el=>el.addEventListener("click",()=>{
-   window.setTimeout(()=>{if(!card.classList.contains("hidden")&&typeof requestPickupGPS==="function"&&!window.pickupCoords)requestPickupGPS(true);},450);
+   window.setTimeout(()=>{refreshBookingMaps();if(!card.classList.contains("hidden")&&typeof requestPickupGPS==="function"&&!window.pickupCoords)requestPickupGPS(true);},450);
  }));
+ window.setTimeout(refreshBookingMaps,300);
 })();
 </script>
 <script>(function(){const btn=document.getElementById("srWebBook");if(btn)btn.addEventListener("click",function(){const p=document.getElementById("srWebPickup"),d=document.getElementById("srWebDrop"),ap=document.getElementById("pickup"),ad=document.getElementById("dropoff");if(ap&&p&&p.value.trim()&&p.value.trim()!=="Current Location"){ap.value=p.value.trim();ap.dispatchEvent(new Event("input",{bubbles:true}));}if(ad&&d&&d.value.trim()){ad.value=d.value.trim();ad.dispatchEvent(new Event("input",{bubbles:true}));}const open=document.querySelector('[data-open="booking"]');if(open)open.click();});})();</script>
