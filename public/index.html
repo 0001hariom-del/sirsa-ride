@@ -984,7 +984,11 @@ function localTokenClose(a,b){
 function localPlaceMatchScore(query,place){
  const ignored=new Set(["ellenabad","ellnabad","sirsa","haryana","india","125102","near","at","in","the","of","ka","ki","ke","mein","me","par","wala","wali","वाला","वाली","में","का","की","के","पर"]);
  const queryTokens=normalizeLocalPlaceText(query).split(" ").filter(t=>t&&!ignored.has(t));
- if(!queryTokens.length)return 0;
+ // A city-only query such as "Ellenabad" should list the saved, GPS-pinned
+ // places instead of falling through to an external geocoder.
+ if(!queryTokens.length){
+  return place.latitude!==null&&place.latitude!==undefined&&place.longitude!==null&&place.longitude!==undefined?1:0;
+ }
  const searchable=normalizeLocalPlaceText([place.name,place.category,place.address||"",...(place.keywords||[])].join(" "));
  const targetTokens=searchable.split(" ").filter(Boolean);
  let score=0;
@@ -1001,7 +1005,7 @@ async function getEllenabadLocalPlaceResults(raw,lat,lon,currentSeq){
  const q=normalizeLocalPlaceText(raw);
  if(!q)return [];
  try{
-  if(!ellenabadPlacesPromise)ellenabadPlacesPromise=fetch("/data/ellenabad-places.json",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("Local places unavailable");return r.json();});
+  if(!ellenabadPlacesPromise)ellenabadPlacesPromise=fetch("/data/ellenabad-places.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Local places unavailable");return r.json();});
   const data=await ellenabadPlacesPromise;
   const matched=(data.places||[]).map(place=>({place,score:localPlaceMatchScore(q,place)})).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,8).map(item=>item.place);
   const output=[];
