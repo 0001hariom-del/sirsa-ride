@@ -524,6 +524,135 @@
         "विकास आयुर्वेदिक दवाखाना",
         "विकास आयुर्वेद केंद्र"
       ]
+    },
+    {
+      "name": "Government Model Sanskriti Senior Secondary School Ellenabad",
+      "category": "school",
+      "address": "Ward 9, Old Hanumangarh Road, near Devi Lal Chowk",
+      "latitude": 29.4516637,
+      "longitude": 74.658823,
+      "keywords": [
+        "सरकारी मॉडल संस्कृति स्कूल",
+        "गवर्नमेंट मॉडल स्कूल",
+        "देवी लाल चौक सरकारी स्कूल",
+        "Government Model Sanskriti Senior Secondary School Ellenabad",
+        "GMSSSS Ellenabad",
+        "Government Model Sanskriti School Ellenabad",
+        "Sarkari Model School",
+        "Devi Lal Chowk School",
+        "सरकारी मॉडल स्कूल",
+        "देवी लाल चौक वाला स्कूल",
+        "सरकारी स्कूल ऐलनाबाद"
+      ],
+      "gps_status": "directory_latitude_longitude",
+      "gps_note": "Public directory coordinates; verify entrance on site",
+      "source": "RentechDigital directory; address cross-checked with CBSE SARAS"
+    },
+    {
+      "name": "Akal Academy Ellenabad",
+      "category": "school",
+      "address": "Near Varidha Ashram, Hanumangarh Road",
+      "latitude": 29.4461875,
+      "longitude": 74.660515625,
+      "keywords": [
+        "अकाल अकादमी",
+        "अकाल एकेडमी स्कूल",
+        "वरिधा आश्रम स्कूल",
+        "Akal Academy Ellenabad",
+        "Akal Academy School",
+        "Akal School Hanumangarh Road",
+        "अकाल स्कूल",
+        "अकाल वाला स्कूल"
+      ],
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Decoded from map Plus Code CMW6+F6C; verify entrance on site",
+      "source": "Google Maps listing Plus Code; address cross-checked with CBSE SARAS"
+    },
+    {
+      "name": "Government Girls Senior Secondary School Ellenabad",
+      "category": "girls_senior_secondary_school",
+      "address": "Ellenabad town; listed around Ward 10 / B Block",
+      "latitude": 29.4492875,
+      "longitude": 74.663640625,
+      "keywords": [
+        "सरकारी गर्ल्स स्कूल",
+        "राजकीय कन्या वरिष्ठ माध्यमिक विद्यालय",
+        "लड़कियों का सरकारी स्कूल",
+        "Government Girls Senior Secondary School Ellenabad",
+        "GGSSS Ellenabad",
+        "Government Girls School Ellenabad",
+        "Girls School Ellenabad",
+        "कुड़ियां आला सरकारी स्कूल",
+        "गर्ल्स स्कूल ऐलनाबाद",
+        "सरकारी कन्या स्कूल"
+      ],
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Decoded from map Plus Code CMX7+PF6; verify exact campus pin before production",
+      "source": "Google Maps listing Plus Code"
+    },
+    {
+      "name": "Nav Jyoti Senior Secondary School Ellenabad",
+      "category": "school",
+      "address": "Ward 2, Dabwali Road; behind Gurudwara",
+      "latitude": 29.4544625,
+      "longitude": 74.661265625,
+      "keywords": [
+        "नव ज्योति स्कूल",
+        "नवज्योति सीनियर सेकेंडरी स्कूल",
+        "Nav Jyoti Senior Secondary School Ellenabad",
+        "Nav Jyoti School",
+        "Nav Jyoti School Ellenabad",
+        "Navjyoti School",
+        "नव ज्योति स्कूल",
+        "नवज्योति स्कूळ"
+      ],
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Decoded from map Plus Code FM36+QGJ; verify exact campus pin before production",
+      "source": "Google Maps listing Plus Code"
+    },
+    {
+      "name": "Sir Chhotu Ram Jat College of Education",
+      "category": "college",
+      "address": "Thobria Road, near Shaheed Udham Singh Chowk",
+      "latitude": 29.4673875,
+      "longitude": 74.665015625,
+      "keywords": [
+        "सर छोटूराम जाट कॉलेज",
+        "छोटूराम कॉलेज",
+        "जाट कॉलेज ऐलनाबाद",
+        "Sir Chhotu Ram Jat College of Education",
+        "Chhotu Ram Jat College",
+        "Chhotu Ram College Ellenabad",
+        "Jat College Ellenabad",
+        "छोटूराम कॉलेज",
+        "जाटां आला कॉलेज",
+        "जाट कॉलेज"
+      ],
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Decoded from map Plus Code FM88+X22; verify exact campus pin before production",
+      "source": "Google Maps listing Plus Code"
+    },
+    {
+      "name": "Government Boys School Ellenabad",
+      "category": "government_school",
+      "address": "Government Boys School Road, Ellenabad",
+      "latitude": 29.4514875,
+      "longitude": 74.658171875,
+      "keywords": [
+        "सरकारी बॉयज स्कूल",
+        "सरकारी लड़कों का स्कूल",
+        "गवर्नमेंट स्कूल",
+        "Government Boys School Ellenabad",
+        "Govt Boys School",
+        "Boys School Ellenabad",
+        "बॉयज स्कूल",
+        "सरकारी छोरा स्कूल",
+        "सरकारी स्कूल"
+      ],
+      "gps_status": "plus_code_decoded_possible_duplicate",
+      "gps_note": "Decoded from map Plus Code FM25+H7V; listing may refer to same campus as Government Model Sanskriti School; verify campus identity and entrance before production",
+      "source": "Google Maps listing Plus Code",
+      "duplicate_review_required": true
     }
   ]
 }
