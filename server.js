@@ -2055,7 +2055,7 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
     }
 
     const securityEarnedResult = pool ? await pool.query("SELECT GREATEST(0,COALESCE(SUM(ROUND(fare*0.85)),0)-COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status IN ('pending','paid')),0))::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified')",[req.driverId]) : null;
-    const securityEarned = pool ? Number(securityEarnedResult.rows[0]?.amount||0) : memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const securityEarned = pool ? Number(securityEarnedResult.rows[0]?.amount||0) : Math.max(0,memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0)-memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+Number(w.amount||0),0));
     const depositStatus = driver.parcel_deposit_status==="pending" && securityEarned>=200 ? "earned" : (driver.parcel_deposit_status||"pending");
     res.json({
       ok: true,
