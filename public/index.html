@@ -969,8 +969,16 @@ function setDropoffPoint(lat,lng,reverse=true){
 let ellenabadPlacesPromise=null;
 function normalizeLocalPlaceText(value){
  return String(value||"").normalize("NFKC").toLocaleLowerCase("en-IN")
-  .replace(/[’'".,()_/-]/g," ").replace(/[^\\p{L}\\p{N}\\s]/gu," ")
-  .replace(/\\s+/g," ").trim();
+  .replace(/[’'".,()_/-]/g," ").split(/\s+/).filter(Boolean).join(" ");
+}
+function localTokenClose(a,b){
+ if(a===b)return true;
+ if(a.length>=3&&b.length>=3&&(a.startsWith(b)||b.startsWith(a)||a.includes(b)||b.includes(a)))return true;
+ if(Math.min(a.length,b.length)<5||Math.abs(a.length-b.length)>1)return false;
+ let i=0,j=0,edits=0;
+ while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}edits++;if(edits>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}
+ if(i<a.length||j<b.length)edits++;
+ return edits<=1;
 }
 function localPlaceMatchScore(query,place){
  const ignored=new Set(["ellenabad","ellnabad","sirsa","haryana","india","125102","near","at","in","the","of","ka","ki","ke","mein","me","par","wala","wali","वाला","वाली","में","का","की","के","पर"]);
@@ -980,15 +988,14 @@ function localPlaceMatchScore(query,place){
  const targetTokens=searchable.split(" ").filter(Boolean);
  let score=0;
  for(const token of queryTokens){
-  const exact=targetTokens.some(t=>t===token);
-  const partial=targetTokens.some(t=>t.length>=3&&token.length>=3&&(t.startsWith(token)||token.startsWith(t)||t.includes(token)));
-  if(!exact&&!partial)return 0;
-  score+=exact?3:1;
+  const matches=targetTokens.filter(t=>localTokenClose(t,token));
+  if(!matches.length)return 0;
+  score+=matches.some(t=>t===token)?4:2;
  }
- if(normalizeLocalPlaceText(place.name).includes(normalizeLocalPlaceText(query)))score+=5;
+ const full=normalizeLocalPlaceText(place.name);
+ if(full.includes(normalizeLocalPlaceText(query)))score+=6;
  return score;
 }
-
 async function getEllenabadLocalPlaceResults(raw,lat,lon,currentSeq){
  const q=normalizeLocalPlaceText(raw);
  if(!q)return [];
