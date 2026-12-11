@@ -171,10 +171,10 @@
     },
     {
       "name": "Chaudhary Eye and ENT Hospital",
-      "category": "hospital",
-      "latitude": null,
-      "longitude": null,
-      "address": "Devi Lal Chowk",
+      "category": "eye_ent_hospital",
+      "latitude": 29.452585,
+      "longitude": 74.660795,
+      "address": "Ellenabad town; exact street needs confirmation",
       "keywords": [
         "chaudhary",
         "choudhary",
@@ -198,7 +198,16 @@
         "कान नाक गला अस्पताल",
         "ਅੱਖਾਂ ਦਾ ਹਸਪਤਾਲ",
         "ਅੱਖਾਂ ਵਾਲਾ ਡਾਕਟਰ",
-        "ਕੰਨ ਨੱਕ ਗਲਾ"
+        "ਕੰਨ ਨੱਕ ਗਲਾ",
+        "चौधरी आई एंड ईएनटी अस्पताल",
+        "चौधरी आंखों का अस्पताल",
+        "चौधरी ईएनटी",
+        "Chaudhary Eye and ENT Hospital",
+        "Chaudhary Eye Hospital",
+        "Chaudhary Eye Hospital Ellenabad",
+        "Chaudhary ENT Hospital",
+        "चौधरी आंखां आला हस्पताल",
+        "चौधरी हस्पताल"
       ]
     },
     {
@@ -366,6 +375,154 @@
         "ਗੁਰਦੁਆਰਾ ਸਾਹਿਬ",
         "ਸਿੰਘ ਸਭਾ ਗੁਰਦੁਆਰਾ",
         "ਗੁਰਦੁਆਰਾ ਸਿੰਘ ਸਭਾ"
+      ]
+    },
+    {
+      "name": "Khurana Hospital and Ultrasound Centre",
+      "category": "hospital",
+      "address": "Near Devi Lal Chowk, Main Bazar",
+      "latitude": 29.4521638,
+      "longitude": 74.6621758,
+      "keywords": [
+        "खुराना अस्पताल",
+        "खुराना हॉस्पिटल",
+        "खुराना अल्ट्रासाउंड सेंटर",
+        "Khurana Hospital and Ultrasound Centre",
+        "Khurana Hospital",
+        "Khurana Ultrasound Centre",
+        "Khurana Hospital Ellenabad",
+        "Khurana Aspatal",
+        "Khurana Ultrasound",
+        "खुराना हस्पताल",
+        "खुराना दा अस्पताल",
+        "खुराना अल्ट्रासाउंड"
+      ]
+    },
+    {
+      "name": "Dr Madan Jain Hospital",
+      "category": "hospital",
+      "address": "Ward 2, Ellenabad",
+      "latitude": 29.4527126,
+      "longitude": 74.6603333,
+      "keywords": [
+        "डॉ मदन जैन अस्पताल",
+        "जैन अस्पताल",
+        "मदन जैन हॉस्पिटल",
+        "Dr Madan Jain Hospital",
+        "Madan Jain Hospital",
+        "Jain Hospital Ellenabad",
+        "Madan Jain Hospital",
+        "Jain Aspatal Ellenabad",
+        "Dr Madan Jain",
+        "मदन जैन हस्पताल",
+        "जैन दा अस्पताल",
+        "जैन अस्पताल"
+      ]
+    },
+    {
+      "name": "HK Gilhotra Clinic",
+      "category": "clinic",
+      "address": "Ellenabad town; exact street needs confirmation",
+      "latitude": 29.449659,
+      "longitude": 74.661848,
+      "keywords": [
+        "एच के गिल्होत्रा क्लिनिक",
+        "गिल्होत्रा क्लिनिक",
+        "HK Gilhotra Clinic",
+        "H K Gilhotra Clinic",
+        "Gilhotra Clinic Ellenabad",
+        "HK Clinic",
+        "गिल्होत्रा क्लिनिक",
+        "गिल्होत्रा दवाखाना"
+      ]
+    },
+    {
+      "name": "Dr Shashi Gupta Hospital",
+      "category": "hospital",
+      "address": "Ellenabad town; exact street needs confirmation",
+      "latitude": 29.4525765,
+      "longitude": 74.659553,
+      "keywords": [
+        "डॉ शशि गुप्ता अस्पताल",
+        "शशि गुप्ता हॉस्पिटल",
+        "Dr Shashi Gupta Hospital",
+        "Shashi Gupta Hospital",
+        "Shashi Gupta Hospital Ellenabad",
+        "Dr Shashi Gupta Aspatal",
+        "शशि गुप्ता हस्पताल",
+        "डॉ शशि गुप्ता दवाखाना"
+      ]
+    },
+    {
+      "name": "Animal Hospital Ellenabad",
+      "category": "veterinary_hospital",
+      "address": "Near Government Veterinary Hospital area; exact entrance needs confirmation",
+      "latitude": 29.4495976,
+      "longitude": 74.6641832,
+      "keywords": [
+        "पशु अस्पताल",
+        "पशु चिकित्सालय",
+        "सरकारी पशु अस्पताल",
+        "Animal Hospital Ellenabad",
+        "Veterinary Hospital Ellenabad",
+        "Pashu Aspatal",
+        "Janwaron ka Hospital",
+        "Animal Hospital",
+        "पशुआं आला हस्पताल",
+        "पशु हस्पताल",
+        "पशु डॉक्टर"
+      ]
+    },
+    {
+      "name": "Shree Balaji Dental Care",
+      "category": "dental_clinic",
+      "address": "Ellenabad town; exact street needs confirmation",
+      "latitude": 29.4568364,
+      "longitude": 74.6622977,
+      "keywords": [
+        "श्री बालाजी डेंटल केयर",
+        "बालाजी दांतों का अस्पताल",
+        "बालाजी डेंटल क्लिनिक",
+        "Shree Balaji Dental Care",
+        "Balaji Dental Clinic",
+        "Balaji Dental Care Ellenabad",
+        "Balaji Dentist",
+        "बालाजी दांतां आला डॉक्टर",
+        "बालाजी डेंटल हस्पताल"
+      ]
+    },
+    {
+      "name": "Chandora Dental Hospital",
+      "category": "dental_hospital",
+      "address": "Ellenabad town; exact street needs confirmation",
+      "latitude": 29.4573398,
+      "longitude": 74.6621411,
+      "keywords": [
+        "चंदोरा डेंटल अस्पताल",
+        "चंदोरा दांतों का अस्पताल",
+        "Chandora Dental Hospital",
+        "Chandora Dental Clinic",
+        "Chandora Dental Hospital Ellenabad",
+        "Chandora Dentist",
+        "चंदोरा दांतां आला हस्पताल",
+        "चंदोरा डेंटल हस्पताल"
+      ]
+    },
+    {
+      "name": "Vikas Ayurvedic Clinic",
+      "category": "ayurvedic_clinic",
+      "address": "Ellenabad town; exact street needs confirmation",
+      "latitude": 29.4576414,
+      "longitude": 74.6621405,
+      "keywords": [
+        "विकास आयुर्वेदिक क्लिनिक",
+        "विकास आयुर्वेद केंद्र",
+        "Vikas Ayurvedic Clinic",
+        "Vikas Ayurveda Centre",
+        "Vikas Ayurvedic Clinic Ellenabad",
+        "Vikas Ayurveda",
+        "विकास आयुर्वेदिक दवाखाना",
+        "विकास आयुर्वेद केंद्र"
       ]
     }
   ]
