@@ -1037,9 +1037,9 @@ async function geocodeAddress(query,seq,isPickup){
  const activeArea=currentBookingServiceArea();
  const localResults=await getEllenabadLocalPlaceResults(raw,lat,lon,currentSeq);
  if(!currentSeq())return null;
- // Drop searches use the built-in Ellenabad directory as the primary source.
- // Return its GPS-pinned matches directly; external geocoders are not required.
- if(!isPickup&&Array.isArray(localResults)&&localResults.length){
+ // Pickup and Drop searches both use the built-in Ellenabad directory first.
+ // GPS-pinned saved places are returned directly without depending on external geocoders.
+ if(Array.isArray(localResults)&&localResults.length){
   return localResults.slice(0,12);
  }
  const params=new URLSearchParams({q:raw,lat:String(lat),lon:String(lon)});
