@@ -314,3 +314,12 @@ test('captain navigation renders turn-by-turn instructions returned by the routi
   assert.ok(driver.includes('route.instructions.slice(0,12)'));
   assert.ok(driver.includes('captain-turns'));
 });
+
+
+test('Ellenabad hybrid autocomplete combines the built-in GPS directory with online results', () => {
+  assert.ok(customer.includes('getEllenabadLocalPlaceResults(raw,lat,lon,currentSeq)'));
+  assert.ok(customer.includes('const results=[...(localResults||[]),...(data.results||[])'));
+  assert.ok(customer.includes('const lat=Number(center?.latitude??29.4520),lon=Number(center?.longitude??74.6610)'));
+  assert.ok(customer.includes('A local hit must not hide other useful online matches.'));
+  assert.ok(!customer.includes('return localResults.slice(0,12)'));
+});
