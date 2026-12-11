@@ -26,7 +26,7 @@ let memoryRides = [];
 let memoryDrivers = [];
 let memoryWithdrawals = [];
 let memorySupportTickets = [];
-let memoryAppSettings = { bike_enabled:true, auto_enabled:true, parcel_enabled:true, base_fare:0, per_km_fare:10, bike_per_km_fare:10, auto_per_km_fare:12, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
+let memoryAppSettings = { bike_enabled:true, auto_enabled:true, parcel_enabled:true, base_fare:0, per_km_fare:10, bike_per_km_fare:10, auto_per_km_fare:12, intercity_bike_per_km_fare:10, intercity_auto_per_km_fare:12, platform_commission_percent:15, service_areas:["Sirsa","Ellenabad"] };
 const memoryRideTokens = new Map();
 const memoryRideRatings = new Map();
 
@@ -438,7 +438,7 @@ async function initDb() {
   await pool.query("ALTER TABLE rides ALTER COLUMN fare SET DEFAULT 0");
   await pool.query("UPDATE app_settings SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{base_fare}','0'::jsonb,true),updated_at=NOW() WHERE id=1 AND COALESCE(settings->>'base_fare','0') <> '0'");
   await pool.query(`INSERT INTO app_settings (id,settings) VALUES (1,$1::jsonb) ON CONFLICT (id) DO NOTHING`,[JSON.stringify(memoryAppSettings)]);
-  await pool.query(`UPDATE app_settings SET settings=(CASE WHEN settings ? 'bike_per_km_fare' THEN settings ELSE settings || '{"bike_per_km_fare":10}'::jsonb END) || (CASE WHEN settings ? 'auto_per_km_fare' THEN '{}'::jsonb ELSE '{"auto_per_km_fare":12}'::jsonb END) || (CASE WHEN settings ? 'auto_enabled' THEN '{}'::jsonb ELSE '{"auto_enabled":true}'::jsonb END) WHERE id=1`);
+  await pool.query(`UPDATE app_settings SET settings=(CASE WHEN settings ? 'bike_per_km_fare' THEN settings ELSE settings || '{"bike_per_km_fare":10}'::jsonb END) || (CASE WHEN settings ? 'auto_per_km_fare' THEN '{}'::jsonb ELSE '{"auto_per_km_fare":12}'::jsonb END) || (CASE WHEN settings ? 'auto_enabled' THEN '{}'::jsonb ELSE '{"auto_enabled":true}'::jsonb END) || (CASE WHEN settings ? 'intercity_bike_per_km_fare' THEN '{}'::jsonb ELSE '{"intercity_bike_per_km_fare":10}'::jsonb END) || (CASE WHEN settings ? 'intercity_auto_per_km_fare' THEN '{}'::jsonb ELSE '{"intercity_auto_per_km_fare":12}'::jsonb END) WHERE id=1`);
 
   // Referral reporting and non-cash customer wallet audit tables.
   await pool.query(`CREATE TABLE IF NOT EXISTS referral_claims (
@@ -1343,7 +1343,7 @@ app.get("/api/public/firebase-config",(_req,res)=>{
   } catch(_error) { return res.json({enabled:false}); }
 });
 app.get("/api/public/settings",async(_req,res)=>{
-  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,auto_enabled:x.auto_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.bike_per_km_fare??10),bike_per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),auto_per_km_fare:Number(x.auto_per_km_fare??12),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
+  try{const x=await readAppSettings();return res.json({bike_enabled:x.bike_enabled!==false,auto_enabled:x.auto_enabled!==false,parcel_enabled:x.parcel_enabled!==false,base_fare:0,per_km_fare:Number(x.bike_per_km_fare??10),bike_per_km_fare:Number(x.bike_per_km_fare??x.per_km_fare??10),auto_per_km_fare:Number(x.auto_per_km_fare??12),intercity_bike_per_km_fare:Number(x.intercity_bike_per_km_fare??x.bike_per_km_fare??10),intercity_auto_per_km_fare:Number(x.intercity_auto_per_km_fare??x.auto_per_km_fare??12),service_areas:x.service_areas||["Sirsa","Ellenabad"]});}
   catch(error){console.error(error);return res.status(500).json({error:"Service settings unavailable"});}
 });
 function transliterateHindiToLatin(input){
@@ -1680,7 +1680,7 @@ app.patch("/api/admin/settings",requireAdmin,async(req,res)=>{
   if(body.bike_enabled!==undefined){if(typeof body.bike_enabled!=="boolean")return res.status(400).json({error:"Bike service setting invalid"});next.bike_enabled=body.bike_enabled;}
   if(body.auto_enabled!==undefined){if(typeof body.auto_enabled!=="boolean")return res.status(400).json({error:"Auto service setting invalid"});next.auto_enabled=body.auto_enabled;}
   if(body.parcel_enabled!==undefined){if(typeof body.parcel_enabled!=="boolean")return res.status(400).json({error:"Parcel service setting invalid"});next.parcel_enabled=body.parcel_enabled;}
-  for(const key of ["base_fare","per_km_fare","bike_per_km_fare","auto_per_km_fare"]){
+  for(const key of ["base_fare","per_km_fare","bike_per_km_fare","auto_per_km_fare","intercity_bike_per_km_fare","intercity_auto_per_km_fare"]){
     if(body[key]!==undefined){const n=Number(body[key]);if(!Number.isFinite(n)||n<0||n>10000)return res.status(400).json({error:"Fare 0 से 10000 के बीच रखें।"});next[key]=Math.round(n);}
   }
   if(body.platform_commission_percent!==undefined&&Number(body.platform_commission_percent)!==15)return res.status(400).json({error:"Platform commission अभी 15% पर निर्धारित है।"});
@@ -2866,7 +2866,7 @@ app.post("/api/rides", async (req, res) => {
     catch(routeError){console.error("Booking route unavailable:",routeError);return res.status(400).json({error:"इस Pickup और Drop के बीच सड़क का भरोसेमंद Route नहीं मिल पाया। Pin को सड़क के पास चुनें और दोबारा कोशिश करें।"});}
     const distanceMeters=selectedRoute.distance_m;
     const routeDistanceKm=distanceMeters/1000;
-    const fareRate = ["ride","intercity"].includes(serviceType) ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
+    const fareRate = serviceType === "intercity" ? Number(rideVehicleType === "auto" ? (activeSettings.intercity_auto_per_km_fare ?? activeSettings.auto_per_km_fare ?? 12) : (activeSettings.intercity_bike_per_km_fare ?? activeSettings.bike_per_km_fare ?? 10)) : serviceType === "ride" ? Number(rideVehicleType === "auto" ? (activeSettings.auto_per_km_fare ?? 12) : (activeSettings.bike_per_km_fare ?? 10)) : Number(activeSettings.per_km_fare ?? 10);
     const oneWayFare = Math.max(1, Math.ceil(routeDistanceKm)) * fareRate;
     const calculatedFare = oneWayFare * (serviceType === "intercity" && intercityTripType === "round_trip" ? 2 : 1);
     const customerAccessToken = crypto.randomBytes(32).toString("base64url");
