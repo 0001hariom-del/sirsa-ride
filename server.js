@@ -288,8 +288,8 @@ async function initDb() {
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS kyc_note TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_amount INTEGER NOT NULL DEFAULT 200");
   await pool.query("ALTER TABLE drivers ALTER COLUMN parcel_deposit_amount SET DEFAULT 200");
-  await pool.query("UPDATE drivers SET parcel_deposit_amount=200 WHERE parcel_deposit_status='pending'");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_status TEXT NOT NULL DEFAULT 'pending'");
+  await pool.query("UPDATE drivers SET parcel_deposit_amount=200 WHERE parcel_deposit_status='pending'");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_reference TEXT");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_verified_at TIMESTAMPTZ");
   await pool.query("ALTER TABLE drivers ADD COLUMN IF NOT EXISTS parcel_deposit_hold_note TEXT");
@@ -575,7 +575,10 @@ async function allDrivers() {
     return result.rows;
   }
 
-  return memoryDrivers.map(({ pin_hash, pin_salt, ...driver }) => driver);
+  return memoryDrivers.map(({ pin_hash, pin_salt, ...driver }) => {
+    const earned=memoryRides.filter(r=>String(r.driver_id)===String(driver.id)&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    return {...driver,parcel_deposit_amount:Number(driver.parcel_deposit_amount||200),parcel_deposit_status:driver.parcel_deposit_status==="pending"&&earned>=200?"earned":(driver.parcel_deposit_status||"pending"),parcel_security_earned:earned};
+  });
 }
 
 async function getDriver(id) {
@@ -1823,7 +1826,7 @@ app.patch("/api/admin/drivers/:id/parcel-deposit", requireAdmin, async (req, res
     if(action==="hold"){if(d.parcel_deposit_status!=="verified")return res.status(409).json({error:"Only verified deposit can be put on hold."});d.parcel_deposit_status="on_hold";d.parcel_deposit_hold_note=note;}
     if(action==="refund"){const earnedForSecurity=memoryRides.filter(r=>String(r.driver_id)===String(d.id)&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
       if(!["verified","on_hold"].includes(d.parcel_deposit_status)&&!(d.parcel_deposit_status==="pending"&&earnedForSecurity>=200))return res.status(409).json({error:"Refund only after the ₹200 security deposit is fully secured."});d.parcel_deposit_status="refunded";d.parcel_deposit_refund_reference=reference;d.parcel_deposit_refunded_at=new Date().toISOString();}
-    return res.json({ok:true,deposit:{id:d.id,parcel_deposit_amount:2000,parcel_deposit_status:d.parcel_deposit_status}});
+    return res.json({ok:true,deposit:{id:d.id,parcel_deposit_amount:200,parcel_deposit_status:d.parcel_deposit_status}});
   }catch(error){console.error(error);return res.status(500).json({error:"Parcel deposit update failed"});}
 });
 
