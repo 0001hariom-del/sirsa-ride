@@ -316,8 +316,22 @@ tbody tr:hover td{background:#10313a!important}
  <button type="button" data-admin-view="sos">🚨 SOS Alerts</button>
  <button type="button" data-admin-view="referrals">🎁 Referrals</button>
  <button type="button" data-admin-view="settings">⚙️ Settings</button>
+ <button type="button" data-admin-view="locations">📍 Location Manager</button>
 </nav>
 
+<div class="panel admin-panel hidden" data-admin-panel="locations" style="margin-top:20px">
+<div class="section-title"><div><h2>📍 Location Manager</h2><p class="small-text">यहाँ Save की गई location सीधे PostgreSQL database में जाएगी और Customer Pickup / Drop Search में मिलेगी।</p></div><button type="button" class="secondary" id="refreshSavedLocationsBtn">Refresh Locations</button></div>
+<form id="savedLocationForm"><div class="driver-form">
+<div><label for="savedLocationName">Location का नाम *</label><input id="savedLocationName" maxlength="180" placeholder="Ellenabad Bus Stand" required></div>
+<div><label for="savedLocationCategory">Category *</label><select id="savedLocationCategory" required><option value="">Category चुनें</option><option>Bus Stand</option><option>Hospital</option><option>Clinic</option><option>School</option><option>College</option><option>Coaching</option><option>Market</option><option>Mandir</option><option>Masjid</option><option>Gurudwara</option><option>Bank</option><option>ATM</option><option>Park</option><option>Railway Station</option><option>Government Office</option><option>Petrol Pump</option><option>Restaurant</option><option>Other</option></select></div>
+<div><label for="savedLocationArea">Area *</label><select id="savedLocationArea" required><option value="ellenabad">Ellenabad</option><option value="sirsa">Sirsa</option></select></div></div>
+<label for="savedLocationAddress">पूरा पता / Landmark *</label><input id="savedLocationAddress" maxlength="500" required>
+<label for="savedLocationMapsLink">Google Maps Link (optional)</label><input id="savedLocationMapsLink" type="url" placeholder="Google Maps share link paste करें">
+<div class="driver-form"><div><label for="savedLocationLat">Latitude *</label><input id="savedLocationLat" type="number" min="-90" max="90" step="any" required></div><div><label for="savedLocationLon">Longitude *</label><input id="savedLocationLon" type="number" min="-180" max="180" step="any" required></div></div>
+<label for="savedLocationKeywords">Search Keywords (Hindi / English / Hinglish / Bagri)</label><input id="savedLocationKeywords" maxlength="800" placeholder="बस स्टैंड, bus stand, bus adda, बस अड्डा">
+<p class="small-text">Link में GPS coordinates उपलब्ध होंगे तो अपने आप भरेंगे। Save से पहले pin verify करें।</p><button type="submit" class="success" id="saveSavedLocationBtn">Save Location to Database</button><p id="savedLocationMessage" class="form-message" aria-live="polite"></p></form>
+<h3 style="margin-top:24px">Saved Locations <span id="savedLocationCount">0</span></h3><input id="savedLocationSearch" type="search" placeholder="Saved locations खोजें..." style="width:100%;margin:8px 0 14px;padding:12px">
+<div class="table-wrap"><table style="min-width:850px"><thead><tr><th>नाम</th><th>Category</th><th>Area</th><th>GPS Coordinates</th><th>Keywords</th></tr></thead><tbody id="savedLocationsBody"><tr><td colspan="5">Refresh Locations दबाएँ।</td></tr></tbody></table></div></div>
 <div class="cards admin-panel" data-admin-panel="dashboard">
 <div class="card"><small>Total Rides</small><h2 id="total">0</h2></div>
 <div class="card"><small>Pending</small><h2 id="requested">0</h2></div>
@@ -539,11 +553,18 @@ async function api(url, options = {}) {
   return data;
 }
 
+let savedAdminLocations=[];
+function parseMapsCoordinates(raw){const v=String(raw||"").trim();if(!v)return null;const patterns=[/@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/,/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,/[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+)%2C(-?\d{1,3}\.\d+)/i,/[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/i];for(const re of patterns){const m=v.match(re);if(m){const lat=Number(m[1]),lon=Number(m[2]);if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)return {lat,lon};}}return null;}
+function renderSavedAdminLocations(){const q=String($("savedLocationSearch")?.value||"").toLowerCase().trim();const rows=savedAdminLocations.filter(x=>!q||[x.place_name,x.category,x.area_name,x.complete_address,x.search_keywords].join(" ").toLowerCase().includes(q));$("savedLocationCount").textContent=String(savedAdminLocations.length);$("savedLocationsBody").innerHTML=rows.length?rows.map(x=>'<tr><td>'+escapeHTML(x.place_name)+'</td><td>'+escapeHTML(x.category)+'</td><td>'+escapeHTML(x.area_name)+'</td><td><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(x.latitude+','+x.longitude)+'">'+Number(x.latitude).toFixed(6)+', '+Number(x.longitude).toFixed(6)+'</a></td><td>'+escapeHTML(x.search_keywords||"—")+'</td></tr>').join(""):'<tr><td colspan="5">कोई Saved Location नहीं मिली।</td></tr>';}
+async function loadSavedAdminLocations(){$("savedLocationsBody").innerHTML='<tr><td colspan="5">Loading...</td></tr>';try{savedAdminLocations=await api("/api/admin/map-locations");renderSavedAdminLocations();}catch(e){$("savedLocationsBody").innerHTML='<tr><td colspan="5">'+escapeHTML(e.message)+'</td></tr>';}}
+$("savedLocationMapsLink")?.addEventListener("change",()=>{const p=parseMapsCoordinates($("savedLocationMapsLink").value);if(p){$("savedLocationLat").value=p.lat;$("savedLocationLon").value=p.lon;$("savedLocationMessage").textContent="Coordinates link से मिले — pin verify करके Save करें।";}else if($("savedLocationMapsLink").value.trim())$("savedLocationMessage").textContent="इस link में coordinates नहीं मिले। Maps से coordinates manually भरें।";});
+$("savedLocationForm")?.addEventListener("submit",async e=>{e.preventDefault();const b=$("saveSavedLocationBtn"),m=$("savedLocationMessage"),payload={place_name:$("savedLocationName").value.trim(),category:$("savedLocationCategory").value,area:$("savedLocationArea").value,complete_address:$("savedLocationAddress").value.trim(),latitude:Number($("savedLocationLat").value),longitude:Number($("savedLocationLon").value),search_keywords:$("savedLocationKeywords").value.trim(),maps_url:$("savedLocationMapsLink").value.trim()};b.disabled=true;m.textContent="Database में save हो रहा है...";try{const r=await api("/api/admin/map-locations",{method:"POST",body:JSON.stringify(payload)});m.textContent=r.updated?"Location database में update हो गई।":"Location database में save हो गई। Customer Search में उपलब्ध है।";$("savedLocationForm").reset();$("savedLocationArea").value="ellenabad";await loadSavedAdminLocations();}catch(err){m.textContent=err.message;}finally{b.disabled=false;}});
+$("refreshSavedLocationsBtn")?.addEventListener("click",loadSavedAdminLocations);$("savedLocationSearch")?.addEventListener("input",renderSavedAdminLocations);
 function showAdminView(view){
   document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
   document.querySelectorAll("[data-admin-view]").forEach(button=>button.classList.toggle("active",button.dataset.adminView===view));
 }
-document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>showAdminView(button.dataset.adminView)));
+document.querySelectorAll("[data-admin-view]").forEach(button=>button.addEventListener("click",()=>{showAdminView(button.dataset.adminView);if(button.dataset.adminView==="locations")loadSavedAdminLocations();}));
 
 function showDashboard() {
   $("loginPanel").classList.add("hidden");
