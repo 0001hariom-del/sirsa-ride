@@ -432,6 +432,13 @@ tbody tr:hover td{background:#10313a!important}
    <div><label>Auto Fare (₹ / KM)</label><input id="settingAutoPerKm" type="number" min="0" max="10000" required></div>
    <div><label>Platform Commission</label><input value="15%" disabled></div>
   </div>
+  <h3 style="margin:18px 0 8px">🚕 Intercity Ride Settings</h3>
+  <p class="small-text">Intercity के अलग रेट। One Way और Round Trip दोनों पर लागू। Sirsa Ride हिस्सा 15% और Captain हिस्सा 85% रहेगा।</p>
+  <div class="driver-form">
+   <div><label>Intercity Bike Fare (₹ / KM)</label><input id="settingIntercityBikePerKm" type="number" min="0" max="10000" required></div>
+   <div><label>Intercity Auto Fare (₹ / KM)</label><input id="settingIntercityAutoPerKm" type="number" min="0" max="10000" required></div>
+   <div><label>Sirsa Ride का हिस्सा</label><input value="15% (Captain 85%)" disabled></div>
+  </div>
   <label>Service Areas (comma separated)</label><input id="settingAreas" type="text" placeholder="Sirsa, Ellenabad" required>
   <button class="success" id="saveSettingsBtn" type="submit">Save Settings</button>
  </form>
@@ -757,6 +764,8 @@ async function loadSettings(){
   $("settingBikeEnabled").checked=!!x.bike_enabled; $("settingAutoEnabled").checked=x.auto_enabled!==false; $("settingParcelEnabled").checked=!!x.parcel_enabled;
   $("settingBikePerKm").value=x.bike_per_km_fare??x.per_km_fare??10;
   $("settingAutoPerKm").value=x.auto_per_km_fare??12;
+  $("settingIntercityBikePerKm").value=x.intercity_bike_per_km_fare??x.bike_per_km_fare??10;
+  $("settingIntercityAutoPerKm").value=x.intercity_auto_per_km_fare??x.auto_per_km_fare??12;
   $("settingAreas").value=(x.service_areas||["Sirsa","Ellenabad"]).join(", ");
   $("settingsMessage").textContent="Settings loaded.";
  }catch(e){$("settingsMessage").textContent=e.message;}
@@ -765,7 +774,7 @@ $("settingsForm").addEventListener("submit",async event=>{
  event.preventDefault();const button=$("saveSettingsBtn");button.disabled=true;
  $("settingsMessage").textContent="Saving settings...";
  try{
-  const body={bike_enabled:$("settingBikeEnabled").checked,auto_enabled:$("settingAutoEnabled").checked,parcel_enabled:$("settingParcelEnabled").checked,base_fare:0,per_km_fare:Number($("settingBikePerKm").value),bike_per_km_fare:Number($("settingBikePerKm").value),auto_per_km_fare:Number($("settingAutoPerKm").value),platform_commission_percent:15,service_areas:$("settingAreas").value};
+  const body={bike_enabled:$("settingBikeEnabled").checked,auto_enabled:$("settingAutoEnabled").checked,parcel_enabled:$("settingParcelEnabled").checked,base_fare:0,per_km_fare:Number($("settingBikePerKm").value),bike_per_km_fare:Number($("settingBikePerKm").value),auto_per_km_fare:Number($("settingAutoPerKm").value),intercity_bike_per_km_fare:Number($("settingIntercityBikePerKm").value),intercity_auto_per_km_fare:Number($("settingIntercityAutoPerKm").value),platform_commission_percent:15,service_areas:$("settingAreas").value};
   const result=await api("/api/admin/settings",{method:"PATCH",body:JSON.stringify(body)});
   $("settingsMessage").textContent="Settings save हो गईं। नई bookings पर लागू होंगी।";
   $("settingAreas").value=result.settings.service_areas.join(", ");
