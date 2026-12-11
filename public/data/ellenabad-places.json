@@ -33,14 +33,19 @@
         "ਰੇਲਵੇ ਸਟੇਸ਼ਨ",
         "ਰੇਲ ਗੱਡੀ",
         "ਰੇਲ ਅੱਡਾ",
-        "ਗੱਡੀ ਸਟੇਸ਼ਨ"
-      ]
+        "ਗੱਡੀ ਸਟੇਸ਼ਨ",
+        "Ellenabad Railway Station",
+        "रेलगाड़ी स्टेशन"
+      ],
+      "address": "Ellenabad",
+      "osm_id": "way/378928700",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
     },
     {
       "name": "Ellenabad Bus Stand",
       "category": "bus_stand",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 29.44334,
+      "longitude": 74.6677952,
       "keywords": [
         "bus",
         "bus stand",
@@ -60,8 +65,12 @@
         "बस की जगह",
         "ਬੱਸ ਅੱਡਾ",
         "ਬੱਸ ਸਟੈਂਡ",
-        "ਬੱਸ ਅੱਡੇ"
-      ]
+        "ਬੱਸ ਅੱਡੇ",
+        "Ellenabad Bus Stand"
+      ],
+      "address": "Ellenabad",
+      "osm_id": "way/256655962",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
     },
     {
       "name": "ND Hospital",
@@ -91,8 +100,8 @@
     {
       "name": "Government Hospital Ellenabad",
       "category": "hospital",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 29.4464955,
+      "longitude": 74.6591916,
       "address": "FCI Road",
       "keywords": [
         "government hospital",
@@ -114,8 +123,13 @@
         "सरकारी हस्पताल",
         "सरकारी डाक्टरखाना",
         "ਸਰਕਾਰੀ ਹਸਪਤਾਲ",
-        "ਸਰਕਾਰੀ ਹਸਪਤਾਲ ਏਲਨਾਬਾਦ"
-      ]
+        "ਸਰਕਾਰੀ ਹਸਪਤਾਲ ਏਲਨਾਬਾਦ",
+        "Government Hospital Ellenabad",
+        "Government Hospital",
+        "Govt Hospital"
+      ],
+      "osm_id": "node/7168696232",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
     },
     {
       "name": "Janta Hospital",
@@ -966,6 +980,261 @@
         "Cricket Ground Mithi Sureran",
         "क्रिकेट मैदान"
       ]
+    },
+    {
+      "name": "Anupam Public School",
+      "category": "school",
+      "latitude": 29.4790683,
+      "longitude": 74.67912,
+      "address": "",
+      "keywords": [
+        "Anupam Public School",
+        "अनुपम पब्लिक स्कूल",
+        "school",
+        "विद्यालय"
+      ],
+      "osm_id": "way/256651400",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Grain Market",
+      "category": "marketplace",
+      "latitude": 29.4445092,
+      "longitude": 74.6605818,
+      "address": "Ellenabad",
+      "keywords": [
+        "Grain Market",
+        "New Anaj Mandi",
+        "नई अनाज मंडी",
+        "grain market",
+        "अनाज मंडी",
+        "mandi",
+        "बाजार"
+      ],
+      "osm_id": "way/256652384",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Food Corporation of India",
+      "category": "industrial",
+      "latitude": 29.4485717,
+      "longitude": 74.6560856,
+      "address": "Ellenabad",
+      "keywords": [
+        "Food Corporation of India",
+        "FCI",
+        "एफसीआई",
+        "food corporation"
+      ],
+      "osm_id": "way/378928701",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Randhawa Farm",
+      "category": "farm",
+      "latitude": 29.4780752,
+      "longitude": 74.6950395,
+      "address": "Mamera Kalan",
+      "keywords": [
+        "Randhawa Farm",
+        "रंधावा फार्म",
+        "farm"
+      ],
+      "osm_id": "way/1159562635",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Rattan Sandhu Office",
+      "category": "office",
+      "latitude": 29.4620321,
+      "longitude": 74.6697082,
+      "address": "Bypass",
+      "keywords": [
+        "Rattan Sandhu Office",
+        "रतन संधू ऑफिस",
+        "office"
+      ],
+      "osm_id": "way/1162394224",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Rattan Sandhu Plaza",
+      "category": "marketplace",
+      "latitude": 29.4615827,
+      "longitude": 74.6723637,
+      "address": "Bypass",
+      "keywords": [
+        "Rattan Sandhu Plaza",
+        "रतन संधू प्लाजा",
+        "plaza",
+        "market",
+        "बाजार"
+      ],
+      "osm_id": "way/1163531310",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "The Arsh PTE",
+      "category": "educational_institution",
+      "latitude": 29.4645389,
+      "longitude": 74.6647822,
+      "address": "Near Shaheed Udham Singh Chowk",
+      "keywords": [
+        "The Arsh PTE",
+        "Arsh PTE",
+        "education",
+        "coaching",
+        "कोचिंग",
+        "इंस्टीट्यूट"
+      ],
+      "osm_id": "way/1164423721",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Guru Nanak Dairy and Variety Store",
+      "category": "department_store",
+      "latitude": 29.4562516,
+      "longitude": 74.6690697,
+      "address": "Near old police chowki",
+      "keywords": [
+        "Guru Nanak Dairy and Variety Store",
+        "गुरु नानक डेयरी",
+        "dairy",
+        "variety store",
+        "दुकान"
+      ],
+      "osm_id": "way/1180046408",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Lalepuria Farm",
+      "category": "farm",
+      "latitude": 29.4664907,
+      "longitude": 74.6734862,
+      "address": "Near Sabji Mandi, Bypass Road",
+      "keywords": [
+        "Lalepuria Farm",
+        "लालेपुरिया फार्म",
+        "farm"
+      ],
+      "osm_id": "way/1181815051",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Monga Cakes 'n' Bakes",
+      "category": "bakery",
+      "latitude": 29.4496397,
+      "longitude": 74.6625299,
+      "address": "Gandhi Chowk",
+      "keywords": [
+        "Monga Cakes 'n' Bakes",
+        "मोंगा केक",
+        "Monga Cakes",
+        "bakery",
+        "बेकरी",
+        "cake shop"
+      ],
+      "osm_id": "way/1201248587",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Online Cafe",
+      "category": "fast_food",
+      "latitude": 29.456302,
+      "longitude": 74.6690243,
+      "address": "Ellenabad",
+      "keywords": [
+        "Online Cafe",
+        "ऑनलाइन कैफे",
+        "cafe",
+        "कैफे",
+        "food"
+      ],
+      "osm_id": "way/1283204270",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Farmer Sports Club",
+      "category": "sports_centre",
+      "latitude": 29.4495417,
+      "longitude": 74.6623135,
+      "address": "Main Palika Bazaar",
+      "keywords": [
+        "Farmer Sports Club",
+        "फार्मर स्पोर्ट्स क्लब",
+        "sports",
+        "खेल",
+        "club"
+      ],
+      "osm_id": "way/1284665994",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "The Skyland Cricket Academy and Stadium",
+      "category": "sports_academy",
+      "latitude": 29.4677786,
+      "longitude": 74.6671788,
+      "address": "Ellenabad",
+      "keywords": [
+        "The Skyland Cricket Academy and Stadium",
+        "Skyland",
+        "cricket academy",
+        "stadium",
+        "क्रिकेट अकादमी",
+        "क्रिकेट ग्राउंड"
+      ],
+      "osm_id": "way/1386938729",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Xpert Visa Consultancy",
+      "category": "consultancy",
+      "latitude": 29.4495474,
+      "longitude": 74.6624848,
+      "address": "Main Palika Bazar",
+      "keywords": [
+        "Xpert Visa Consultancy",
+        "Xpert Visa",
+        "visa consultancy",
+        "वीजा कंसल्टेंसी"
+      ],
+      "osm_id": "way/1479120593",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Career Computer & Coaching Centre",
+      "category": "coaching",
+      "latitude": 29.4438549,
+      "longitude": 74.6665829,
+      "address": "Near Bus Stand, Yamma Agency, first floor",
+      "keywords": [
+        "Career Computer & Coaching Centre",
+        "Career Computer",
+        "कैरियर कंप्यूटर",
+        "coaching centre",
+        "कोचिंग सेंटर",
+        "computer institute",
+        "कंप्यूटर सेंटर"
+      ],
+      "osm_id": "node/5071246522",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
+    },
+    {
+      "name": "Sihag Children Hospital",
+      "category": "hospital",
+      "latitude": 29.4525635,
+      "longitude": 74.6605853,
+      "address": "Circular Road, Near Sangwan Chowk",
+      "keywords": [
+        "Sihag Children Hospital",
+        "सिहाग चिल्ड्रन हॉस्पिटल",
+        "Sihag Hospital",
+        "children hospital",
+        "बच्चों का अस्पताल",
+        "अस्पताल"
+      ],
+      "osm_id": "node/7007356741",
+      "gps_note": "OSM geometry centre; verify exact pickup point on ground"
     }
   ]
 }
