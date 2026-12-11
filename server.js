@@ -577,7 +577,9 @@ async function allDrivers() {
 
   return memoryDrivers.map(({ pin_hash, pin_salt, ...driver }) => {
     const earned=memoryRides.filter(r=>String(r.driver_id)===String(driver.id)&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
-    return {...driver,parcel_deposit_amount:Number(driver.parcel_deposit_amount||200),parcel_deposit_status:driver.parcel_deposit_status==="pending"&&earned>=200?"earned":(driver.parcel_deposit_status||"pending"),parcel_security_earned:earned};
+    const reserved=memoryWithdrawals.filter(w=>String(w.driver_id)===String(driver.id)&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+Number(w.amount||0),0);
+    const secured=Math.max(0,earned-reserved);
+    return {...driver,parcel_deposit_amount:Number(driver.parcel_deposit_amount||200),parcel_deposit_status:driver.parcel_deposit_status==="pending"&&secured>=200?"earned":(driver.parcel_deposit_status||"pending"),parcel_security_earned:secured};
   });
 }
 
@@ -668,7 +670,7 @@ async function dispatchRideNow(rideId) {
   const nearest = selectNearestEligibleDriver({
     pickupLatitude: ride.pickup_latitude,
     pickupLongitude: ride.pickup_longitude,
-    candidates: ride.service_type === "parcel" ? memoryDrivers.filter(d => d.parcel_deposit_status === "verified" || (d.parcel_deposit_status === "pending" && memoryRides.filter(r => String(r.driver_id)===String(d.id) && r.status==="completed" && ["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0)>=200)) : memoryDrivers,
+    candidates: ride.service_type === "parcel" ? memoryDrivers.filter(d => { const earned=memoryRides.filter(r=>String(r.driver_id)===String(d.id)&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0); const reserved=memoryWithdrawals.filter(w=>String(w.driver_id)===String(d.id)&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+Number(w.amount||0),0); return d.parcel_deposit_status==="verified" || (d.parcel_deposit_status==="pending" && Math.max(0,earned-reserved)>=200); }) : memoryDrivers,
     requiredVehicleType: ride.ride_vehicle_type || 'bike',
     busyDriverIds: [...busy],
     attemptedDriverIds: tried
