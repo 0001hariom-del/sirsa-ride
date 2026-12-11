@@ -2048,6 +2048,9 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
       });
     }
 
+    const securityEarnedResult = pool ? await pool.query("SELECT COALESCE(SUM(ROUND(fare*0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified')",[req.driverId]) : null;
+    const securityEarned = pool ? Number(securityEarnedResult.rows[0]?.amount||0) : memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
+    const depositStatus = driver.parcel_deposit_status==="pending" && securityEarned>=200 ? "earned" : (driver.parcel_deposit_status||"pending");
     res.json({
       ok: true,
       driver: {
@@ -2059,8 +2062,9 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
         is_online: driver.is_online === true,
         kyc_status: driver.kyc_status || "pending",
         kyc_note: driver.kyc_note || "",
-        parcel_deposit_amount: Number(driver.parcel_deposit_amount || 2000),
-        parcel_deposit_status: driver.parcel_deposit_status || "pending",
+        parcel_deposit_amount: Number(driver.parcel_deposit_amount || 200),
+        parcel_deposit_status: depositStatus,
+        parcel_security_earned: securityEarned,
         parcel_deposit_reference: driver.parcel_deposit_reference || null,
       }
     });
