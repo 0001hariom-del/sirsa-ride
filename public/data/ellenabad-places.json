@@ -1,0 +1,97 @@
+{
+  "city": "Ellenabad",
+  "district": "Sirsa",
+  "state": "Haryana",
+  "pincode": "125102",
+  "places": [
+    {
+      "name": "Ellenabad Railway Station",
+      "category": "railway_station",
+      "latitude": 29.443962,
+      "longitude": 74.657739
+    },
+    {
+      "name": "Ellenabad Bus Stand",
+      "category": "bus_stand",
+      "latitude": null,
+      "longitude": null
+    },
+    {
+      "name": "ND Hospital",
+      "category": "hospital",
+      "latitude": null,
+      "longitude": null,
+      "address": "Mamera Road"
+    },
+    {
+      "name": "Government Hospital Ellenabad",
+      "category": "hospital",
+      "latitude": null,
+      "longitude": null,
+      "address": "FCI Road"
+    },
+    {
+      "name": "Janta Hospital",
+      "category": "hospital",
+      "latitude": null,
+      "longitude": null,
+      "address": "Nohar Road, Main Bazar"
+    },
+    {
+      "name": "Nain Ortho Hospital",
+      "category": "hospital",
+      "latitude": null,
+      "longitude": null,
+      "address": "Main Bazar"
+    },
+    {
+      "name": "Chaudhary Eye and ENT Hospital",
+      "category": "hospital",
+      "latitude": null,
+      "longitude": null,
+      "address": "Devi Lal Chowk"
+    },
+    {
+      "name": "Pallika Bazar",
+      "category": "market",
+      "latitude": null,
+      "longitude": null,
+      "address": "Gandhi Chowk"
+    },
+    {
+      "name": "Shree Shyam Mandir Salasardham",
+      "category": "temple",
+      "latitude": null,
+      "longitude": null,
+      "address": "Mamera Road"
+    },
+    {
+      "name": "Shri Maruti Hanuman Mandir",
+      "category": "temple",
+      "latitude": null,
+      "longitude": null,
+      "address": "Ward 13"
+    },
+    {
+      "name": "Shri Shani Dev Mandir",
+      "category": "temple",
+      "latitude": null,
+      "longitude": null,
+      "address": "Ward 13"
+    },
+    {
+      "name": "Gousala Ellenabad",
+      "category": "religious_place",
+      "latitude": null,
+      "longitude": null,
+      "address": "Ward 8"
+    },
+    {
+      "name": "Gurudwara Singh Sabha",
+      "category": "gurudwara",
+      "latitude": null,
+      "longitude": null,
+      "address": "Ellenabad"
+    }
+  ]
+}
