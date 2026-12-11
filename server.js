@@ -567,8 +567,8 @@ async function allDrivers() {
        vehicle_number, status, kyc_status, kyc_note, rc_front, rc_back,
        number_plate_photo, dl_front, dl_back, selfie_photo, aadhaar_front, aadhaar_back,
        daily_selfie, daily_selfie_date, daily_verification_status, is_online, latitude, longitude, created_at,
-       parcel_deposit_amount,CASE WHEN parcel_deposit_status='pending' AND COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)>=200 THEN 'earned' ELSE parcel_deposit_status END AS parcel_deposit_status,
-       COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)::int AS parcel_security_earned,
+       parcel_deposit_amount,CASE WHEN parcel_deposit_status='pending' AND GREATEST(0,COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)-COALESCE((SELECT SUM(w.amount) FROM captain_withdrawals w WHERE w.driver_id=drivers.id AND w.status IN ('pending','paid')),0))>=200 THEN 'earned' ELSE parcel_deposit_status END AS parcel_deposit_status,
+       GREATEST(0,COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)-COALESCE((SELECT SUM(w.amount) FROM captain_withdrawals w WHERE w.driver_id=drivers.id AND w.status IN ('pending','paid')),0))::int AS parcel_security_earned,
        parcel_deposit_reference,parcel_deposit_verified_at,parcel_deposit_hold_note,parcel_deposit_refund_reference,parcel_deposit_refunded_at
        FROM drivers ORDER BY created_at DESC`
     );
@@ -617,7 +617,7 @@ async function dispatchRideNow(rideId) {
            AND latitude IS NOT NULL AND longitude IS NOT NULL
            AND location_updated_at>NOW()-INTERVAL '90 seconds'
            AND LOWER(vehicle_type)=LOWER($1)
-           AND ($2::boolean=FALSE OR parcel_deposit_status='verified' OR (parcel_deposit_status='pending' AND COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)>=200))`
+           AND ($2::boolean=FALSE OR parcel_deposit_status='verified' OR (parcel_deposit_status='pending' AND GREATEST(0,COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)-COALESCE((SELECT SUM(w.amount) FROM captain_withdrawals w WHERE w.driver_id=drivers.id AND w.status IN ('pending','paid')),0))>=200))`
       , [ride.ride_vehicle_type || 'bike', ride.service_type === 'parcel']);
       const tried = Array.isArray(ride.dispatch_attempted_driver_ids)
         ? ride.dispatch_attempted_driver_ids.map(String) : [];
@@ -1816,7 +1816,7 @@ app.patch("/api/admin/drivers/:id/parcel-deposit", requireAdmin, async (req, res
       let result;
       if(action==="verify")result=await pool.query("UPDATE drivers SET parcel_deposit_amount=200,parcel_deposit_status='verified',parcel_deposit_reference=$2,parcel_deposit_verified_at=NOW(),parcel_deposit_hold_note=NULL,parcel_deposit_refund_reference=NULL,parcel_deposit_refunded_at=NULL WHERE id=$1 RETURNING id,parcel_deposit_amount,parcel_deposit_status,parcel_deposit_reference,parcel_deposit_verified_at",[id,reference]);
       if(action==="hold")result=await pool.query("UPDATE drivers SET parcel_deposit_status='on_hold',parcel_deposit_hold_note=$2 WHERE id=$1 AND parcel_deposit_status='verified' RETURNING id,parcel_deposit_amount,parcel_deposit_status,parcel_deposit_hold_note",[id,note]);
-      if(action==="refund")result=await pool.query("UPDATE drivers SET parcel_deposit_status='refunded',parcel_deposit_refund_reference=$2,parcel_deposit_refunded_at=NOW(),parcel_deposit_hold_note=NULL WHERE id=$1 AND (parcel_deposit_status IN ('verified','on_hold') OR (parcel_deposit_status='pending' AND COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)>=200)) RETURNING id,parcel_deposit_amount,parcel_deposit_status,parcel_deposit_refund_reference,parcel_deposit_refunded_at",[id,reference]);
+      if(action==="refund")result=await pool.query("UPDATE drivers SET parcel_deposit_status='refunded',parcel_deposit_refund_reference=$2,parcel_deposit_refunded_at=NOW(),parcel_deposit_hold_note=NULL WHERE id=$1 AND (parcel_deposit_status IN ('verified','on_hold') OR (parcel_deposit_status='pending' AND GREATEST(0,COALESCE((SELECT SUM(ROUND(r.fare*0.85)) FROM rides r WHERE r.driver_id=drivers.id AND r.status='completed' AND r.payment_status IN ('paid','cash_deposit_verified')),0)-COALESCE((SELECT SUM(w.amount) FROM captain_withdrawals w WHERE w.driver_id=drivers.id AND w.status IN ('pending','paid')),0))>=200)) RETURNING id,parcel_deposit_amount,parcel_deposit_status,parcel_deposit_refund_reference,parcel_deposit_refunded_at",[id,reference]);
       if(!result?.rows?.[0])return res.status(404).json({error:"Captain not found or invalid deposit state"});
       return res.json({ok:true,deposit:result.rows[0]});
     }
@@ -1825,7 +1825,8 @@ app.patch("/api/admin/drivers/:id/parcel-deposit", requireAdmin, async (req, res
     if(action==="verify"){d.parcel_deposit_status="verified";d.parcel_deposit_reference=reference;d.parcel_deposit_verified_at=new Date().toISOString();d.parcel_deposit_hold_note=null;}
     if(action==="hold"){if(d.parcel_deposit_status!=="verified")return res.status(409).json({error:"Only verified deposit can be put on hold."});d.parcel_deposit_status="on_hold";d.parcel_deposit_hold_note=note;}
     if(action==="refund"){const earnedForSecurity=memoryRides.filter(r=>String(r.driver_id)===String(d.id)&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
-      if(!["verified","on_hold"].includes(d.parcel_deposit_status)&&!(d.parcel_deposit_status==="pending"&&earnedForSecurity>=200))return res.status(409).json({error:"Refund only after the ₹200 security deposit is fully secured."});d.parcel_deposit_status="refunded";d.parcel_deposit_refund_reference=reference;d.parcel_deposit_refunded_at=new Date().toISOString();}
+      const alreadyWithdrawn=memoryWithdrawals.filter(w=>String(w.driver_id)===String(d.id)&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+Number(w.amount||0),0);
+      if(!["verified","on_hold"].includes(d.parcel_deposit_status)&&!(d.parcel_deposit_status==="pending"&&Math.max(0,earnedForSecurity-alreadyWithdrawn)>=200))return res.status(409).json({error:"Refund only after the ₹200 security deposit is fully secured."});d.parcel_deposit_status="refunded";d.parcel_deposit_refund_reference=reference;d.parcel_deposit_refunded_at=new Date().toISOString();}
     return res.json({ok:true,deposit:{id:d.id,parcel_deposit_amount:200,parcel_deposit_status:d.parcel_deposit_status}});
   }catch(error){console.error(error);return res.status(500).json({error:"Parcel deposit update failed"});}
 });
@@ -2051,7 +2052,7 @@ app.get("/api/driver/me", requireDriver, async (req, res) => {
       });
     }
 
-    const securityEarnedResult = pool ? await pool.query("SELECT COALESCE(SUM(ROUND(fare*0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified')",[req.driverId]) : null;
+    const securityEarnedResult = pool ? await pool.query("SELECT GREATEST(0,COALESCE(SUM(ROUND(fare*0.85)),0)-COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status IN ('pending','paid')),0))::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified')",[req.driverId]) : null;
     const securityEarned = pool ? Number(securityEarnedResult.rows[0]?.amount||0) : memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status)).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const depositStatus = driver.parcel_deposit_status==="pending" && securityEarned>=200 ? "earned" : (driver.parcel_deposit_status||"pending");
     res.json({
@@ -2255,7 +2256,7 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
         [req.driverId]
       );
       const data=result.rows[0];
-      data.security_deposit_held=data.parcel_deposit_status==="pending"?Math.min(200,Number(data.total_earnings)):0;
+      data.security_deposit_held=data.parcel_deposit_status==="pending"?Math.min(200,Math.max(0,Number(data.total_earnings)-Number(data.pending_withdrawal)-Number(data.withdrawn))):0;
       data.available_balance=Math.max(0,Number(data.total_earnings)-data.security_deposit_held-Number(data.pending_withdrawal)-Number(data.withdrawn));
       return res.json(data);
     }
@@ -2269,7 +2270,7 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
     const monthEarnings=settledForPeriod.filter(r=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).format(new Date(r.created_at))===monthKey).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const platform=settled.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
     const driver=memoryDrivers.find(d=>String(d.id)===req.driverId);
-    const securityHeld=driver?.parcel_deposit_status==="pending"?Math.min(200,total):0;
+    const securityHeld=driver?.parcel_deposit_status==="pending"?Math.min(200,Math.max(0,total-pending-withdrawn)):0;
     const own=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId);
     const pending=own.filter(w=>w.status==="pending").reduce((sum,w)=>sum+w.amount,0);
     const withdrawn=own.filter(w=>w.status==="paid").reduce((sum,w)=>sum+w.amount,0);
@@ -2307,7 +2308,7 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
       if(!driver.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({error:"Captain account नहीं मिला।"}); }
       const earned=await client.query("SELECT COALESCE(SUM(ROUND(fare * 0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified')",[req.driverId]);
       const reserved=await client.query("SELECT COALESCE(SUM(amount),0)::int AS amount FROM captain_withdrawals WHERE driver_id=$1 AND status IN ('pending','paid')",[req.driverId]);
-      const securityHeld=driver.rows[0].parcel_deposit_status==="pending"?Math.min(200,Number(earned.rows[0].amount)):0;
+      const securityHeld=driver.rows[0].parcel_deposit_status==="pending"?Math.min(200,Math.max(0,Number(earned.rows[0].amount)-Number(reserved.rows[0].amount))):0;
       const available=Number(earned.rows[0].amount)-securityHeld-Number(reserved.rows[0].amount);
       if(amount>available) { await client.query("ROLLBACK"); return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"}); }
       await client.query("UPDATE drivers SET upi_id=$2 WHERE id=$1",[req.driverId,upiId]);
@@ -2320,7 +2321,7 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
     const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status));
     const earned=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const reserved=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+w.amount,0);
-    const securityHeld=driver.parcel_deposit_status==="pending"?Math.min(200,earned):0;
+    const securityHeld=driver.parcel_deposit_status==="pending"?Math.min(200,Math.max(0,earned-reserved)):0;
     const available=earned-securityHeld-reserved;
     if(amount>available) return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"});
     driver.upi_id=upiId;
