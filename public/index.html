@@ -967,17 +967,35 @@ function setDropoffPoint(lat,lng,reverse=true){
  else{$("dropoffInfo").textContent="Pin map पर zoom करके दिखाया गया है। सही जगह की पुष्टि करें और Confirm Drop Location दबाएँ।";updateFarePreview();}
 }
 let ellenabadPlacesPromise=null;
+function normalizeLocalPlaceText(value){
+ return String(value||"").normalize("NFKC").toLocaleLowerCase("en-IN")
+  .replace(/[’'".,()_/-]/g," ").replace(/[^\\p{L}\\p{N}\\s]/gu," ")
+  .replace(/\\s+/g," ").trim();
+}
+function localPlaceMatchScore(query,place){
+ const ignored=new Set(["ellenabad","ellnabad","sirsa","haryana","india","125102","near","at","in","the","of","ka","ki","ke","mein","me","par","wala","wali","वाला","वाली","में","का","की","के","पर"]);
+ const queryTokens=normalizeLocalPlaceText(query).split(" ").filter(t=>t&&!ignored.has(t));
+ if(!queryTokens.length)return 0;
+ const searchable=normalizeLocalPlaceText([place.name,place.category,place.address||"",...(place.keywords||[])].join(" "));
+ const targetTokens=searchable.split(" ").filter(Boolean);
+ let score=0;
+ for(const token of queryTokens){
+  const exact=targetTokens.some(t=>t===token);
+  const partial=targetTokens.some(t=>t.length>=3&&token.length>=3&&(t.startsWith(token)||token.startsWith(t)||t.includes(token)));
+  if(!exact&&!partial)return 0;
+  score+=exact?3:1;
+ }
+ if(normalizeLocalPlaceText(place.name).includes(normalizeLocalPlaceText(query)))score+=5;
+ return score;
+}
+
 async function getEllenabadLocalPlaceResults(raw,lat,lon,currentSeq){
- const q=String(raw||"").toLocaleLowerCase("en-IN").trim();
+ const q=normalizeLocalPlaceText(raw);
  if(!q)return [];
  try{
   if(!ellenabadPlacesPromise)ellenabadPlacesPromise=fetch("/data/ellenabad-places.json",{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("Local places unavailable");return r.json();});
   const data=await ellenabadPlacesPromise;
-  const matched=(data.places||[]).filter(place=>{
-   const hay=[place.name,place.category,place.address||""].join(" ").toLocaleLowerCase("en-IN");
-   const words=q.split(/\\s+/).filter(Boolean);
-   return hay.includes(q)||words.some(word=>word.length>2&&hay.includes(word));
-  }).slice(0,8);
+  const matched=(data.places||[]).map(place=>({place,score:localPlaceMatchScore(q,place)})).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,8).map(item=>item.place);
   const output=[];
   for(const place of matched){
    if(currentSeq()===false)return null;
