@@ -658,8 +658,8 @@
       "name": "Aziz Pratap Khosa Stadium",
       "category": "sports_stadium",
       "address": "Nohar Road, Ellenabad",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 29.4381025,
+      "longitude": 74.6595531,
       "plus_code": "CMQ5+6RW",
       "keywords": [
         "अजीज प्रताप खोसा स्टेडियम",
@@ -672,16 +672,16 @@
         "स्टेडियम ऐलनाबाद",
         "खेल मैदान"
       ],
-      "gps_status": "plus_code_provided_not_decoded",
-      "gps_note": "User-provided short Plus Code CMQ5+6RW; exact coordinates pending full-code decoding or field pin",
-      "source": "User-provided location and Plus Code"
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from supplied Plus Code CMQ5+6RW; field verification recommended",
+      "source": "User-provided Plus Code CMQ5+6RW"
     },
     {
       "name": "Satluj Sports Complex",
       "category": "sports_complex",
       "address": "Mamera, Ellenabad",
-      "latitude": 29.4361904,
-      "longitude": 74.6759051,
+      "latitude": 29.4369375,
+      "longitude": 74.6764375,
       "plus_code": "CMPG+QH",
       "keywords": [
         "सतलुज स्पोर्ट्स कॉम्प्लेक्स",
@@ -693,9 +693,9 @@
         "खेल परिसर",
         "खेल मैदान"
       ],
-      "gps_status": "public_cricket_venue_map_listing",
-      "gps_note": "Coordinates supplied from public cricket venue map listing; verify exact complex entrance on site",
-      "source": "Public cricket venue map listing; user supplied coordinates"
+      "gps_status": "plus_code_decoded_updated",
+      "gps_note": "Updated coordinate from supplied map Plus Code; this replaces earlier coordinate 29.4361904, 74.6759051; field verification recommended",
+      "source": "User-provided map Plus Code"
     },
     {
       "name": "Ellenabad Cricket Ground",
@@ -744,8 +744,8 @@
       "name": "Sports Stadium, Mithanpura",
       "category": "sports_stadium",
       "address": "Mithanpura",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 29.4611275,
+      "longitude": 74.6492531,
       "keywords": [
         "मिथनपुरा खेल स्टेडियम",
         "मिथनपुरा स्टेडियम",
@@ -753,18 +753,19 @@
         "Mithanpura Sports Ground",
         "Mithanpura Stadium",
         "मिथनपुरा खेल मैदान",
-        "खेल मैदान मिथनपुरा"
+        "खेल मैदान मिथनपुरा",
+        "खेल मैदान"
       ],
-      "gps_status": "gps_pending",
-      "gps_note": "Village/locality supplied; exact coordinates and entrance pin required",
-      "source": "User-provided location"
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; field verification recommended",
+      "source": "User-provided map Plus Code"
     },
     {
       "name": "Cricket Stadium Poharka",
       "category": "cricket_stadium",
       "address": "Poharka, Sirsa district, Haryana",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 29.4331025,
+      "longitude": 74.6892781,
       "keywords": [
         "पोहड़का क्रिकेट स्टेडियम",
         "पोहर्का क्रिकेट मैदान",
@@ -772,11 +773,12 @@
         "Poharka Cricket Ground",
         "Poharka Stadium",
         "क्रिकेट मैदान पोहड़का",
-        "पोहड़का खेल मैदान"
+        "पोहड़का खेल मैदान",
+        "क्रिकेट मैदान"
       ],
-      "gps_status": "gps_pending",
-      "gps_note": "Exact ground coordinates and entrance pin required",
-      "source": "User-provided location"
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; field verification recommended",
+      "source": "User-provided map Plus Code"
     },
     {
       "name": "Shaheed Bhagat Singh Stadium Mirzapur",
@@ -796,6 +798,174 @@
       "gps_status": "gps_pending",
       "gps_note": "Exact ground coordinates and entrance pin required",
       "source": "User-provided location"
+    },
+    {
+      "name": "Atal Bihari Vajpayee Park",
+      "address": "Ellenabad",
+      "latitude": 29.4500638,
+      "longitude": 74.6586415,
+      "gps_status": "municipal_portal_google_maps_link",
+      "gps_note": "Municipal portal Google Maps link; field verification recommended",
+      "source": "ulb.project247.in municipal portal",
+      "category": "park",
+      "keywords": [
+        "अटल बिहारी वाजपेयी पार्क",
+        "अटल पार्क",
+        "वाजपेयी पार्क",
+        "Atal Bihari Vajpayee Park",
+        "Atal Park Ellenabad",
+        "Vajpayee Park",
+        "पार्क ऐलनाबाद"
+      ]
+    },
+    {
+      "name": "Chaudhary Devi Lal Park",
+      "address": "Ellenabad",
+      "latitude": 29.4532275,
+      "longitude": 74.6648281,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; verify entrance on site",
+      "source": "Map Plus Code supplied by user",
+      "category": "park",
+      "keywords": [
+        "चौधरी देवी लाल पार्क",
+        "देवी लाल पार्क",
+        "Chaudhary Devi Lal Park",
+        "Devi Lal Park Ellenabad",
+        "पार्क"
+      ]
+    },
+    {
+      "name": "Patanjali Park",
+      "address": "Ellenabad",
+      "latitude": 29.4470775,
+      "longitude": 74.6573781,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; verify entrance on site",
+      "source": "Map Plus Code supplied by user",
+      "category": "park",
+      "keywords": [
+        "पतंजलि पार्क",
+        "Patanjali Park",
+        "Patanjali Park Ellenabad",
+        "पार्क"
+      ]
+    },
+    {
+      "name": "Kalyan Bhumi Park",
+      "address": "Ellenabad",
+      "latitude": 29.4465775,
+      "longitude": 74.6508781,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; verify entrance on site",
+      "source": "Map Plus Code supplied by user",
+      "category": "park",
+      "keywords": [
+        "कल्याण भूमि पार्क",
+        "Kalyan Bhumi Park",
+        "Kalyan Bhumi Park Ellenabad",
+        "पार्क"
+      ]
+    },
+    {
+      "name": "Park – CMR4+V9Q",
+      "address": "Ellenabad; map Plus Code CMR4+V9Q",
+      "latitude": 29.4422025,
+      "longitude": 74.6559531,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from Plus Code CMR4+V9Q; park's official name/address not confirmed",
+      "source": "Map Plus Code supplied by user",
+      "category": "park",
+      "keywords": [
+        "पार्क CMR4",
+        "Park CMR4+V9Q",
+        "CMR4+V9Q Park",
+        "पार्क",
+        "खेल पार्क"
+      ]
+    },
+    {
+      "name": "Park – CMR5+8J4",
+      "address": "Ellenabad; map Plus Code CMR5+8J4",
+      "latitude": 29.4407525,
+      "longitude": 74.6590531,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from Plus Code CMR5+8J4; park's official name/address not confirmed",
+      "source": "Map Plus Code supplied by user",
+      "category": "park",
+      "keywords": [
+        "पार्क CMR5",
+        "Park CMR5+8J4",
+        "CMR5+8J4 Park",
+        "पार्क",
+        "खेल पार्क"
+      ]
+    },
+    {
+      "name": "Shri Ram Sharanam Park",
+      "address": "Ellenabad",
+      "latitude": null,
+      "longitude": null,
+      "gps_status": "gps_pending",
+      "gps_note": "Exact map pin not yet supplied",
+      "source": "User-provided location",
+      "category": "park",
+      "keywords": [
+        "श्री राम शरणम पार्क",
+        "राम शरणम पार्क",
+        "Shri Ram Sharanam Park",
+        "Ram Sharanam Park Ellenabad",
+        "पार्क"
+      ]
+    },
+    {
+      "name": "Shaheed Bhagat Singh Stadium, Mirzapur",
+      "address": "Mirzapur, Sirsa district, Haryana",
+      "latitude": 29.4643775,
+      "longitude": 74.6833031,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; field verification recommended",
+      "source": "User-provided map Plus Code",
+      "category": "sports_stadium",
+      "keywords": [
+        "शहीद भगत सिंह स्टेडियम मिर्जापुर",
+        "भगत सिंह स्टेडियम",
+        "Shaheed Bhagat Singh Stadium Mirzapur",
+        "Mirzapur Stadium",
+        "खेल मैदान"
+      ]
+    },
+    {
+      "name": "Government Stadium, Dholpalia",
+      "address": "Dholpalia, Sirsa district, Haryana",
+      "latitude": 29.4389275,
+      "longitude": 74.6182781,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; field verification recommended",
+      "source": "User-provided map Plus Code",
+      "category": "sports_stadium",
+      "keywords": [
+        "ढोलपालिया सरकारी स्टेडियम",
+        "Government Stadium Dholpalia",
+        "Dholpalia Stadium",
+        "खेल मैदान"
+      ]
+    },
+    {
+      "name": "Cricket Stadium, Mithi Sureran",
+      "address": "Mithi Sureran, Sirsa district, Haryana",
+      "latitude": 29.4596025,
+      "longitude": 74.6455281,
+      "gps_status": "plus_code_decoded",
+      "gps_note": "Coordinate decoded from associated map Plus Code; field verification recommended",
+      "source": "User-provided map Plus Code",
+      "category": "cricket_stadium",
+      "keywords": [
+        "मीठी सुरेरां क्रिकेट स्टेडियम",
+        "Mithi Sureran Cricket Stadium",
+        "Cricket Ground Mithi Sureran",
+        "क्रिकेट मैदान"
+      ]
     }
   ]
 }
