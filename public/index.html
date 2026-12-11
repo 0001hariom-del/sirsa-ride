@@ -1031,15 +1031,13 @@ async function geocodeAddress(query,seq,isPickup){
  const currentSeq=()=>seq===(isPickup?pickupSearchSeq:dropoffSearchSeq);
  if(raw.length<2)return [];
  const center=isPickup?(customerGpsCoords||pickupCoords):(pickupCoords||customerGpsCoords||dropoffCoords);
- const lat=Number(center?.latitude??29.5349),lon=Number(center?.longitude??75.0288);
+ // Ellenabad is the selected launch coverage; use its centre until device GPS is available.
+ const lat=Number(center?.latitude??29.4520),lon=Number(center?.longitude??74.6610);
  const activeArea=currentBookingServiceArea();
  const localResults=await getEllenabadLocalPlaceResults(raw,lat,lon,currentSeq);
  if(!currentSeq())return null;
- // Pickup and Drop searches both use the built-in Ellenabad directory first.
- // GPS-pinned saved places are returned directly without depending on external geocoders.
- if(Array.isArray(localResults)&&localResults.length){
-  return localResults.slice(0,12);
- }
+ // Keep local directory matches, then enrich them with online geocoder/POI results.
+ // A local hit must not hide other useful online matches.
  const params=new URLSearchParams({q:raw,lat:String(lat),lon:String(lon)});
  let response=null,data={results:[]},externalSearchError=null;
  try{
