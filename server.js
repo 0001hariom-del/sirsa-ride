@@ -398,6 +398,9 @@ async function initDb() {
   )`);
   await pool.query("CREATE INDEX IF NOT EXISTS map_saved_locations_name_idx ON map_saved_locations(lower(place_name))");
   await pool.query("CREATE INDEX IF NOT EXISTS map_saved_locations_address_idx ON map_saved_locations(lower(complete_address))");
+  await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Other'");
+  await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS area_name TEXT NOT NULL DEFAULT 'Ellenabad'");
+  await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS search_keywords TEXT NOT NULL DEFAULT ''");
 
 
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
@@ -1541,7 +1544,7 @@ app.get("/api/maps/search",async(req,res)=>{
    const b=area.bounds;
    const saved=await pool.query(`SELECT place_name,complete_address,latitude AS lat,longitude AS lon,selection_count
     FROM map_saved_locations
-    WHERE (place_name ILIKE $1 OR complete_address ILIKE $1)
+    WHERE (place_name ILIKE $1 OR complete_address ILIKE $1 OR search_keywords ILIKE $1)
       AND latitude BETWEEN $2 AND $3 AND longitude BETWEEN $4 AND $5
     ORDER BY selection_count DESC,last_selected_at DESC LIMIT 12`,
     ["%"+query+"%",b.south,b.north,b.west,b.east]);
@@ -1669,6 +1672,18 @@ app.get("/api/driver/navigation-route",requireDriver,async(req,res)=>{
   unique.forEach((route,i)=>{route.fastest=i===0;route.shortest=i===shortestIndex;});
   return res.json({ok:true,...unique[0],routes:unique,provider:unique[0].source,vehicle_mode:unique[0].mode,traffic_available:false,traffic_message:"Live Traffic अभी उपलब्ध नहीं है। ETA सामान्य route estimate है।"});
  }catch(error){console.error("Captain motorcycle navigation error:",error);return res.status(502).json({error:"Captain के लिए Motorcycle road route अभी नहीं मिल पाया।"});}
+});
+app.get("/api/admin/map-locations",requireAdmin,async(_req,res)=>{try{if(!pool)return res.status(503).json({error:"Database connected नहीं है।"});const r=await pool.query("SELECT id,place_name,category,area_name,complete_address,latitude,longitude,search_keywords,source,created_at FROM map_saved_locations ORDER BY created_at DESC LIMIT 1000");return res.json(r.rows);}catch(e){console.error("Admin map locations load error:",e);return res.status(500).json({error:"Saved locations load नहीं हो पाईं।"});}});
+app.post("/api/admin/map-locations",requireAdmin,async(req,res)=>{
+ const b=req.body||{},name=String(b.place_name||"").trim().slice(0,180),category=String(b.category||"").trim().slice(0,60),areaId=String(b.area||"").trim().toLowerCase(),address=String(b.complete_address||"").trim().slice(0,500),lat=Number(b.latitude),lon=Number(b.longitude),keywords=String(b.search_keywords||"").trim().slice(0,800),mapsUrl=String(b.maps_url||"").trim().slice(0,1000);
+ if(!name||!category||!address)return res.status(400).json({error:"नाम, Category और पूरा पता जरूरी है।"});
+ if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)return res.status(400).json({error:"सही Latitude और Longitude दर्ज करें।"});
+ const area=getServiceArea(lat,lon);if(!area||area.id!==areaId||!isSirsaServicePoint(lat,lon,address))return res.status(400).json({error:"GPS pin चुने हुए Sirsa / Ellenabad क्षेत्र के अंदर नहीं है। Coordinates verify करें।"});
+ if(mapsUrl&&!/^https?:\/\//i.test(mapsUrl))return res.status(400).json({error:"Google Maps Link valid URL होना चाहिए।"});
+ if(!pool)return res.status(503).json({error:"Database connected नहीं है; location save नहीं हुई।"});
+ const key=(name.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim()+" "+lat.toFixed(5)+","+lon.toFixed(5)).slice(0,450),areaName=area.name,allKeywords=[name,category,areaName,keywords].filter(Boolean).join(", ").slice(0,1200);
+ try{const r=await pool.query("INSERT INTO map_saved_locations(location_key,place_name,complete_address,latitude,longitude,source,category,area_name,search_keywords) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(location_key) DO UPDATE SET place_name=EXCLUDED.place_name,complete_address=EXCLUDED.complete_address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,source=EXCLUDED.source,category=EXCLUDED.category,area_name=EXCLUDED.area_name,search_keywords=EXCLUDED.search_keywords,last_selected_at=NOW() RETURNING id,(xmax=0) AS inserted",[key,name,address,lat,lon,mapsUrl?"admin_google_maps":"admin_manual",category,areaName,allKeywords]);mapSearchMemoryCache.clear();return res.status(201).json({ok:true,id:r.rows[0].id,updated:!r.rows[0].inserted,saved_for_customer_search:true});}
+ catch(e){console.error("Admin map location save error:",e);return res.status(500).json({error:"Location database में save नहीं हो पाई।"});}
 });
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
   try{return res.json(await readAppSettings());}
