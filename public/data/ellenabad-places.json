@@ -680,8 +680,8 @@
       "name": "Satluj Sports Complex",
       "category": "sports_complex",
       "address": "Mamera, Ellenabad",
-      "latitude": null,
-      "longitude": null,
+      "latitude": 29.4361904,
+      "longitude": 74.6759051,
       "plus_code": "CMPG+QH",
       "keywords": [
         "सतलुज स्पोर्ट्स कॉम्प्लेक्स",
@@ -693,9 +693,9 @@
         "खेल परिसर",
         "खेल मैदान"
       ],
-      "gps_status": "short_plus_code_needs_locality",
-      "gps_note": "User-provided short Plus Code CMPG+QH; confirm full Plus Code and exact pin",
-      "source": "User-provided location and Plus Code"
+      "gps_status": "public_cricket_venue_map_listing",
+      "gps_note": "Coordinates supplied from public cricket venue map listing; verify exact complex entrance on site",
+      "source": "Public cricket venue map listing; user supplied coordinates"
     },
     {
       "name": "Ellenabad Cricket Ground",
