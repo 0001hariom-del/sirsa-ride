@@ -2244,11 +2244,12 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
   try {
     if (pool) {
       const result = await pool.query(
-        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS total_earnings, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified') AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=(NOW() AT TIME ZONE 'Asia/Kolkata')::date),0)::int AS today_earnings, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified') AND date_trunc('month',created_at AT TIME ZONE 'Asia/Kolkata')=date_trunc('month',NOW() AT TIME ZONE 'Asia/Kolkata')),0)::int AS month_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn FROM rides WHERE driver_id=$1",
+        "SELECT COUNT(*) FILTER (WHERE status='completed')::int AS completed_rides, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS total_earnings, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified') AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=(NOW() AT TIME ZONE 'Asia/Kolkata')::date),0)::int AS today_earnings, COALESCE(SUM(ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified') AND date_trunc('month',created_at AT TIME ZONE 'Asia/Kolkata')=date_trunc('month',NOW() AT TIME ZONE 'Asia/Kolkata')),0)::int AS month_earnings, COALESCE(SUM(fare - ROUND(fare * 0.85)) FILTER (WHERE status='completed' AND payment_status IN ('paid','cash_deposit_verified')),0)::int AS platform_commission, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='pending'),0)::int AS pending_withdrawal, COALESCE((SELECT SUM(amount) FROM captain_withdrawals WHERE driver_id=$1 AND status='paid'),0)::int AS withdrawn, (SELECT parcel_deposit_status FROM drivers WHERE id=$1) AS parcel_deposit_status FROM rides WHERE driver_id=$1",
         [req.driverId]
       );
       const data=result.rows[0];
-      data.available_balance=Math.max(0,Number(data.total_earnings)-Number(data.pending_withdrawal)-Number(data.withdrawn));
+      data.security_deposit_held=data.parcel_deposit_status==="pending"?Math.min(200,Number(data.total_earnings)):0;
+      data.available_balance=Math.max(0,Number(data.total_earnings)-data.security_deposit_held-Number(data.pending_withdrawal)-Number(data.withdrawn));
       return res.json(data);
     }
     const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed");
@@ -2260,10 +2261,12 @@ app.get("/api/driver/earnings", requireDriver, async (req, res) => {
     const todayEarnings=settledForPeriod.filter(r=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(r.created_at))===todayKey).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const monthEarnings=settledForPeriod.filter(r=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).format(new Date(r.created_at))===monthKey).reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const platform=settled.reduce((sum,r)=>sum+Number(r.fare||0)-Math.round(Number(r.fare||0)*0.85),0);
+    const driver=memoryDrivers.find(d=>String(d.id)===req.driverId);
+    const securityHeld=driver?.parcel_deposit_status==="pending"?Math.min(200,total):0;
     const own=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId);
     const pending=own.filter(w=>w.status==="pending").reduce((sum,w)=>sum+w.amount,0);
     const withdrawn=own.filter(w=>w.status==="paid").reduce((sum,w)=>sum+w.amount,0);
-    res.json({completed_rides:completed.length,total_earnings:total,today_earnings:todayEarnings,month_earnings:monthEarnings,platform_commission:platform,pending_withdrawal:pending,withdrawn,available_balance:Math.max(0,total-pending-withdrawn)});
+    res.json({completed_rides:completed.length,total_earnings:total,today_earnings:todayEarnings,month_earnings:monthEarnings,platform_commission:platform,pending_withdrawal:pending,withdrawn,security_deposit_held:securityHeld,available_balance:Math.max(0,total-securityHeld-pending-withdrawn)});
   } catch(error) {
     console.error(error);
     res.status(500).json({error:"Could not load earnings"});
@@ -2293,11 +2296,12 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
     if(pool) {
       client=await pool.connect();
       await client.query("BEGIN");
-      const driver=await client.query("SELECT id FROM drivers WHERE id=$1 FOR UPDATE",[req.driverId]);
+      const driver=await client.query("SELECT id,parcel_deposit_status FROM drivers WHERE id=$1 FOR UPDATE",[req.driverId]);
       if(!driver.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({error:"Captain account नहीं मिला।"}); }
       const earned=await client.query("SELECT COALESCE(SUM(ROUND(fare * 0.85)),0)::int AS amount FROM rides WHERE driver_id=$1 AND status='completed' AND payment_status IN ('paid','cash_deposit_verified')",[req.driverId]);
       const reserved=await client.query("SELECT COALESCE(SUM(amount),0)::int AS amount FROM captain_withdrawals WHERE driver_id=$1 AND status IN ('pending','paid')",[req.driverId]);
-      const available=Number(earned.rows[0].amount)-Number(reserved.rows[0].amount);
+      const securityHeld=driver.rows[0].parcel_deposit_status==="pending"?Math.min(200,Number(earned.rows[0].amount)):0;
+      const available=Number(earned.rows[0].amount)-securityHeld-Number(reserved.rows[0].amount);
       if(amount>available) { await client.query("ROLLBACK"); return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"}); }
       await client.query("UPDATE drivers SET upi_id=$2 WHERE id=$1",[req.driverId,upiId]);
       const inserted=await client.query("INSERT INTO captain_withdrawals (driver_id,amount,upi_id) VALUES ($1,$2,$3) RETURNING id,amount,upi_id,status,created_at",[req.driverId,amount,upiId]);
@@ -2309,7 +2313,8 @@ app.post("/api/driver/withdrawals", requireDriver, async (req,res) => {
     const completed=memoryRides.filter(r=>String(r.driver_id)===req.driverId&&r.status==="completed"&&["paid","cash_deposit_verified"].includes(r.payment_status));
     const earned=completed.reduce((sum,r)=>sum+Math.round(Number(r.fare||0)*0.85),0);
     const reserved=memoryWithdrawals.filter(w=>String(w.driver_id)===req.driverId&&["pending","paid"].includes(w.status)).reduce((sum,w)=>sum+w.amount,0);
-    const available=earned-reserved;
+    const securityHeld=driver.parcel_deposit_status==="pending"?Math.min(200,earned):0;
+    const available=earned-securityHeld-reserved;
     if(amount>available) return res.status(400).json({error:"Available balance केवल ₹"+Math.max(0,available)+" है।"});
     driver.upi_id=upiId;
     const withdrawal={id:memoryWithdrawals.length+1,driver_id:req.driverId,amount,upi_id:upiId,status:"pending",created_at:new Date().toISOString()};
