@@ -8,90 +8,252 @@
       "name": "Ellenabad Railway Station",
       "category": "railway_station",
       "latitude": 29.443962,
-      "longitude": 74.657739
+      "longitude": 74.657739,
+      "keywords": [
+        "railway",
+        "railway station",
+        "rail station",
+        "rail",
+        "train station",
+        "train",
+        "station",
+        "railway stn",
+        "रेलवे स्टेशन",
+        "रेल स्टेशन",
+        "ट्रेन स्टेशन",
+        "स्टेशन"
+      ]
     },
     {
       "name": "Ellenabad Bus Stand",
       "category": "bus_stand",
       "latitude": null,
-      "longitude": null
+      "longitude": null,
+      "keywords": [
+        "bus",
+        "bus stand",
+        "busstand",
+        "bus stop",
+        "bus station",
+        "bus adda",
+        "बस",
+        "बस स्टैंड",
+        "बसस्टैंड",
+        "बस अड्डा",
+        "बस स्टॉप"
+      ]
     },
     {
       "name": "ND Hospital",
       "category": "hospital",
       "latitude": null,
       "longitude": null,
-      "address": "Mamera Road"
+      "address": "Mamera Road",
+      "keywords": [
+        "nd",
+        "nd hospital",
+        "hospital",
+        "clinic",
+        "doctor",
+        "अस्पताल",
+        "हॉस्पिटल",
+        "दवाखाना"
+      ]
     },
     {
       "name": "Government Hospital Ellenabad",
       "category": "hospital",
       "latitude": null,
       "longitude": null,
-      "address": "FCI Road"
+      "address": "FCI Road",
+      "keywords": [
+        "government hospital",
+        "govt hospital",
+        "civil hospital",
+        "sarkari hospital",
+        "सरकारी अस्पताल",
+        "सिविल अस्पताल",
+        "अस्पताल",
+        "hospital",
+        "हॉस्पिटल"
+      ]
     },
     {
       "name": "Janta Hospital",
       "category": "hospital",
       "latitude": null,
       "longitude": null,
-      "address": "Nohar Road, Main Bazar"
+      "address": "Nohar Road, Main Bazar",
+      "keywords": [
+        "janta",
+        "janta hospital",
+        "janata hospital",
+        "hospital",
+        "clinic",
+        "जनता अस्पताल",
+        "जनता हॉस्पिटल",
+        "अस्पताल"
+      ]
     },
     {
       "name": "Nain Ortho Hospital",
       "category": "hospital",
       "latitude": null,
       "longitude": null,
-      "address": "Main Bazar"
+      "address": "Main Bazar",
+      "keywords": [
+        "nain",
+        "nain ortho",
+        "ortho",
+        "orthopedic",
+        "orthopaedic",
+        "bone hospital",
+        "हड्डी अस्पताल",
+        "ऑर्थो",
+        "नैन अस्पताल",
+        "hospital",
+        "अस्पताल"
+      ]
     },
     {
       "name": "Chaudhary Eye and ENT Hospital",
       "category": "hospital",
       "latitude": null,
       "longitude": null,
-      "address": "Devi Lal Chowk"
+      "address": "Devi Lal Chowk",
+      "keywords": [
+        "chaudhary",
+        "choudhary",
+        "eye hospital",
+        "eyes",
+        "eye",
+        "ent",
+        "ear nose throat",
+        "आंख अस्पताल",
+        "आँख अस्पताल",
+        "नेत्र अस्पताल",
+        "कान नाक गला",
+        "चौधरी अस्पताल",
+        "hospital",
+        "अस्पताल"
+      ]
     },
     {
       "name": "Pallika Bazar",
       "category": "market",
       "latitude": null,
       "longitude": null,
-      "address": "Gandhi Chowk"
+      "address": "Gandhi Chowk",
+      "keywords": [
+        "pallika",
+        "पालिका",
+        "पालिका बाजार",
+        "palika bazar",
+        "palika market",
+        "market",
+        "bazaar",
+        "bazar",
+        "shopping",
+        "गांधी चौक",
+        "gandhi chowk",
+        "बाजार",
+        "मार्केट"
+      ]
     },
     {
       "name": "Shree Shyam Mandir Salasardham",
       "category": "temple",
       "latitude": null,
       "longitude": null,
-      "address": "Mamera Road"
+      "address": "Mamera Road",
+      "keywords": [
+        "shree shyam",
+        "shri shyam",
+        "shyam mandir",
+        "salasardham",
+        "salasar dham",
+        "mandir",
+        "temple",
+        "श्याम मंदिर",
+        "श्री श्याम मंदिर",
+        "सालासर धाम",
+        "मंदिर",
+        "धार्मिक स्थल"
+      ]
     },
     {
       "name": "Shri Maruti Hanuman Mandir",
       "category": "temple",
       "latitude": null,
       "longitude": null,
-      "address": "Ward 13"
+      "address": "Ward 13",
+      "keywords": [
+        "maruti",
+        "hanuman",
+        "hanuman mandir",
+        "maruti mandir",
+        "temple",
+        "mandir",
+        "हनुमान मंदिर",
+        "मारुति मंदिर",
+        "बजरंग बली मंदिर",
+        "मंदिर",
+        "धार्मिक स्थल"
+      ]
     },
     {
       "name": "Shri Shani Dev Mandir",
       "category": "temple",
       "latitude": null,
       "longitude": null,
-      "address": "Ward 13"
+      "address": "Ward 13",
+      "keywords": [
+        "shani",
+        "shani dev",
+        "shani mandir",
+        "temple",
+        "mandir",
+        "शनि मंदिर",
+        "शनि देव मंदिर",
+        "मंदिर",
+        "धार्मिक स्थल"
+      ]
     },
     {
       "name": "Gousala Ellenabad",
       "category": "religious_place",
       "latitude": null,
       "longitude": null,
-      "address": "Ward 8"
+      "address": "Ward 8",
+      "keywords": [
+        "gousala",
+        "gaushala",
+        "goshala",
+        "cow shelter",
+        "cow house",
+        "गौशाला",
+        "गोशाला",
+        "गाय घर",
+        "धार्मिक स्थल"
+      ]
     },
     {
       "name": "Gurudwara Singh Sabha",
       "category": "gurudwara",
       "latitude": null,
       "longitude": null,
-      "address": "Ellenabad"
+      "address": "Ellenabad",
+      "keywords": [
+        "gurudwara",
+        "gurudwara sahib",
+        "gurdwara",
+        "singh sabha",
+        "sikh temple",
+        "गुरुद्वारा",
+        "गुरुद्वारा सिंह सभा",
+        "सिंह सभा",
+        "गुरुद्वारा साहिब"
+      ]
     }
   ]
 }
