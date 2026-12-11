@@ -1237,7 +1237,7 @@ $("toggleDropMapBtn").addEventListener("click",()=>{
 
 $("pickup").addEventListener("input",()=>{
  pickupCoords=null;pickupPlaceMetadata=null;pickupSearchSeq++;$("pickupSuggestions").innerHTML="";clearTimeout(pickupSearchTimer);updateFarePreview();
- pickupSearchTimer=setTimeout(searchPickupText,350);
+ pickupSearchTimer=setTimeout(searchPickupText,500);
 });
 $("dropoff").addEventListener("focus",()=>{});
 $("dropoff").addEventListener("input",()=>{
@@ -1246,7 +1246,7 @@ $("dropoff").addEventListener("input",()=>{
  clearTimeout(dropoffSearchTimer);
  $("dropoffInfo").textContent="दुकान, अस्पताल, मेडिकल, रेस्टोरेंट या जगह का नाम लिखें — आसपास के विकल्प जल्दी दिखेंगे।";
  updateFarePreview();
- dropoffSearchTimer=setTimeout(searchDropoffText,350);
+ dropoffSearchTimer=setTimeout(searchDropoffText,500);
 });
 $("pickup").addEventListener("keydown",e=>{
  if(e.key==="Enter"){e.preventDefault();clearTimeout(pickupSearchTimer);const first=$("pickupSuggestions").querySelector("[data-address-index]");if(first)first.click();else searchPickupText();}
