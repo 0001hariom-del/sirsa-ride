@@ -981,7 +981,7 @@ async function getEllenabadLocalPlaceResults(raw,lat,lon,currentSeq){
   const output=[];
   for(const place of matched){
    if(currentSeq()===false)return null;
-   if(Number.isFinite(Number(place.latitude))&&Number.isFinite(Number(place.longitude))){
+   if(place.latitude!==null&&place.latitude!==undefined&&place.longitude!==null&&place.longitude!==undefined&&Number.isFinite(Number(place.latitude))&&Number.isFinite(Number(place.longitude))){
     output.push({name:place.name,type:place.category,lat:Number(place.latitude),lon:Number(place.longitude),display_name:[place.name,place.address,data.city,data.district,data.state,data.pincode].filter(Boolean).join(", "),source:"Sirsa Ride Local Places"});
     continue;
    }
