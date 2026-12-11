@@ -144,7 +144,6 @@ footer{text-align:center;color:#8390a3;font-size:11px;padding:20px 12px 28px}
 #bookingCard #customerName,#bookingCard #customerPhone{padding:11px 12px}
 #bookingCard #customerProfileStatus,#bookingCard form>p.muted[aria-live="polite"]{font-size:10px;margin:4px 0}
 #bookingCard .pickup-auto,#bookingCard .pickup-nearby,#bookingCard .vehicle,#bookingCard .address-tools{display:none!important}
-#bookingCard input#pickup{display:none!important}
 #bookingCard input#dropoff{padding:12px;border-radius:11px;font-size:13px}
 #bookingCard #currentLocationBtn{display:block!important}
 #bookingCard .map-toggle{width:100%;margin-top:7px;padding:9px 11px;text-align:center}
@@ -283,18 +282,7 @@ body{background:#edf2f8}
 #bookingCard form>p[aria-live="polite"],
 #bookingCard #customerProfileStatus{display:none!important}
 #bookingCard .booking-field-label{display:block!important;margin:10px 0 6px!important;font-size:11px!important;font-weight:800!important;color:#53647b!important}
-#bookingCard #pickup{display:none!important}
 #bookingCard #pickupInfo{display:block!important;margin:0!important;padding:11px 12px!important;min-height:42px!important;border:1px solid #dce5f1!important;border-radius:12px!important;background:#f4f7fb!important;color:#42536a!important;font-size:12px!important;line-height:1.4!important}
-#bookingCard #currentLocationBtn,
-#bookingCard #pickupSuggestions,
-#bookingCard #pickupAdvancedControls,
-#bookingCard #pickupAutoLabel,
-#bookingCard #togglePickupMapBtn,
-#bookingCard #pickupMapPanel,
-#bookingCard #toggleDropMapBtn,
-#bookingCard #dropMapPanel,
-#bookingCard .vehicle,
-#bookingCard #fareBreakdown{display:none!important}
 #bookingCard #dropoff{display:block!important;width:100%!important;height:54px!important;padding:0 14px!important;border:1.5px solid #d5dfed!important;border-radius:13px!important;background:#fff!important;color:#14253d!important;font-size:15px!important;font-weight:650!important;box-shadow:none!important}
 #bookingCard #dropoff::placeholder{color:#9aa8ba!important;font-weight:450!important}
 #bookingCard #dropSuggestions{margin-top:4px!important}
@@ -479,17 +467,28 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 
 <link rel="stylesheet" href="/design-system.css?v=20261210">
 
-<style id="sirsa-remove-requested-booking-prompts">
-/* Hide the exact customer booking header and GPS helper prompts requested for removal.
-   Keep the pickup input itself available so a customer can still select/edit the pickup. */
-#bookingCard .booking-screen-head,
-#bookingCard label[for="pickup"],
-#bookingCard #customerName,
-#bookingCard #customerPhone,
-#bookingCard #pickupInfo,
-#bookingCard #currentLocationBtn {
-  display: none !important;
+<style id="sirsa-booking-location-controls">
+/* The first booking step must expose pickup selection controls. */
+#bookingCard .sr-step-one label[for="pickup"],
+#bookingCard .sr-step-one #pickup,
+#bookingCard .sr-step-one #pickupInfo,
+#bookingCard .sr-step-one #currentLocationBtn,
+#bookingCard .sr-step-one #pickupAdvancedControls,
+#bookingCard .sr-step-one #togglePickupMapBtn,
+#bookingCard .sr-step-one #toggleDropMapBtn {
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
 }
+#bookingCard .sr-step-one #pickup{width:100%!important;min-height:48px!important}
+#bookingCard .sr-step-one #pickupAdvancedControls{height:auto!important;overflow:visible!important}
+#bookingCard .sr-step-one #pickupMapPanel.hidden,
+#bookingCard .sr-step-one #dropMapPanel.hidden{display:none!important}
+#bookingCard .sr-step-one #pickupMapPanel:not(.hidden),
+#bookingCard .sr-step-one #dropMapPanel:not(.hidden){display:block!important;visibility:visible!important}
+#bookingCard .sr-step-one #pickupMap,
+#bookingCard .sr-step-one #dropMap{display:block!important;min-height:190px!important}
+#bookingCard .sr-step-one #pickupSuggestions:not(:empty){display:block!important}
 </style>
 
 </head>
@@ -2415,10 +2414,6 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #bookingCard #customerPhone,
 #bookingCard #customerProfileStatus,
 #bookingCard form>p.muted[aria-live="polite"],
-#bookingCard .booking-screen-head,
-#bookingCard label[for="pickup"],
-#bookingCard #pickupInfo,
-#bookingCard #currentLocationBtn{display:none!important}
 
 
 /* Booking flow usability: expose every service mode and show clear two-step progress. */
@@ -2549,14 +2544,17 @@ button:disabled{opacity:.58;cursor:not-allowed}
  const dropPanel=document.getElementById("dropMapPanel");
  const pickupMapToggle=document.getElementById("togglePickupMapBtn");
  const dropMapToggle=document.getElementById("toggleDropMapBtn");
- [pickupPanel,dropPanel].forEach(panel=>panel&&panel.classList.remove("hidden"));
- if(pickupMapToggle)pickupMapToggle.textContent="✕ Pickup Map बंद करें";
- if(dropMapToggle)dropMapToggle.textContent="✕ Drop Map बंद करें";
+ // Keep both maps closed initially; customers open only the map they need.
+ if(pickupMapToggle)pickupMapToggle.textContent="🗺️ Map पर Pickup Pin चुनें";
+ if(dropMapToggle)dropMapToggle.textContent="🗺️ Map पर Drop Pin चुनें";
  function refreshBookingMaps(){
    if(card.classList.contains("hidden"))return;
-   if(typeof setupPickupMap==="function")setupPickupMap();
-   if(typeof setupDropMap==="function")setupDropMap();
-   window.setTimeout(()=>{if(pickupMap)pickupMap.invalidateSize();if(dropoffMap)dropoffMap.invalidateSize();},180);
+   if(pickupPanel&&!pickupPanel.classList.contains("hidden")&&typeof setupPickupMap==="function")setupPickupMap();
+   if(dropPanel&&!dropPanel.classList.contains("hidden")&&typeof setupDropMap==="function")setupDropMap();
+   window.setTimeout(()=>{
+     if(pickupPanel&&!pickupPanel.classList.contains("hidden")&&pickupMap)pickupMap.invalidateSize();
+     if(dropPanel&&!dropPanel.classList.contains("hidden")&&dropoffMap)dropoffMap.invalidateSize();
+   },180);
  }
  // Request GPS automatically when the customer opens the booking tab; button remains available for retry.
  document.querySelectorAll('[data-nav="booking"],.home-book').forEach(el=>el.addEventListener("click",()=>{
@@ -2569,22 +2567,4 @@ button:disabled{opacity:.58;cursor:not-allowed}
 </body>
 </html>
 
-<style id="sirsa-pickup-controls-fix">
-/* Pickup location controls must remain visible in step one, regardless of legacy booking styles. */
-#bookingCard .sr-step-one label[for="pickup"],
-#bookingCard .sr-step-one #pickup,
-#bookingCard .sr-step-one #pickupSuggestions,
-#bookingCard .sr-step-one #pickupInfo,
-#bookingCard .sr-step-one #currentLocationBtn,
-#bookingCard .sr-step-one #pickupAdvancedControls,
-#bookingCard .sr-step-one #togglePickupMapBtn {
-  display:block!important;
-  visibility:visible!important;
-  opacity:1!important;
-}
-#bookingCard .sr-step-one #pickup {width:100%!important;min-height:48px!important}
-#bookingCard .sr-step-one #pickupAdvancedControls {height:auto!important;overflow:visible!important}
-#bookingCard .sr-step-one #pickupMapPanel:not(.hidden) {display:block!important;visibility:visible!important}
-#bookingCard .sr-step-one #pickupMap {display:block!important;min-height:170px!important}
-#bookingCard .sr-step-one #togglePickupMapBtn {min-height:40px!important}
-</style>
+
