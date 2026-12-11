@@ -291,6 +291,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <div class="stat">पूरी हुई राइड<strong id="completedCount">0</strong></div>
 <div class="stat">कुल Captain कमाई<strong id="totalEarnings">₹0</strong></div>
 <div class="stat">निकालने योग्य बैलेंस<strong id="availableBalance">₹0</strong></div>
+<div class="stat">Parcel Security Hold<strong id="securityDepositHeld">₹0</strong></div>
 <div class="stat">Pending Withdrawal<strong id="pendingWithdrawal">₹0</strong></div>
 </div>
 
@@ -475,7 +476,9 @@ function showDashboard(driver){
     '<div class="profile-line"><b>Vehicle Number:</b> '+escapeHTML(driver.vehicle_number||"—")+'</div>'+
     '<div class="profile-line"><b>Vehicle Type:</b> '+escapeHTML(driver.vehicle_type||"Bike")+'</div>'+
     '<div class="profile-line"><b>KYC Status:</b> '+escapeHTML(driver.kyc_status||"Pending")+'</div>'+
-    '<div class="profile-line"><b>Account Status:</b> '+escapeHTML(driver.status||"Active")+'</div>';
+    '<div class="profile-line"><b>Account Status:</b> '+escapeHTML(driver.status||"Active")+'</div>'+
+     '<div class="profile-line"><b>Parcel Security Deposit:</b> ₹'+Number(driver.parcel_deposit_amount||200).toLocaleString("en-IN")+' · '+escapeHTML(driver.parcel_deposit_status||"Pending")+'</div>'+
+     '<div class="profile-line"><small>₹200 सीधे जमा करें या पहली Captain earnings में से ₹200 security के लिए hold होंगे। ₹200 पूरे होने पर Parcel delivery चालू होगी। यह राशि refundable है।</small></div>';
   showCaptainView("home");
   loadDashboard();
 
@@ -602,6 +605,8 @@ async function loadRides(){
       }
       if(ride.service_type==="parcel"){
         fields.push(["Package",ride.package_category||"General"]);
+        fields.push(["Declared Value","₹"+Number(ride.parcel_declared_value||0).toLocaleString("en-IN")]);
+        fields.push(["Security Level",ride.parcel_security_status==="protected"?"Extra Protection":"Standard"]);
         if(ride.package_weight_kg)fields.push(["Weight",ride.package_weight_kg+" KG"]);
         if(ride.receiver_name)fields.push(["Receiver",ride.receiver_name]);
         if(ride.receiver_phone)fields.push(["Receiver Mobile",ride.receiver_phone]);
@@ -1007,6 +1012,7 @@ async function loadEarnings(){
     $("completedCount").textContent=data.completed_rides ?? 0;
     $("totalEarnings").textContent="₹"+Number(data.total_earnings ?? 0).toLocaleString("en-IN");
     $("availableBalance").textContent="₹"+Number(data.available_balance ?? 0).toLocaleString("en-IN");
+    if($("securityDepositHeld"))$("securityDepositHeld").textContent="₹"+Number(data.security_deposit_held ?? 0).toLocaleString("en-IN");
     $("pendingWithdrawal").textContent="₹"+Number(data.pending_withdrawal ?? 0).toLocaleString("en-IN");
     $("withdrawAmount").max=String(Math.max(0,Number(data.available_balance||0)));
   }else{

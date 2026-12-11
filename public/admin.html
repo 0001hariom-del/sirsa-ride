@@ -660,6 +660,13 @@ function renderDrivers() {
     const uploaded=documentFields.filter(([,key])=>Boolean(driver[key])).length;
     const docs=documentFields.map(([label,key])=>driver[key] ? '<a target="_blank" rel="noopener noreferrer" href="'+escapeHTML(driver[key])+'">'+label+' ↗</a>' : '<span class="doc-missing">'+label+' · Missing</span>').join("<br>");
     const kycBadge=kyc==="approved"?"badge-approved":kyc==="rejected"?"badge-rejected":"badge-pending";
+    const depositStatus=String(driver.parcel_deposit_status||"pending");
+    const depositLabel=depositStatus==="verified"?"Direct Deposit Verified":depositStatus==="earned"?"Secured from Ride Earnings":depositStatus==="on_hold"?"On Hold":depositStatus==="refunded"?(driver.parcel_deposit_refund_reference==="EARNINGS_RELEASE"?"Released to Wallet":"Refunded"):"Pending";
+    const depositHtml='<div style="margin-bottom:8px"><b>Parcel Deposit: ₹'+Number(driver.parcel_deposit_amount||200).toLocaleString("en-IN")+'</b><br><span class="admin-pill">'+depositLabel+'</span>'+(driver.parcel_deposit_reference?'<br><small>Ref: '+escapeHTML(driver.parcel_deposit_reference)+'</small>':"")+((depositStatus==="pending"||depositStatus==="earned")&&driver.parcel_security_earned>0?'<br><small>Ride earnings: ₹'+Math.min(200,Number(driver.parcel_security_earned||0)).toLocaleString("en-IN")+' / ₹200 secured</small>':"")+'</div>'+
+      (depositStatus==="pending"||depositStatus==="refunded"?'<button class="success" data-action="deposit-verify" data-id="'+escapeHTML(driver.id)+'">Verify ₹200 Direct Deposit</button>':"")+
+      (depositStatus==="verified"?'<button class="danger" data-action="deposit-hold" data-id="'+escapeHTML(driver.id)+'">Hold Deposit</button><button class="secondary" data-action="deposit-refund" data-id="'+escapeHTML(driver.id)+'">Mark Refunded</button>':"")+
+      (depositStatus==="earned"?'<button class="secondary" data-action="deposit-refund" data-id="'+escapeHTML(driver.id)+'">Release ₹200 to Wallet</button>':"")+
+      (depositStatus==="on_hold"?'<button class="secondary" data-action="deposit-refund" data-id="'+escapeHTML(driver.id)+'">Mark Refunded</button>':"");
     return `
       <tr>
         <td>#${escapeHTML(driver.id)}</td><td><strong>${escapeHTML(driver.name)}</strong><br><small>${escapeHTML(driver.phone)}</small></td>
@@ -667,7 +674,7 @@ function renderDrivers() {
         <td><span class="admin-pill ${active?"pill-active":"pill-inactive"}">${escapeHTML(driver.status)}</span></td>
         <td><span class="admin-pill ${kycBadge}">${escapeHTML(kyc)}</span><br><small>${uploaded}/8 documents</small></td>
         <td><details class="kyc-documents"><summary>View documents (${uploaded}/8)</summary><div>${docs}${driver.kyc_note?'<p class="kyc-note">Admin note: '+escapeHTML(driver.kyc_note)+'</p>':""}</div></details></td>
-        <td class="captain-actions">
+        <td class="captain-actions">${depositHtml}
           <button class="secondary" data-action="edit" data-id="${escapeHTML(driver.id)}">Edit</button>
           <button class="secondary" data-action="pin" data-id="${escapeHTML(driver.id)}">Reset PIN</button>
           ${driver.status==="cancelled"?'<b class="danger">Permanently Cancelled</b>':'<button class="'+(active?"danger":"success")+'" data-action="toggle" data-id="'+escapeHTML(driver.id)+'" data-status="'+escapeHTML(driver.status)+'">'+(active?"Suspend ID":"Reactivate ID")+'</button>'}
@@ -1008,6 +1015,31 @@ $("driversBody").addEventListener("click", async event => {
       if(!confirm(question))return;
       await api(`/api/admin/drivers/${encodeURIComponent(id)}/kyc`,{method:"PATCH",body:JSON.stringify({status,note})});
       alert(status==="approved"?"Captain KYC Approved.":isRevoke?"KYC revoked. Captain को दोबारा verification की जरूरत होगी।":"KYC Rejected. Captain दोबारा documents upload कर सकता है।");
+    }
+
+    if (action === "deposit-verify" || action === "deposit-hold" || action === "deposit-refund") {
+      if(action==="deposit-verify"){
+        const reference=(prompt("₹200 actual payment receive होने के बाद UTR / receipt reference दर्ज करें:")||"").trim();
+        if(!reference)return alert("Payment reference जरूरी है।");
+        if(!confirm("क्या ₹200 Captain से वास्तव में receive और verify हो चुके हैं?"))return;
+        await api("/api/admin/drivers/"+encodeURIComponent(id)+"/parcel-deposit",{method:"PATCH",body:JSON.stringify({action:"verify",reference})});
+      }else if(action==="deposit-hold"){
+        const note=(prompt("Deposit hold करने का कारण लिखें:")||"").trim();if(!note)return alert("कारण जरूरी है।");
+        if(!confirm("Deposit को जांच तक On Hold करें? इस Captain को Parcel dispatch नहीं मिलेगा।"))return;
+        await api("/api/admin/drivers/"+encodeURIComponent(id)+"/parcel-deposit",{method:"PATCH",body:JSON.stringify({action:"hold",note})});
+      }else{
+        const captain=allDrivers.find(item=>String(item.id)===String(id));
+        let reference="";
+        if(captain?.parcel_deposit_status==="earned"){
+          if(!confirm("₹200 Captain की पहली earnings से hold थे। अब यह राशि Captain के withdrawable wallet balance में release होगी। जारी रखें?"))return;
+          reference="EARNINGS_RELEASE";
+        }else{
+          reference=(prompt("₹200 refund वास्तव में भेजने के बाद UTR / refund reference दर्ज करें:")||"").trim();if(!reference)return alert("Refund reference जरूरी है।");
+          if(!confirm("क्या ₹200 Captain को वापस कर दिए गए हैं?"))return;
+        }
+        await api("/api/admin/drivers/"+encodeURIComponent(id)+"/parcel-deposit",{method:"PATCH",body:JSON.stringify({action:"refund",reference})});
+      }
+      alert("Parcel deposit status updated.");
     }
 
     if (action === "edit") {
