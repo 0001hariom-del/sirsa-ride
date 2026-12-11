@@ -1423,6 +1423,7 @@ async function fetchMapSearch(query,lat,lon){
  throw new Error("All map search providers failed: "+settled.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"provider error").join("; "));
 }
 
+// Local POI autocomplete fallback:
 // Search named local businesses (shops, clinics, hospitals, restaurants, etc.) from OSM.
 // This runs alongside autocomplete and is cached so repeated keystrokes stay responsive.
 const localPoiMemoryCache = new Map();
