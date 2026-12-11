@@ -1564,13 +1564,25 @@ app.get("/api/maps/search",async(req,res)=>{
   }catch(cacheError){console.warn("Map search cache read skipped:",cacheError.message);}
  }
  try{
-  // Ask the fast geocoder first; call the heavier Overpass lookup only if needed.
-  const base=await fetchMapSearch(query,lat,lon);
+  // Run geocoder and named-local-place lookup together for category/business searches.
   const needsLocal=/med|chemist|pharm|medicine|दवा|मेडिकल|दवाई|hosp|हॉस्पिटल|अस्पताल|clin|क्लिनिक|rest|रेस्टोरेंट|ढाबा|hotel|होटल|gen|grocer|किराना|store|दुकान/i.test(query);
-  let local=[];
-  if(base.length<3||(needsLocal&&base.length<8)){
-   try{local=await fetchLocalNamedPlaces(query,lat,lon);}
-   catch(localError){console.warn("Local POI lookup skipped; keeping geocoder results:",localError.message);}
+  let base=[],local=[];
+  if(needsLocal){
+   const [baseResult,localResult]=await Promise.allSettled([
+    fetchMapSearch(query,lat,lon),
+    fetchLocalNamedPlaces(query,lat,lon)
+   ]);
+   if(baseResult.status==="fulfilled")base=baseResult.value||[];
+   else console.warn("Geocoder lookup skipped:",baseResult.reason?.message||baseResult.reason);
+   if(localResult.status==="fulfilled")local=localResult.value||[];
+   else console.warn("Local POI lookup skipped; keeping geocoder results:",localResult.reason?.message||localResult.reason);
+   if(baseResult.status==="rejected"&&localResult.status==="rejected")throw baseResult.reason||localResult.reason;
+  }else{
+   base=await fetchMapSearch(query,lat,lon);
+   if(base.length<3){
+    try{local=await fetchLocalNamedPlaces(query,lat,lon);}
+    catch(localError){console.warn("Local POI lookup skipped; keeping geocoder results:",localError.message);}
+   }
   }
   const seen=new Set(),results=[];
   for(const place of [...local,...base]){
