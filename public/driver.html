@@ -291,6 +291,7 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <div class="stat">पूरी हुई राइड<strong id="completedCount">0</strong></div>
 <div class="stat">कुल Captain कमाई<strong id="totalEarnings">₹0</strong></div>
 <div class="stat">निकालने योग्य बैलेंस<strong id="availableBalance">₹0</strong></div>
+<div class="stat">Parcel Security Hold<strong id="securityDepositHeld">₹0</strong></div>
 <div class="stat">Pending Withdrawal<strong id="pendingWithdrawal">₹0</strong></div>
 </div>
 
@@ -1011,6 +1012,7 @@ async function loadEarnings(){
     $("completedCount").textContent=data.completed_rides ?? 0;
     $("totalEarnings").textContent="₹"+Number(data.total_earnings ?? 0).toLocaleString("en-IN");
     $("availableBalance").textContent="₹"+Number(data.available_balance ?? 0).toLocaleString("en-IN");
+    if($("securityDepositHeld"))$("securityDepositHeld").textContent="₹"+Number(data.security_deposit_held ?? 0).toLocaleString("en-IN");
     $("pendingWithdrawal").textContent="₹"+Number(data.pending_withdrawal ?? 0).toLocaleString("en-IN");
     $("withdrawAmount").max=String(Math.max(0,Number(data.available_balance||0)));
   }else{
