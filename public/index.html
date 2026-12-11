@@ -1051,7 +1051,7 @@ $("confirmDropLocationBtn").addEventListener("click",async()=>{
  $("dropoffInfo").textContent="✓ Drop Location Confirmed और database में सुरक्षित: "+dropoffPlaceMetadata.complete_address;updateFarePreview();
 });
 function selectDropoff(lat,lng){setDropoffPoint(Number(lat),Number(lng),true);}
-let publicAppSettings={bike_enabled:true,auto_enabled:true,parcel_enabled:true,base_fare:0,per_km_fare:10,bike_per_km_fare:10,auto_per_km_fare:12,service_areas:["Sirsa","Ellenabad"]};
+let publicAppSettings={bike_enabled:true,auto_enabled:true,parcel_enabled:true,base_fare:0,per_km_fare:10,bike_per_km_fare:10,auto_per_km_fare:12,intercity_bike_per_km_fare:10,intercity_auto_per_km_fare:12,service_areas:["Sirsa","Ellenabad"]};
 let selectedRideVehicleType="bike";
 async function loadPublicAppSettings(){try{const r=await fetch("/api/public/settings");if(r.ok)publicAppSettings={...publicAppSettings,...await r.json()};}catch(e){}updateServiceAvailability();updateFarePreview();}
 function updateServiceAvailability(){const bike=$("rideModeBtn"),parcel=$("parcelModeBtn");if(bike){bike.disabled=!publicAppSettings.bike_enabled;bike.title=bike.disabled?"Bike Taxi फिलहाल बंद है":"";}if(parcel){parcel.disabled=!publicAppSettings.parcel_enabled;parcel.title=parcel.disabled?"Parcel Service फिलहाल बंद है":"";}const bikeChoice=$("bikeChoiceBtn"),autoChoice=$("autoChoiceBtn");if(bikeChoice)bikeChoice.disabled=!publicAppSettings.bike_enabled;if(autoChoice)autoChoice.disabled=publicAppSettings.auto_enabled===false;if($("farePreview")&&!pickupCoords&&!dropoffCoords)$("farePreview").textContent="Pickup और Drop चुनें";}
@@ -1069,7 +1069,7 @@ async function updateFarePreview(){
     if(!dropoffTargetMarker)dropoffTargetMarker=L.marker([b.latitude,b.longitude]).addTo(dropoffMap).bindTooltip("Drop");else dropoffTargetMarker.setLatLng([b.latitude,b.longitude]);
     dropoffMap.fitBounds(L.latLngBounds(points),{padding:[24,24],maxZoom:16});
   }}
-  const billableKm=Math.max(1,Math.ceil(km)),bikeRate=Number(publicAppSettings.bike_per_km_fare??publicAppSettings.per_km_fare??10),autoRate=Number(publicAppSettings.auto_per_km_fare??12);
+  const billableKm=Math.max(1,Math.ceil(km)),isIntercity=$("serviceType").value==="intercity",bikeRate=Number(isIntercity?(publicAppSettings.intercity_bike_per_km_fare??publicAppSettings.bike_per_km_fare??10):(publicAppSettings.bike_per_km_fare??publicAppSettings.per_km_fare??10)),autoRate=Number(isIntercity?(publicAppSettings.intercity_auto_per_km_fare??publicAppSettings.auto_per_km_fare??12):(publicAppSettings.auto_per_km_fare??12));
   const tripMultiplier=$("serviceType").value==="intercity"&&intercityTripType==="round_trip"?2:1;
   const bikeFare=billableKm*bikeRate*tripMultiplier,autoFare=billableKm*autoRate*tripMultiplier;$("bikeFareOption").textContent="₹"+bikeFare;$("autoFareOption").textContent="₹"+autoFare;$("farePreview").textContent="₹"+(selectedRideVehicleType==="auto"?autoFare:bikeFare);$("fareBreakdown").textContent="";
  }catch(e){if(request!==routePreviewRequest)return;$("farePreview").textContent="Route उपलब्ध नहीं";$("bikeFareOption").textContent="—";$("autoFareOption").textContent="—";$("dropoffInfo").textContent=(dropoffConfirmed?"✓ Drop confirmed. ":"")+(e.message||"सड़क का Route नहीं मिला। Map पर सड़क के पास pin चुनें।");}
