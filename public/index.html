@@ -2568,3 +2568,23 @@ button:disabled{opacity:.58;cursor:not-allowed}
 <script>(function(){const btn=document.getElementById("srWebBook");if(btn)btn.addEventListener("click",function(){const p=document.getElementById("srWebPickup"),d=document.getElementById("srWebDrop"),ap=document.getElementById("pickup"),ad=document.getElementById("dropoff");if(ap&&p&&p.value.trim()&&p.value.trim()!=="Current Location"){ap.value=p.value.trim();ap.dispatchEvent(new Event("input",{bubbles:true}));}if(ad&&d&&d.value.trim()){ad.value=d.value.trim();ad.dispatchEvent(new Event("input",{bubbles:true}));}const open=document.querySelector('[data-open="booking"]');if(open)open.click();});})();</script>
 </body>
 </html>
+
+<style id="sirsa-pickup-controls-fix">
+/* Pickup location controls must remain visible in step one, regardless of legacy booking styles. */
+#bookingCard .sr-step-one label[for="pickup"],
+#bookingCard .sr-step-one #pickup,
+#bookingCard .sr-step-one #pickupSuggestions,
+#bookingCard .sr-step-one #pickupInfo,
+#bookingCard .sr-step-one #currentLocationBtn,
+#bookingCard .sr-step-one #pickupAdvancedControls,
+#bookingCard .sr-step-one #togglePickupMapBtn {
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+#bookingCard .sr-step-one #pickup {width:100%!important;min-height:48px!important}
+#bookingCard .sr-step-one #pickupAdvancedControls {height:auto!important;overflow:visible!important}
+#bookingCard .sr-step-one #pickupMapPanel:not(.hidden) {display:block!important;visibility:visible!important}
+#bookingCard .sr-step-one #pickupMap {display:block!important;min-height:170px!important}
+#bookingCard .sr-step-one #togglePickupMapBtn {min-height:40px!important}
+</style>
