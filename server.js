@@ -5,6 +5,7 @@ const http = require("http");
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const path = require("path");
+const majorMapLocations = require("./data/major-map-locations.json");
 const { selectNearestEligibleDriver } = require("./dispatch-utils");
 const { dedupeRoutes } = require("./route-utils");
 
@@ -401,6 +402,30 @@ async function initDb() {
   await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Other'");
   await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS area_name TEXT NOT NULL DEFAULT 'Ellenabad'");
   await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS search_keywords TEXT NOT NULL DEFAULT ''");
+
+  // Idempotently seed curated, named public map POIs. Existing manual coordinates/names are never overwritten.
+  for (const place of majorMapLocations.places) {
+    const area = getServiceArea(place.latitude, place.longitude);
+    if (!area || area.id !== place.area || !isSirsaServicePoint(place.latitude, place.longitude, place.address)) continue;
+    const locationKey = (place.name.toLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim()
+      + " " + Number(place.latitude).toFixed(5) + "," + Number(place.longitude).toFixed(5)).slice(0, 450);
+    const completeAddress = [place.address, area.name, "Sirsa, Haryana, India"].filter(Boolean).join(", ").slice(0, 500);
+    const keywords = [place.name, place.category, area.name, place.keywords].filter(Boolean).join(", ").slice(0, 1200);
+    await pool.query(`
+      INSERT INTO map_saved_locations
+        (location_key, place_name, complete_address, latitude, longitude, source, category, area_name, search_keywords)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      ON CONFLICT (location_key) DO UPDATE SET
+        category = CASE WHEN map_saved_locations.category = 'Other' THEN EXCLUDED.category ELSE map_saved_locations.category END,
+        area_name = EXCLUDED.area_name,
+        search_keywords = CASE
+          WHEN POSITION($9 IN COALESCE(map_saved_locations.search_keywords,'')) > 0 THEN map_saved_locations.search_keywords
+          ELSE LEFT(CONCAT_WS(', ', NULLIF(map_saved_locations.search_keywords,''), $9), 1200)
+        END
+    `, [locationKey, place.name, completeAddress, Number(place.latitude), Number(place.longitude),
+      "seed_" + place.source, place.category, area.name, keywords]);
+  }
+  mapSearchMemoryCache.clear();
 
 
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
