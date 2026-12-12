@@ -407,7 +407,7 @@ async function initDb() {
   for (const place of majorMapLocations.places) {
     const area = getServiceArea(place.latitude, place.longitude);
     if (!area || area.id !== place.area || !isSirsaServicePoint(place.latitude, place.longitude, place.address)) continue;
-    const locationKey = (place.name.toLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim()
+    const locationKey = (place.name.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
       + " " + Number(place.latitude).toFixed(5) + "," + Number(place.longitude).toFixed(5)).slice(0, 450);
     const completeAddress = [place.address, area.name, "Sirsa, Haryana, India"].filter(Boolean).join(", ").slice(0, 500);
     const keywords = [place.name, place.category, area.name, place.keywords].filter(Boolean).join(", ").slice(0, 1200);
