@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Major public map POIs for Sirsa and Ellenabad. Coordinates are map/directory pins; confirm entrances on site before dispatch-critical use.",
+  "description": "Curated public map POIs for Sirsa and Ellenabad. Includes directory/map pins and Google Maps Plus Code-derived coordinates; these are map pins, not field-surveyed entrances. Private residences are not named or enumerated.",
   "places": [
     {
       "name": "Khurana Hospital and Ultrasound Centre",
@@ -381,6 +381,86 @@
       "keywords": "Sanjivani Hospital Sirsa | संजीवनी अस्पताल सिरसा | संजीवनी हॉस्पिटल | Sanjivani Hospital Sirsa | Sanjivani Multispeciality Hospital | Hisar Road Hospital Sirsa | Railway Overbridge Hospital | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
       "area": "Sirsa",
       "source": "public_hospital_directory_gps"
+    },
+    {
+      "name": "Block Education Officer Office Ellenabad",
+      "category": "Government Office",
+      "address": "Mamera Road, Ellenabad, Haryana 125102",
+      "latitude": 29.448921875,
+      "longitude": 74.6629625,
+      "keywords": "BEO Ellenabad | Block Education Officer Office | बीईओ कार्यालय | खंड शिक्षा अधिकारी | शिक्षा विभाग दफ्तर | BEO daftar | Mamera Road | Ellenabad",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "SDCH Government Hospital Ellenabad",
+      "category": "Hospital",
+      "address": "Old Railway Road, Ellenabad, Haryana 125102",
+      "latitude": 29.447171875,
+      "longitude": 74.6599125,
+      "keywords": "SDCH Ellenabad | Government Hospital Ellenabad | Sub Divisional Civil Hospital | सरकारी अस्पताल ऐलनाबाद | सिविल अस्पताल | सरकारी हस्पताल | Sarkari Aspatal | Civil Hospital Ellenabad | Old Railway Road",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Tehsil Campus Ellenabad",
+      "category": "Government Office",
+      "address": "Sirsa Road, Ellenabad, Haryana 125102",
+      "latitude": 29.446640625,
+      "longitude": 74.6593625,
+      "keywords": "Tehsil Campus Ellenabad | तहसील परिसर | तहसील कार्यालय | Mini Secretariat Ellenabad | Tehsil daftar | Sirsa Road",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Grain Market Ellenabad",
+      "category": "Market",
+      "address": "Anaj Mandi, Ellenabad, Haryana 125102",
+      "latitude": 29.439828125,
+      "longitude": 74.6642375,
+      "keywords": "Grain Market Ellenabad | Anaj Mandi | अनाज मंडी | धान मंडी | गल्ला मंडी | अनाज मार्केट | Mandi Ellenabad | किसान मंडी",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Employment Office Ellenabad",
+      "category": "Government Office",
+      "address": "Sirsa-Ellenabad Road, Ellenabad, Haryana 125102",
+      "latitude": 29.443015625,
+      "longitude": 74.6651375,
+      "keywords": "Employment Office Ellenabad | Employment Exchange | रोजगार कार्यालय | रोजगार दफ्तर | Naukri daftar | Job office Ellenabad | Sirsa Ellenabad Road",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Nain Ortho and Multispeciality Hospital",
+      "category": "Hospital",
+      "address": "Main Bazar, near Devi Lal Chowk, Ellenabad, Haryana 125102",
+      "latitude": 29.449078125,
+      "longitude": 74.6625875,
+      "keywords": "Nain Ortho and Multispeciality Hospital | Nain Hospital | नैन ऑर्थो अस्पताल | हड्डियों का अस्पताल | हड्डी रोग अस्पताल | Ortho Hospital Ellenabad | Devi Lal Chowk",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Auto Market Ellenabad",
+      "category": "Workshop",
+      "address": "Unnamed Road, Ellenabad, Haryana 125102",
+      "latitude": 29.445796875,
+      "longitude": 74.6636875,
+      "keywords": "Auto Market Ellenabad | Auto Market | ऑटो मार्केट | गाड़ी रिपेयर मार्केट | मोटर मार्केट | mechanic market | workshop market | bike car repair",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Municipal Committee Ellenabad",
+      "category": "Government Office",
+      "address": "Ellenabad, Haryana 125102",
+      "latitude": 29.446640625,
+      "longitude": 74.6593625,
+      "keywords": "Municipal Committee Ellenabad | नगर पालिका ऐलनाबाद | नगरपालिका कार्यालय | MC Ellenabad | Nagar Palika | नगर परिषद | property tax office",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
     }
   ]
 }
