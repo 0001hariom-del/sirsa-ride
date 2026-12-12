@@ -1750,7 +1750,7 @@ app.patch("/api/admin/map-locations/:id",requireAdmin,async(req,res)=>{
  if(!allowed.some(x=>x.toLowerCase()===category.toLowerCase()))return res.status(400).json({error:"Valid location category चुनें।"});
  if(!pool)return res.status(503).json({error:"Database connected नहीं है।"});
  try{
-  const result=await pool.query("UPDATE map_saved_locations SET category=$2, search_keywords=(SELECT string_agg(DISTINCT value, ', ') FROM (SELECT trim(value) AS value FROM unnest(string_to_array(COALESCE(search_keywords,''), ',')) AS value WHERE trim(value)<>'' AND lower(trim(value))<>lower(COALESCE(map_saved_locations.category,'')) UNION SELECT $2) terms) WHERE id=$1 RETURNING id,category,search_keywords",[id,category]);
+  const result=await pool.query("UPDATE map_saved_locations SET category=$2, search_keywords=(SELECT string_agg(DISTINCT value, ', ') FROM (SELECT trim(value) AS value FROM unnest(string_to_array(COALESCE(search_keywords,''), ',')) AS keyword_values(keyword) WHERE trim(keyword)<>'' AND lower(trim(keyword))<>lower(COALESCE(map_saved_locations.category,'')) UNION SELECT $2) terms) WHERE id=$1 RETURNING id,category,search_keywords",[id,category]);
   if(!result.rowCount)return res.status(404).json({error:"Saved location नहीं मिली।"});
   mapSearchMemoryCache.clear();
   return res.json({ok:true,...result.rows[0]});
