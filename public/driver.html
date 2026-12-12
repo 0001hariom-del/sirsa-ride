@@ -238,6 +238,23 @@ header,.section-nav,.admin-nav,.captain-nav,.auth-tabs{
 <input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="4 से 6 अंकों का PIN" required>
 <button type="submit" id="loginButton">Login</button>
 </form>
+<p style="text-align:center;margin:16px 0 0">नए Captain हैं? <button type="button" class="grey" id="showSignupButton">Captain Sign Up</button></p>
+</section>
+
+<section class="card hidden" id="signupSection" style="max-width:470px;margin:0 auto 24px">
+<h3>📝 Captain Registration</h3>
+<p>अपनी जानकारी भरें। Admin approval के बाद आप Login कर पाएँगे।</p>
+<div id="signupMessage"></div>
+<form id="signupForm">
+<label>पूरा नाम *</label><input id="signupName" required maxlength="80" autocomplete="name" placeholder="आपका नाम">
+<label>मोबाइल नंबर *</label><input id="signupPhone" type="tel" inputmode="numeric" required pattern="[+]?[0-9]{10,15}" placeholder="10 अंकों का मोबाइल नंबर">
+<label>वाहन चुनें *</label><select id="signupVehicleType" required><option value="">चुनें</option><option value="bike">Bike</option><option value="auto">Auto</option></select>
+<label>वाहन नंबर *</label><input id="signupVehicleNumber" required maxlength="15" placeholder="जैसे HR24AB1234">
+<label>अपना 4–6 अंकों का Login PIN बनाएँ *</label><input id="signupPin" type="password" inputmode="numeric" minlength="4" maxlength="6" pattern="[0-9]{4,6}" required placeholder="4 से 6 अंक">
+<label>PIN दोबारा डालें *</label><input id="signupPinConfirm" type="password" inputmode="numeric" minlength="4" maxlength="6" pattern="[0-9]{4,6}" required placeholder="PIN confirm करें">
+<button type="submit" id="signupSubmit" class="green" style="width:100%;margin-top:14px">Registration Submit करें</button>
+<button type="button" class="grey" id="backToLoginButton" style="width:100%;margin-top:8px">← Login पर वापस</button>
+</form>
 </section>
 
 <section id="dashboard" class="hidden">
@@ -1097,6 +1114,24 @@ $("withdrawForm").addEventListener("submit",async event=>{
   }finally{
     button.disabled=false;
   }
+});
+
+$("showSignupButton").addEventListener("click",()=>{$("loginSection").classList.add("hidden");$("signupSection").classList.remove("hidden");});
+$("backToLoginButton").addEventListener("click",()=>{$("signupSection").classList.add("hidden");$("loginSection").classList.remove("hidden");});
+$("signupForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const pin=$("signupPin").value,confirmPin=$("signupPinConfirm").value;
+  if(pin!==confirmPin){message($("signupMessage"),"दोनों PIN एक जैसे होने चाहिए।",true);return;}
+  const button=$("signupSubmit");button.disabled=true;button.textContent="Submitting...";
+  try{
+    const result=await api("/api/driver/register",{method:"POST",body:JSON.stringify({
+      name:$("signupName").value.trim(),phone:$("signupPhone").value.trim(),
+      vehicle_type:$("signupVehicleType").value,vehicle_number:$("signupVehicleNumber").value.trim().toUpperCase(),pin
+    })});
+    $("signupForm").reset();
+    message($("signupMessage"),result.message||"Registration भेज दी गई है। Admin approval के बाद Login करें।");
+  }catch(error){message($("signupMessage"),error.message,true);}
+  finally{button.disabled=false;button.textContent="Registration Submit करें";}
 });
 
 $("loginForm").addEventListener("submit",async e=>{

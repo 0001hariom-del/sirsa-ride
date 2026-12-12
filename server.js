@@ -2037,6 +2037,40 @@ app.post("/api/admin/drivers", requireAdmin, async (req, res) => {
 // DRIVER LOGIN
 // =====================================
 
+// Public Captain self-registration. New accounts remain inactive until Admin approval.
+app.post("/api/driver/register", async (req, res) => {
+  try {
+    const name=String(req.body?.name||"").trim();
+    const phone=String(req.body?.phone||"").trim();
+    const vehicleType=String(req.body?.vehicle_type||"").trim().toLowerCase();
+    const vehicleNumber=String(req.body?.vehicle_number||"").trim().toUpperCase();
+    const pin=String(req.body?.pin||"");
+    if(!name||name.length>80||!/^\+?[0-9]{10,15}$/.test(phone)||!["bike","auto"].includes(vehicleType)||!vehicleNumber||vehicleNumber.length>15||!validPin(pin)){
+      return res.status(400).json({error:"सभी जानकारी सही भरें। PIN 4 से 6 अंकों का होना चाहिए।"});
+    }
+    const pinData=makePinHash(pin);
+    let driver;
+    if(pool){
+      const result=await pool.query(
+        `INSERT INTO drivers (name,phone,vehicle_type,vehicle_number,status,pin_hash,pin_salt)
+         VALUES ($1,$2,$3,$4,'inactive',$5,$6)
+         RETURNING id,name,phone,vehicle_type,vehicle_number,status,created_at`,
+        [name,phone,vehicleType,vehicleNumber,pinData.pin_hash,pinData.pin_salt]
+      );
+      driver=result.rows[0];
+    }else{
+      if(memoryDrivers.some(item=>item.phone===phone))return res.status(409).json({error:"इस मोबाइल नंबर से Captain पहले से registered है।"});
+      driver={id:Date.now(),name,phone,vehicle_type:vehicleType,vehicle_number:vehicleNumber,status:"inactive",...pinData,created_at:new Date().toISOString()};
+      memoryDrivers.unshift(driver);
+    }
+    return res.status(201).json({ok:true,message:"Registration सफल! Admin approval के बाद आपका Captain account चालू होगा।",driver:{id:driver.id,status:driver.status}});
+  }catch(error){
+    if(error.code==="23505")return res.status(409).json({error:"इस मोबाइल नंबर से Captain पहले से registered है।"});
+    console.error("Captain registration failed:",error);
+    return res.status(500).json({error:"Registration अभी नहीं हो पाया। कृपया दोबारा कोशिश करें।"});
+  }
+});
+
 app.post("/api/driver/login", async (req, res) => {
   try {
     const ip = req.ip || "unknown";
