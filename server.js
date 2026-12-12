@@ -1764,6 +1764,63 @@ app.post("/api/admin/map-locations/bulk",requireAdmin,async(req,res)=>{
  mapSearchMemoryCache.clear();
  return res.status(200).json({ok:true,saved:results.filter(x=>x.status==="saved").length,skipped:results.filter(x=>x.status==="skipped").length,results});
 });
+// Admin-only OpenStreetMap bulk import for Ellenabad. Imports named public features only;
+// private residential buildings and unnamed houses are deliberately excluded.
+app.post("/api/admin/map-locations/import-osm",requireAdmin,async(req,res)=>{
+ if(!pool)return res.status(503).json({error:"Database connected नहीं है; import नहीं हुआ।"});
+ const area=SERVICE_AREAS.ellenabad,b=area.bounds;
+ const bbox=[b.south,b.west,b.north,b.east].join(",");
+ const query='[out:json][timeout:45];(nwr["name"]('+bbox+'););out center tags;';
+ try{
+  const response=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","Accept":"application/json","User-Agent":"SirsaRide/1.0 (Ellenabad public POI import)"},body:"data="+encodeURIComponent(query),signal:AbortSignal.timeout(55000)});
+  if(!response.ok)throw new Error("OpenStreetMap data service HTTP "+response.status);
+  const payload=await response.json(),elements=Array.isArray(payload.elements)?payload.elements:[];
+  if(!elements.length)return res.json({ok:true,received:0,saved:0,skipped:0,message:"इस क्षेत्र में named OSM features नहीं मिले।"});
+  const classify=t=>{
+   if(t.amenity==="hospital"||t.healthcare==="hospital")return "Hospital";
+   if(t.amenity==="clinic"||t.healthcare==="clinic"||t.amenity==="doctors")return "Clinic";
+   if(t.amenity==="school"||t.amenity==="college"||t.amenity==="university")return "School / College";
+   if(t.amenity==="place_of_worship")return "Religious Place";
+   if(t.amenity==="bus_station")return "Bus Stand";
+   if(t.railway==="station")return "Railway Station";
+   if(t.amenity==="pharmacy"||t.shop==="chemist")return "Medical Store";
+   if(t.shop)return "Shop";
+   if(t.office||t.amenity==="post_office"||t.amenity==="police"||t.amenity==="fire_station")return "Government / Office";
+   if(t.amenity==="marketplace")return "Market";
+   if(t.leisure==="park"||t.leisure==="sports_centre"||t.leisure==="playground")return "Park / Sports";
+   if(t.highway&&t.name)return "Road";
+   if(t.building&&t.building!=="yes")return "Building";
+   if(t.amenity)return "Public Place";
+   return "";
+  };
+  const client=await pool.connect();let saved=0,skipped=0;
+  try{
+   await client.query("BEGIN");
+   for(const el of elements){
+    const t=el.tags||{},name=String(t.name||t["name:en"]||t["name:hi"]||"").trim();
+    if(!name||name.length>180||/^(house|home|residential|dwelling)$/i.test(String(t.building||""))) {skipped++;continue;}
+    const lat=Number(el.lat??el.center?.lat),lon=Number(el.lon??el.center?.lon);
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||!isSirsaServicePoint(lat,lon,name)) {skipped++;continue;}
+    const category=classify(t);if(!category){skipped++;continue;}
+    const areaCheck=getServiceArea(lat,lon);if(areaCheck?.id!=="ellenabad"){skipped++;continue;}
+    const addr=[t["addr:street"],t["addr:suburb"],t["addr:place"],"Ellenabad","Haryana 125102"].filter(Boolean).join(", ");
+    const address=addr||[name,"Ellenabad","Haryana 125102"].join(", ");
+    const tags=[t.amenity,t.shop,t.office,t.leisure,t.highway,t.railway,t.building,t.cuisine,t["name:hi"],t["name:pa"]].filter(Boolean).join(", ");
+    const keywords=[name,t["name:hi"],t["name:pa"],t.alt_name,t.short_name,category,t["addr:street"],t["addr:suburb"],"Ellenabad ऐलनाबाद Ellnabad"].filter(Boolean).join(", ").slice(0,1200);
+    const key=("osm:"+el.type+":"+el.id).slice(0,450);
+    const result=await client.query(`INSERT INTO map_saved_locations
+      (location_key,place_name,complete_address,latitude,longitude,source,category,area_name,search_keywords)
+      VALUES($1,$2,$3,$4,$5,'openstreetmap_import',$6,'Ellenabad',$7)
+      ON CONFLICT(location_key) DO NOTHING RETURNING id`,
+      [key,name,address,lat,lon,category,[keywords,tags].filter(Boolean).join(", ").slice(0,1200)]);
+    if(result.rowCount)saved++;else skipped++;
+   }
+   await client.query("COMMIT");
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+  mapSearchMemoryCache.clear();localPoiMemoryCache.clear();
+  return res.json({ok:true,received:elements.length,saved,skipped,area:"Ellenabad",source:"OpenStreetMap",message:"Named public OSM features imported. Unnamed/private homes are not included."});
+ }catch(error){console.error("Ellenabad OSM import failed:",error);return res.status(502).json({error:"OpenStreetMap से bulk data अभी नहीं मिल पाया। "+String(error.message||"")});}
+});
 app.get("/api/admin/map-locations",requireAdmin,async(_req,res)=>{try{if(!pool)return res.status(503).json({error:"Database connected नहीं है।"});const r=await pool.query("SELECT id,place_name,category,area_name,complete_address,latitude,longitude,search_keywords,source,created_at FROM map_saved_locations ORDER BY created_at DESC LIMIT 1000");return res.json(r.rows);}catch(e){console.error("Admin map locations load error:",e);return res.status(500).json({error:"Saved locations load नहीं हो पाईं।"});}});
 app.post("/api/admin/map-locations",requireAdmin,async(req,res)=>{
  const b=req.body||{},name=String(b.place_name||"").trim().slice(0,180),category=String(b.category||"").trim().slice(0,60),areaId=String(b.area||"").trim().toLowerCase(),address=String(b.complete_address||"").trim().slice(0,500),lat=Number(b.latitude),lon=Number(b.longitude),keywords=String(b.search_keywords||"").trim().slice(0,800),mapsUrl=String(b.maps_url||"").trim().slice(0,1000);
