@@ -281,6 +281,66 @@
       "keywords": "Rajendra Institute Sirsa | राजेंद्र इंस्टीट्यूट | Rajendra Institute Sirsa | Rajendra Hospital | Sirsa Haryana India",
       "area": "Sirsa",
       "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Palika Bazar Ellenabad",
+      "category": "Market",
+      "address": "Gandhi Chowk, Palika Bazaar, Ellenabad, Haryana 125102",
+      "latitude": 29.45009,
+      "longitude": 74.66229,
+      "keywords": "Palika Bazar Ellenabad | पालिका बाजार ऐलनाबाद | पालिका बाज़ार | गांधी चौक बाजार | Palika Bazaar Ellenabad | Gandhi Chowk Market | Palika Bazar | Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "worldplaces_gps"
+    },
+    {
+      "name": "Gurudwara Chilla Sahib Sirsa",
+      "category": "Gurudwara",
+      "address": "01 Rania Chungi, Rania Road, Sirsa, Haryana 125055",
+      "latitude": 29.531871,
+      "longitude": 75.020677,
+      "keywords": "Gurudwara Chilla Sahib Sirsa | गुरुद्वारा चिल्ला साहिब | चिल्ला साहिब गुरुद्वारा | गुरुद्वारा चिल्ला साहब | Gurudwara Chilla Sahib | Chilla Sahib Sirsa | Chilla Sahib Patshahi Pehli | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "mandirmaps_overture"
+    },
+    {
+      "name": "Salasar Dham Mandir Sirsa",
+      "category": "Mandir",
+      "address": "Jagdev Singh Chowk area, Sirsa, Haryana 125055",
+      "latitude": 29.535851,
+      "longitude": 75.033501,
+      "keywords": "Salasar Dham Mandir Sirsa | सालासर धाम मंदिर | बालाजी मंदिर सिरसा | सालासर धाम | Salasar Dham Sirsa | Salasar Balaji Mandir | Jagdev Singh Chowk Mandir | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "mandirmaps_overture"
+    },
+    {
+      "name": "Tara Baba Kutiya",
+      "category": "Mandir",
+      "address": "Rania Road, Sirsa, Haryana 125055",
+      "latitude": 29.53139,
+      "longitude": 75.02638,
+      "keywords": "Tara Baba Kutiya | तारा बाबा कुटिया | तारा बाबा धाम | Tara Baba Kutiya Sirsa | Tara Baba Dham | Rania Road Kutiya | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "worldplaces_gps"
+    },
+    {
+      "name": "Gurdwara Guru Gobind Singh Patshahi Dasveen",
+      "category": "Gurudwara",
+      "address": "Sirsa town, Haryana 125055",
+      "latitude": 29.532812,
+      "longitude": 75.023812,
+      "keywords": "Gurdwara Guru Gobind Singh Patshahi Dasveen | गुरुद्वारा गुरु गोबिंद सिंह | गुरुद्वारा पटशाही दसवीं | गुरुद्वारा साहिब | Gurdwara Guru Gobind Singh | Patshahi Dasveen Sirsa | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "wikidata"
+    },
+    {
+      "name": "Gurdwara Chilla Sahib Patshahi 1",
+      "category": "Gurudwara",
+      "address": "Sirsa town, Haryana 125055",
+      "latitude": 29.528937,
+      "longitude": 75.014938,
+      "keywords": "Gurdwara Chilla Sahib Patshahi 1 | गुरुद्वारा चिल्ला साहिब पटशाही पहली | चिल्ला साहिब पटशाही 1 | Chilla Sahib Patshahi 1 | Gurdwara Chilla Sahib Patshahi Pehli | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "wikidata"
     }
   ]
 }
