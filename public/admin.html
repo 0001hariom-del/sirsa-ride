@@ -338,11 +338,19 @@ tbody tr:hover td{background:#10313a!important}
  <p id="bulkGoogleMapsMessage" class="form-message" aria-live="polite"></p>
  <div id="bulkGoogleMapsResults" class="small-text"></div>
 </div>
-<div class="panel" style="margin:18px 0;padding:16px;border:1px solid #17635d;background:#0a2029">
- <h3 style="margin-top:0">🌍 Ellenabad OpenStreetMap Bulk Import</h3>
- <p class="small-text">OpenStreetMap में उपलब्ध नाम वाली public जगहें, दुकानें, offices, schools, hospitals, markets, parks, named roads और mapped buildings database में जोड़ें। Private/unnamed घर import नहीं होंगे। यह import केवल Ellenabad के लिए है।</p>
+<div class="panel" style="margin:18px 0;padding:18px;border:1px solid #17635d;background:linear-gradient(145deg,#0a2029,#102e37)">
+ <div class="section-title"><div><h3 style="margin:0">🌍 Ellenabad Data Workbench</h3><p class="small-text" style="margin:6px 0 0">Map data collection, database saving और quality checks की live स्थिति</p></div><span id="ellenabadWorkStatus" class="ew-status">● Ready</span></div>
+ <div class="ew-stats">
+  <div><small>OSM Features</small><strong id="ewReceived">—</strong></div>
+  <div><small>New Saved</small><strong id="ewSaved">—</strong></div>
+  <div><small>Skipped</small><strong id="ewSkipped">—</strong></div>
+  <div><small>Database Total</small><strong id="ewTotal">44</strong></div>
+ </div>
+ <div id="ewProgressWrap" class="ew-progress-wrap" hidden><div class="ew-progress-track"><i></i></div><p id="ewProgressText">Server से map data लाया जा रहा है और PostgreSQL में save किया जा रहा है…</p></div>
+ <div class="ew-activity"><b>काम की स्थिति</b><div id="ewActivity" aria-live="polite">अगला चरण: और public places collect करना, फिर duplicates और GPS verify करना।</div></div>
  <button type="button" class="success" id="importEllenabadOsmBtn">Import Ellenabad Map Data</button>
  <p id="ellenabadOsmMessage" class="form-message" aria-live="polite"></p>
+ <div class="ew-queue"><b>अगले Quality Checks</b><span>① Duplicate locations</span><span>② GPS city-boundary check</span><span>③ गलत categories सुधारना</span><span>④ Hindi / English / Hinglish keywords</span></div>
 </div>
 <h3 style="margin-top:24px">Saved Locations <span id="savedLocationCount">0</span></h3><input id="savedLocationSearch" type="search" placeholder="Saved locations खोजें..." style="width:100%;margin:8px 0 14px;padding:12px">
 <div class="table-wrap"><table style="min-width:850px"><thead><tr><th>नाम</th><th>Category</th><th>Area</th><th>GPS Coordinates</th><th>Keywords</th></tr></thead><tbody id="savedLocationsBody"><tr><td colspan="5">Refresh Locations दबाएँ।</td></tr></tbody></table></div></div>
@@ -595,13 +603,25 @@ $("importGoogleMapsBulkBtn")?.addEventListener("click",async()=>{
 $("importEllenabadOsmBtn")?.addEventListener("click",async()=>{
  const button=$("importEllenabadOsmBtn"),message=$("ellenabadOsmMessage");
  if(!confirm("Ellenabad के उपलब्ध named OpenStreetMap public locations import करें? Existing/manual saved locations overwrite नहीं होंगी।"))return;
- button.disabled=true;message.textContent="OpenStreetMap से Ellenabad data लाया जा रहा है…";
+ button.disabled=true;message.textContent="";$("ellenabadWorkStatus").textContent="● Working";$("ellenabadWorkStatus").className="ew-status working";
+ $("ewProgressWrap").hidden=false;$("ewProgressText").textContent="Overpass servers से data fetch हो रहा है; सफल features PostgreSQL में save होंगे…";
+ $("ewActivity").textContent="Request भेज दी गई है। Server map sources से जवाब और database save की पुष्टि कर रहा है।";
  try{
   const data=await api("/api/admin/map-locations/import-osm",{method:"POST",body:JSON.stringify({})});
+  $("ewReceived").textContent=Number(data.received||0).toLocaleString("en-IN");
+  $("ewSaved").textContent=Number(data.saved||0).toLocaleString("en-IN");
+  $("ewSkipped").textContent=Number(data.skipped||0).toLocaleString("en-IN");
   message.textContent="Import पूरा: "+data.saved+" नई locations saved · "+data.skipped+" skipped · "+data.received+" OSM features मिले।";
+  $("ewProgressText").textContent="Import response मिल गया। Saved locations list refresh की जा रही है…";
   await loadSavedAdminLocations();
- }catch(error){message.textContent=error.message||"OSM import असफल रहा।";}
- finally{button.disabled=false;}
+  const total=Number(($("savedLocationCount")?.textContent||"").replace(/[^0-9]/g,""));
+  if(Number.isFinite(total))$("ewTotal").textContent=total.toLocaleString("en-IN");
+  $("ewProgressWrap").hidden=true;$("ellenabadWorkStatus").textContent="● Import complete";$("ellenabadWorkStatus").className="ew-status done";
+  $("ewActivity").textContent="पुष्टि: "+data.saved+" नई entries save हुईं। अगला काम: duplicates, GPS और category quality check।";
+ }catch(error){
+  $("ewProgressWrap").hidden=true;$("ellenabadWorkStatus").textContent="● Needs retry";$("ellenabadWorkStatus").className="ew-status error";
+  message.textContent=error.message||"OSM import असफल रहा।";$("ewActivity").textContent="Import पूरा नहीं हुआ। Error देखें; पहले से saved locations सुरक्षित हैं।";
+ }finally{button.disabled=false;}
 });
 function showAdminView(view){
   document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
@@ -1349,5 +1369,19 @@ $("closeCaptainHistory").addEventListener("click",()=>$("captainHistoryPanel").c
  [...dashboard.children].forEach(node=>{if(node!==shell)content.appendChild(node);});
 })();
 </script>
+
+<style id="ellenabad-data-workbench-styles">
+.ew-status{font-size:12px;font-weight:800;color:#9fb4c0;white-space:nowrap}.ew-status.working{color:#f5c66b}.ew-status.done{color:#5ce0ae}.ew-status.error{color:#ff9292}
+.ew-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:17px 0}
+.ew-stats>div{padding:13px;border:1px solid #24515a;border-radius:12px;background:#102b35;min-width:0}
+.ew-stats small{display:block;color:#a8bec7;font-size:11px}.ew-stats strong{display:block;margin-top:5px;color:#f4fbfc;font-size:25px;font-weight:850}
+.ew-progress-wrap{padding:13px;border:1px solid #8a6c34;border-radius:12px;background:#2c281d;margin:12px 0}
+.ew-progress-track{height:8px;overflow:hidden;border-radius:20px;background:#51452b}.ew-progress-track i{display:block;width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#d49b3f,#ffe19a);animation:ew-loading 1.25s ease-in-out infinite alternate}
+.ew-progress-wrap p{margin:9px 0 0;color:#ffe4ae;font-size:12px}
+.ew-activity{margin:12px 0;padding:12px;border-left:3px solid #27b5a2;border-radius:8px;background:#102b35}.ew-activity b{display:block;color:#d9f6f1;font-size:12px}.ew-activity div{margin-top:5px;color:#b9cbd1;font-size:12px;line-height:1.55}
+.ew-queue{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.ew-queue b{width:100%;font-size:12px;color:#d9f6f1}.ew-queue span{padding:6px 9px;border:1px solid #31545b;border-radius:20px;color:#b9cbd1;font-size:10px}
+@keyframes ew-loading{from{transform:translateX(-15%)}to{transform:translateX(185%)}}
+@media(max-width:600px){.ew-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ew-stats strong{font-size:22px}.ew-queue span{font-size:9px}}
+</style>
 </body>
 </html>
