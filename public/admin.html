@@ -338,11 +338,19 @@ tbody tr:hover td{background:#10313a!important}
  <p id="bulkGoogleMapsMessage" class="form-message" aria-live="polite"></p>
  <div id="bulkGoogleMapsResults" class="small-text"></div>
 </div>
-<div class="panel" style="margin:18px 0;padding:16px;border:1px solid #17635d;background:#0a2029">
- <h3 style="margin-top:0">🌍 Ellenabad OpenStreetMap Bulk Import</h3>
- <p class="small-text">OpenStreetMap में उपलब्ध नाम वाली public जगहें, दुकानें, offices, schools, hospitals, markets, parks, named roads और mapped buildings database में जोड़ें। Private/unnamed घर import नहीं होंगे। यह import केवल Ellenabad के लिए है।</p>
+<div class="panel" style="margin:18px 0;padding:18px;border:1px solid #17635d;background:linear-gradient(145deg,#0a2029,#102e37)">
+ <div class="section-title"><div><h3 style="margin:0">🌍 Ellenabad Data Workbench</h3><p class="small-text" style="margin:6px 0 0">Map data collection, database saving और quality checks की live स्थिति</p></div><span id="ellenabadWorkStatus" class="ew-status">● Ready</span></div>
+ <div class="ew-stats">
+  <div><small>OSM Features</small><strong id="ewReceived">—</strong></div>
+  <div><small>New Saved</small><strong id="ewSaved">—</strong></div>
+  <div><small>Skipped</small><strong id="ewSkipped">—</strong></div>
+  <div><small>Database Total</small><strong id="ewTotal">44</strong></div>
+ </div>
+ <div id="ewProgressWrap" class="ew-progress-wrap" hidden><div class="ew-progress-track"><i></i></div><p id="ewProgressText">Server से map data लाया जा रहा है और PostgreSQL में save किया जा रहा है…</p></div>
+ <div class="ew-activity"><b>काम की स्थिति</b><div id="ewActivity" aria-live="polite">अगला चरण: और public places collect करना, फिर duplicates और GPS verify करना।</div></div>
  <button type="button" class="success" id="importEllenabadOsmBtn">Import Ellenabad Map Data</button>
  <p id="ellenabadOsmMessage" class="form-message" aria-live="polite"></p>
+ <div class="ew-queue"><b>अगले Quality Checks</b><span>① Duplicate locations</span><span>② GPS city-boundary check</span><span>③ गलत categories सुधारना</span><span>④ Hindi / English / Hinglish keywords</span></div>
 </div>
 <h3 style="margin-top:24px">Saved Locations <span id="savedLocationCount">0</span></h3><input id="savedLocationSearch" type="search" placeholder="Saved locations खोजें..." style="width:100%;margin:8px 0 14px;padding:12px">
 <div class="table-wrap"><table style="min-width:850px"><thead><tr><th>नाम</th><th>Category</th><th>Area</th><th>GPS Coordinates</th><th>Keywords</th></tr></thead><tbody id="savedLocationsBody"><tr><td colspan="5">Refresh Locations दबाएँ।</td></tr></tbody></table></div></div>
@@ -359,6 +367,17 @@ tbody tr:hover td{background:#10313a!important}
 <div class="card"><small>Total Collected</small><h2 id="totalCollected">₹0</h2></div>
 <div class="card"><small>Total KM (Completed · Route Estimate)</small><h2 id="totalKm">0 km</h2></div>
 </div>
+
+<section class="admin-panel" data-admin-panel="dashboard" id="adminInsightsPanel">
+ <div class="section-title"><div><h2>📊 Business Pulse</h2><p class="small-text">Ride completion, captain availability, KYC और payment mix — live admin data से</p></div><span class="pulse-updated">AUTO UPDATED</span></div>
+ <div class="radial-grid">
+  <article class="radial-card"><div class="radial-head"><b>Ride Completion</b><span>Bookings</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Ride completion rate"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value ride-ring" id="radialRideRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialRidePct">0%</strong><small>Completed</small></div></div><div class="radial-foot"><span>Completed <b id="radialRideDone">0</b></span><span>Total <b id="radialRideTotal">0</b></span></div></article>
+  <article class="radial-card"><div class="radial-head"><b>Captain Availability</b><span>Fleet</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Online captain rate"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value captain-ring" id="radialCaptainRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialCaptainPct">0%</strong><small>Online</small></div></div><div class="radial-foot"><span>Online <b id="radialCaptainOnline">0</b></span><span>Total <b id="radialCaptainTotal">0</b></span></div></article>
+  <article class="radial-card"><div class="radial-head"><b>KYC Verification</b><span>Compliance</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Captain KYC approval rate"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value kyc-ring" id="radialKycRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialKycPct">0%</strong><small>Approved</small></div></div><div class="radial-foot"><span>Approved <b id="radialKycApproved">0</b></span><span>Total <b id="radialKycTotal">0</b></span></div></article>
+  <article class="radial-card"><div class="radial-head"><b>Online Payment Mix</b><span>Collections</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Online payment share"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value payment-ring" id="radialPaymentRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialPaymentPct">0%</strong><small>Online share</small></div></div><div class="radial-foot"><span>Online <b id="radialOnlineAmount">₹0</b></span><span>Cash <b id="radialCashAmount">₹0</b></span></div></article>
+ </div>
+ <p class="radial-note">Percentages total API figures से निकलते हैं। कोई booking / captain / payment record न होने पर 0% दिखेगा।</p>
+</section>
 
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <section class="panel admin-panel" data-admin-panel="dashboard" id="liveFleetPanel" style="margin-top:20px">
@@ -595,13 +614,25 @@ $("importGoogleMapsBulkBtn")?.addEventListener("click",async()=>{
 $("importEllenabadOsmBtn")?.addEventListener("click",async()=>{
  const button=$("importEllenabadOsmBtn"),message=$("ellenabadOsmMessage");
  if(!confirm("Ellenabad के उपलब्ध named OpenStreetMap public locations import करें? Existing/manual saved locations overwrite नहीं होंगी।"))return;
- button.disabled=true;message.textContent="OpenStreetMap से Ellenabad data लाया जा रहा है…";
+ button.disabled=true;message.textContent="";$("ellenabadWorkStatus").textContent="● Working";$("ellenabadWorkStatus").className="ew-status working";
+ $("ewProgressWrap").hidden=false;$("ewProgressText").textContent="Overpass servers से data fetch हो रहा है; सफल features PostgreSQL में save होंगे…";
+ $("ewActivity").textContent="Request भेज दी गई है। Server map sources से जवाब और database save की पुष्टि कर रहा है।";
  try{
   const data=await api("/api/admin/map-locations/import-osm",{method:"POST",body:JSON.stringify({})});
+  $("ewReceived").textContent=Number(data.received||0).toLocaleString("en-IN");
+  $("ewSaved").textContent=Number(data.saved||0).toLocaleString("en-IN");
+  $("ewSkipped").textContent=Number(data.skipped||0).toLocaleString("en-IN");
   message.textContent="Import पूरा: "+data.saved+" नई locations saved · "+data.skipped+" skipped · "+data.received+" OSM features मिले।";
+  $("ewProgressText").textContent="Import response मिल गया। Saved locations list refresh की जा रही है…";
   await loadSavedAdminLocations();
- }catch(error){message.textContent=error.message||"OSM import असफल रहा।";}
- finally{button.disabled=false;}
+  const total=Number(($("savedLocationCount")?.textContent||"").replace(/[^0-9]/g,""));
+  if(Number.isFinite(total))$("ewTotal").textContent=total.toLocaleString("en-IN");
+  $("ewProgressWrap").hidden=true;$("ellenabadWorkStatus").textContent="● Import complete";$("ellenabadWorkStatus").className="ew-status done";
+  $("ewActivity").textContent="पुष्टि: "+data.saved+" नई entries save हुईं। अगला काम: duplicates, GPS और category quality check।";
+ }catch(error){
+  $("ewProgressWrap").hidden=true;$("ellenabadWorkStatus").textContent="● Needs retry";$("ellenabadWorkStatus").className="ew-status error";
+  message.textContent=error.message||"OSM import असफल रहा।";$("ewActivity").textContent="Import पूरा नहीं हुआ। Error देखें; पहले से saved locations सुरक्षित हैं।";
+ }finally{button.disabled=false;}
 });
 function showAdminView(view){
   document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
@@ -941,6 +972,30 @@ async function loadFinance(){
 }
 $("refreshFinanceBtn").addEventListener("click",loadFinance);
 
+function renderAdminRadialCharts(summary,drivers){
+ const circumference=2*Math.PI*48;
+ const setRing=(id,pct)=>{
+  const ring=$(id);if(!ring)return;
+  const safe=Math.max(0,Math.min(100,Number(pct)||0));
+  ring.style.strokeDasharray=String(circumference);
+  ring.style.strokeDashoffset=String(circumference*(1-safe/100));
+ };
+ const percent=(part,total)=>total>0?Math.round(part/total*100):0;
+ const total=Number(summary.total||0),done=Number(summary.completed||0);
+ const online=drivers.filter(d=>String(d.status||"").toLowerCase()==="active"&&Boolean(d.is_online)).length;
+ const approved=drivers.filter(d=>String(d.kyc_status||"").toLowerCase()==="approved").length;
+ const onlineAmount=Number(summary.online_received||0),cashAmount=Number(summary.cash_received||0);
+ const collected=Number(summary.total_collected||onlineAmount+cashAmount);
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
+ const money=v=>"₹"+Number(v||0).toLocaleString("en-IN");
+ const ridePct=percent(done,total),captainPct=percent(online,drivers.length),kycPct=percent(approved,drivers.length),paymentPct=percent(onlineAmount,collected);
+ setRing("radialRideRing",ridePct);setRing("radialCaptainRing",captainPct);setRing("radialKycRing",kycPct);setRing("radialPaymentRing",paymentPct);
+ set("radialRidePct",ridePct+"%");set("radialRideDone",done);set("radialRideTotal",total);
+ set("radialCaptainPct",captainPct+"%");set("radialCaptainOnline",online);set("radialCaptainTotal",drivers.length);
+ set("radialKycPct",kycPct+"%");set("radialKycApproved",approved);set("radialKycTotal",drivers.length);
+ set("radialPaymentPct",paymentPct+"%");set("radialOnlineAmount",money(onlineAmount));set("radialCashAmount",money(cashAmount));
+}
+
 async function loadDashboard() {
   try {
     const [summary, rides, drivers, stats] = await Promise.all([
@@ -963,6 +1018,7 @@ async function loadDashboard() {
     allRides = rides;
     allDrivers = drivers;
     captainStats = stats;
+    renderAdminRadialCharts(summary,drivers);
     renderRides();
     renderOngoingRides();
     renderCaptainStats();
@@ -1349,5 +1405,41 @@ $("closeCaptainHistory").addEventListener("click",()=>$("captainHistoryPanel").c
  [...dashboard.children].forEach(node=>{if(node!==shell)content.appendChild(node);});
 })();
 </script>
+
+<style id="ellenabad-data-workbench-styles">
+.ew-status{font-size:12px;font-weight:800;color:#9fb4c0;white-space:nowrap}.ew-status.working{color:#f5c66b}.ew-status.done{color:#5ce0ae}.ew-status.error{color:#ff9292}
+.ew-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:17px 0}
+.ew-stats>div{padding:13px;border:1px solid #24515a;border-radius:12px;background:#102b35;min-width:0}
+.ew-stats small{display:block;color:#a8bec7;font-size:11px}.ew-stats strong{display:block;margin-top:5px;color:#f4fbfc;font-size:25px;font-weight:850}
+.ew-progress-wrap{padding:13px;border:1px solid #8a6c34;border-radius:12px;background:#2c281d;margin:12px 0}
+.ew-progress-track{height:8px;overflow:hidden;border-radius:20px;background:#51452b}.ew-progress-track i{display:block;width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#d49b3f,#ffe19a);animation:ew-loading 1.25s ease-in-out infinite alternate}
+.ew-progress-wrap p{margin:9px 0 0;color:#ffe4ae;font-size:12px}
+.ew-activity{margin:12px 0;padding:12px;border-left:3px solid #27b5a2;border-radius:8px;background:#102b35}.ew-activity b{display:block;color:#d9f6f1;font-size:12px}.ew-activity div{margin-top:5px;color:#b9cbd1;font-size:12px;line-height:1.55}
+.ew-queue{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.ew-queue b{width:100%;font-size:12px;color:#d9f6f1}.ew-queue span{padding:6px 9px;border:1px solid #31545b;border-radius:20px;color:#b9cbd1;font-size:10px}
+@keyframes ew-loading{from{transform:translateX(-15%)}to{transform:translateX(185%)}}
+@media(max-width:600px){.ew-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ew-stats strong{font-size:22px}.ew-queue span{font-size:9px}}
+</style>
+
+<style id="sirsa-admin-radial-charts">
+#adminInsightsPanel{margin:18px 0 22px;padding:20px;border:1px solid #e4eaf2;border-radius:18px;background:linear-gradient(145deg,#fff,#f8fbff);box-shadow:0 12px 30px #1023440b}
+.pulse-updated{padding:6px 10px;border-radius:30px;background:#e8f7f1;color:#13845c;font-size:10px;font-weight:800;letter-spacing:.08em}
+.radial-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:16px}
+.radial-card{min-width:0;padding:15px 12px;border:1px solid #e8edf4;border-radius:15px;background:#fff;box-shadow:0 5px 16px #17243b08}
+.radial-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.radial-head b{font-size:13px;color:#182b47}.radial-head span{font-size:10px;color:#8390a3}
+.radial-wrap{width:142px;max-width:100%;aspect-ratio:1;margin:12px auto 10px;position:relative}
+.radial-wrap svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.radial-track,.radial-value{fill:none;stroke-width:10}
+.radial-track{stroke:#edf1f6}
+.radial-value{stroke-linecap:round;stroke-dasharray:301.593;stroke-dashoffset:301.593;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+.ride-ring{stroke:#2678df}.captain-ring{stroke:#12a889}.kyc-ring{stroke:#8b6be8}.payment-ring{stroke:#e49a32}
+.radial-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.radial-center strong{font-size:27px;line-height:1;color:#172b49;font-weight:850;font-variant-numeric:tabular-nums}
+.radial-center small{margin-top:5px;font-size:10px;color:#8290a4}
+.radial-foot{display:flex;justify-content:space-between;gap:5px;padding-top:10px;border-top:1px solid #edf1f6;font-size:10px;color:#8591a2}
+.radial-foot b{display:block;margin-top:3px;color:#233650;font-size:12px}
+.radial-note{margin:12px 0 0;color:#8290a4;font-size:10px}
+@media(max-width:900px){.radial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){#adminInsightsPanel{padding:14px 10px}.radial-grid{gap:8px}.radial-card{padding:12px 8px}.radial-head b{font-size:11px}.radial-wrap{width:118px}.radial-center strong{font-size:23px}.radial-foot{font-size:9px}}
+</style>
 </body>
 </html>
