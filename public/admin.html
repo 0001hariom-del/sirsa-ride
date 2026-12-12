@@ -330,6 +330,14 @@ tbody tr:hover td{background:#10313a!important}
 <div class="driver-form"><div><label for="savedLocationLat">Latitude *</label><input id="savedLocationLat" type="number" min="-90" max="90" step="any" required></div><div><label for="savedLocationLon">Longitude *</label><input id="savedLocationLon" type="number" min="-180" max="180" step="any" required></div></div>
 <label for="savedLocationKeywords">Search Keywords (Hindi / English / Hinglish / Bagri)</label><input id="savedLocationKeywords" maxlength="800" placeholder="बस स्टैंड, bus stand, bus adda, बस अड्डा">
 <p class="small-text">Link में GPS coordinates उपलब्ध होंगे तो अपने आप भरेंगे। Save से पहले pin verify करें।</p><button type="submit" class="success" id="saveSavedLocationBtn">Save Location to Database</button><p id="savedLocationMessage" class="form-message" aria-live="polite"></p></form>
+<div class="panel" style="margin:18px 0;padding:16px;border:1px solid #17635d;background:#0a2029">
+ <h3 style="margin-top:0">🗺️ Google Maps Bulk Import</h3>
+ <p class="small-text">एक लाइन में एक Google Maps Share Link paste करें। चाहें तो हर लाइन में यह format दें: नाम | Category | Area | पूरा पता | Google Maps Link | Keywords. केवल link देने पर नाम/coordinates link से निकाले जाएंगे और Category Other रहेगी। अधिकतम 30 links एक बार में।</p>
+ <textarea id="bulkGoogleMapsLinks" rows="7" maxlength="45000" placeholder="https://maps.app.goo.gl/....&#10;Ellenabad Bus Stand | Bus Stand | Ellenabad | Main Bus Stand, Ellenabad | https://maps.app.goo.gl/... | बस अड्डा, bus adda"></textarea>
+ <button type="button" class="success" id="importGoogleMapsBulkBtn">Import Google Maps Locations</button>
+ <p id="bulkGoogleMapsMessage" class="form-message" aria-live="polite"></p>
+ <div id="bulkGoogleMapsResults" class="small-text"></div>
+</div>
 <h3 style="margin-top:24px">Saved Locations <span id="savedLocationCount">0</span></h3><input id="savedLocationSearch" type="search" placeholder="Saved locations खोजें..." style="width:100%;margin:8px 0 14px;padding:12px">
 <div class="table-wrap"><table style="min-width:850px"><thead><tr><th>नाम</th><th>Category</th><th>Area</th><th>GPS Coordinates</th><th>Keywords</th></tr></thead><tbody id="savedLocationsBody"><tr><td colspan="5">Refresh Locations दबाएँ।</td></tr></tbody></table></div></div>
 <div class="cards admin-panel" data-admin-panel="dashboard">
@@ -560,6 +568,20 @@ async function loadSavedAdminLocations(){$("savedLocationsBody").innerHTML='<tr>
 $("savedLocationMapsLink")?.addEventListener("change",()=>{const p=parseMapsCoordinates($("savedLocationMapsLink").value);if(p){$("savedLocationLat").value=p.lat;$("savedLocationLon").value=p.lon;$("savedLocationMessage").textContent="Coordinates link से मिले — pin verify करके Save करें।";}else if($("savedLocationMapsLink").value.trim())$("savedLocationMessage").textContent="इस link में coordinates नहीं मिले। Maps से coordinates manually भरें।";});
 $("savedLocationForm")?.addEventListener("submit",async e=>{e.preventDefault();const b=$("saveSavedLocationBtn"),m=$("savedLocationMessage"),payload={place_name:$("savedLocationName").value.trim(),category:$("savedLocationCategory").value,area:$("savedLocationArea").value,complete_address:$("savedLocationAddress").value.trim(),latitude:Number($("savedLocationLat").value),longitude:Number($("savedLocationLon").value),search_keywords:$("savedLocationKeywords").value.trim(),maps_url:$("savedLocationMapsLink").value.trim()};b.disabled=true;m.textContent="Database में save हो रहा है...";try{const r=await api("/api/admin/map-locations",{method:"POST",body:JSON.stringify(payload)});m.textContent=r.updated?"Location database में update हो गई।":"Location database में save हो गई। Customer Search में उपलब्ध है।";$("savedLocationForm").reset();$("savedLocationArea").value="ellenabad";await loadSavedAdminLocations();}catch(err){m.textContent=err.message;}finally{b.disabled=false;}});
 $("refreshSavedLocationsBtn")?.addEventListener("click",loadSavedAdminLocations);$("savedLocationSearch")?.addEventListener("input",renderSavedAdminLocations);
+$("importGoogleMapsBulkBtn")?.addEventListener("click",async()=>{
+ const input=$("bulkGoogleMapsLinks"),message=$("bulkGoogleMapsMessage"),results=$("bulkGoogleMapsResults"),button=$("importGoogleMapsBulkBtn");
+ const lines=input.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ if(!lines.length){message.textContent="पहले Google Maps links paste करें।";return;}
+ if(lines.length>30){message.textContent="एक बार में अधिकतम 30 links import करें।";return;}
+ button.disabled=true;message.textContent=lines.length+" locations verify हो रही हैं...";results.textContent="";
+ try{
+  const data=await api("/api/admin/map-locations/bulk",{method:"POST",body:JSON.stringify({lines})});
+  message.textContent="Import पूरा: "+data.saved+" saved/updated · "+data.skipped+" skipped.";
+  results.innerHTML=(data.results||[]).map(x=>'<div style="padding:5px 0;border-bottom:1px solid #174b50"><strong>'+escapeHTML(x.name||"Location")+'</strong> — '+escapeHTML(x.status==="saved"?(x.area||"")+(x.updated?" · Updated":" · Saved"):x.reason||"Skipped")+'</div>').join("");
+  await loadSavedAdminLocations();
+ }catch(error){message.textContent=error.message;}
+ finally{button.disabled=false;}
+});
 function showAdminView(view){
   document.querySelectorAll("[data-admin-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.adminPanel!==view));
   document.querySelectorAll("[data-admin-view]").forEach(button=>button.classList.toggle("active",button.dataset.adminView===view));
