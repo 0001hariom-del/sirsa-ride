@@ -338,6 +338,12 @@ tbody tr:hover td{background:#10313a!important}
  <p id="bulkGoogleMapsMessage" class="form-message" aria-live="polite"></p>
  <div id="bulkGoogleMapsResults" class="small-text"></div>
 </div>
+<div class="panel" style="margin:18px 0;padding:16px;border:1px solid #17635d;background:#0a2029">
+ <h3 style="margin-top:0">🌍 Ellenabad OpenStreetMap Bulk Import</h3>
+ <p class="small-text">OpenStreetMap में उपलब्ध नाम वाली public जगहें, दुकानें, offices, schools, hospitals, markets, parks, named roads और mapped buildings database में जोड़ें। Private/unnamed घर import नहीं होंगे। यह import केवल Ellenabad के लिए है।</p>
+ <button type="button" class="success" id="importEllenabadOsmBtn">Import Ellenabad Map Data</button>
+ <p id="ellenabadOsmMessage" class="form-message" aria-live="polite"></p>
+</div>
 <h3 style="margin-top:24px">Saved Locations <span id="savedLocationCount">0</span></h3><input id="savedLocationSearch" type="search" placeholder="Saved locations खोजें..." style="width:100%;margin:8px 0 14px;padding:12px">
 <div class="table-wrap"><table style="min-width:850px"><thead><tr><th>नाम</th><th>Category</th><th>Area</th><th>GPS Coordinates</th><th>Keywords</th></tr></thead><tbody id="savedLocationsBody"><tr><td colspan="5">Refresh Locations दबाएँ।</td></tr></tbody></table></div></div>
 <div class="cards admin-panel" data-admin-panel="dashboard">
@@ -584,6 +590,17 @@ $("importGoogleMapsBulkBtn")?.addEventListener("click",async()=>{
   results.innerHTML=(data.results||[]).map(x=>'<div style="padding:5px 0;border-bottom:1px solid #174b50"><strong>'+escapeHTML(x.name||"Location")+'</strong> — '+escapeHTML(x.status==="saved"?(x.area||"")+(x.updated?" · Updated":" · Saved"):x.reason||"Skipped")+'</div>').join("");
   await loadSavedAdminLocations();
  }catch(error){message.textContent=error.message;}
+ finally{button.disabled=false;}
+});
+$("importEllenabadOsmBtn")?.addEventListener("click",async()=>{
+ const button=$("importEllenabadOsmBtn"),message=$("ellenabadOsmMessage");
+ if(!confirm("Ellenabad के उपलब्ध named OpenStreetMap public locations import करें? Existing/manual saved locations overwrite नहीं होंगी।"))return;
+ button.disabled=true;message.textContent="OpenStreetMap से Ellenabad data लाया जा रहा है…";
+ try{
+  const data=await api("/api/admin/map-locations/import-osm",{method:"POST",body:JSON.stringify({})});
+  message.textContent="Import पूरा: "+data.saved+" नई locations saved · "+data.skipped+" skipped · "+data.received+" OSM features मिले।";
+  await loadSavedAdminLocations();
+ }catch(error){message.textContent=error.message||"OSM import असफल रहा।";}
  finally{button.disabled=false;}
 });
 function showAdminView(view){
