@@ -1560,7 +1560,7 @@ app.get("/api/maps/search",async(req,res)=>{
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
  const area=valid?getServiceArea(lat,lon):null;if(!area)return res.status(403).json({error:"GPS Location Sirsa या Ellenabad service area में होनी चाहिए।"});
- const key=area.id+"-local-search-v4|"+query.toLowerCase()+"|"+lat.toFixed(3)+"|"+lon.toFixed(3);
+ const key=area.id+"-local-search-v5|"+query.toLowerCase()+"|"+lat.toFixed(3)+"|"+lon.toFixed(3);
  const memoryCached=mapSearchMemoryCache.get(key);
  if(memoryCached&&memoryCached.expires>Date.now())return res.json({results:memoryCached.results,cached:true,source:memoryCached.source});
  // Customer-confirmed places are searched before calling external geocoders.
@@ -1569,7 +1569,15 @@ app.get("/api/maps/search",async(req,res)=>{
    const b=area.bounds;
    const saved=await pool.query(`SELECT place_name,complete_address,latitude AS lat,longitude AS lon,selection_count
     FROM map_saved_locations
-    WHERE (place_name ILIKE $1 OR complete_address ILIKE $1 OR search_keywords ILIKE $1)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM regexp_split_to_table(lower($1), E'\\s+') AS token
+      WHERE length(token) > 1
+        AND NOT (
+          COALESCE(place_name,'') ILIKE '%' || token || '%'
+          OR COALESCE(complete_address,'') ILIKE '%' || token || '%'
+          OR COALESCE(search_keywords,'') ILIKE '%' || token || '%'
+        )
+    )
       AND latitude BETWEEN $2 AND $3 AND longitude BETWEEN $4 AND $5
     ORDER BY selection_count DESC,last_selected_at DESC LIMIT 12`,
     ["%"+query+"%",b.south,b.north,b.west,b.east]);
