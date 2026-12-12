@@ -1680,7 +1680,7 @@ app.post("/api/admin/map-locations/bulk",requireAdmin,async(req,res)=>{
  if(lines.length>30)return res.status(400).json({error:"एक बार में अधिकतम 30 locations import करें।"});
  if(!pool)return res.status(503).json({error:"Database connected नहीं है; locations import नहीं हुईं।"});
  const allowedHost=h=>["google.com","www.google.com","maps.google.com","maps.app.goo.gl","goo.gl"].includes(String(h||"").toLowerCase());
- const decodePart=s=>{try{return decodeURIComponent(String(s||"").replace(/\\+/g," ")).replace(/[_]+/g," ").trim();}catch{return String(s||"").trim();}};
+ const decodePart=s=>{try{return decodeURIComponent(String(s||"").replace(/\+/g," ")).replace(/[_]+/g," ").trim();}catch{return String(s||"").trim();}};
  async function expandGoogleUrl(rawUrl){
   let current;
   try{current=new URL(rawUrl);}catch{throw new Error("Invalid URL");}
@@ -1699,12 +1699,12 @@ app.post("/api/admin/map-locations/bulk",requireAdmin,async(req,res)=>{
   throw new Error("Google Maps link बहुत अधिक redirect हुआ।");
  }
  function coordinates(url){
-  const patterns=[/@(-?\\d{1,2}\\.\\d+)\\s*,\\s*(-?\\d{1,3}\\.\\d+)/,/!3d(-?\\d{1,2}\\.\\d+)!4d(-?\\d{1,3}\\.\\d+)/,/[?&](?:q|query|ll|destination)=(-?\\d{1,2}\\.\\d+)(?:%2C|,)(-?\\d{1,3}\\.\\d+)/i];
+  const patterns=[/@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/,/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,/[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+)(?:%2C|,)(-?\d{1,3}\.\d+)/i];
   for(const re of patterns){const m=url.match(re);if(m){const lat=Number(m[1]),lon=Number(m[2]);if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)return {lat,lon};}}
   return null;
  }
  function inferredName(url){
-  try{const u=new URL(url),m=u.pathname.match(/\\/place\\/([^/]+)/i);if(m)return decodePart(m[1]);const q=u.searchParams.get("q")||u.searchParams.get("query")||"";if(q&&!/^-?\\d+(?:\\.\\d+)?\\s*,/.test(q))return decodePart(q); }catch{}
+  try{const u=new URL(url),m=u.pathname.match(/\/place\/([^/]+)/i);if(m)return decodePart(m[1]);const q=u.searchParams.get("q")||u.searchParams.get("query")||"";if(q&&!/^-?\d+(?:\.\d+)?\s*,/.test(q))return decodePart(q); }catch{}
   return "";
  }
  const results=await Promise.all(lines.map(async(line)=>{
@@ -1712,7 +1712,7 @@ app.post("/api/admin/map-locations/bulk",requireAdmin,async(req,res)=>{
   const hasMetadata=parts.length>1;
   const nameInput=hasMetadata?parts[0]:"",categoryInput=hasMetadata?parts[1]:"",areaInput=hasMetadata?parts[2]:"",addressInput=hasMetadata?parts[3]:"",urlInput=hasMetadata?parts[4]:parts[0],keywordsInput=hasMetadata?parts.slice(5).join(", "):"";
   try{
-   if(!urlInput||!/^https:\\/\\//i.test(urlInput))throw new Error("Google Maps link missing");
+   if(!urlInput||!/^https:\/\//i.test(urlInput))throw new Error("Google Maps link missing");
    const expanded=await expandGoogleUrl(urlInput),point=coordinates(expanded);
    if(!point)throw new Error("Link से GPS coordinates नहीं मिले। Google Maps में exact pin खोलकर Share link दोबारा copy करें।");
    const area=getServiceArea(point.lat,point.lon);
@@ -1723,7 +1723,7 @@ app.post("/api/admin/map-locations/bulk",requireAdmin,async(req,res)=>{
    if(requestedArea&&!([area.id,area.name.toLowerCase()].includes(requestedArea)))throw new Error("Area और GPS coordinates match नहीं करते। सही Area: "+area.name);
    const address=String(addressInput||name).trim().slice(0,500);
    const keywords=[name,category,area.name,keywordsInput].filter(Boolean).join(", ").slice(0,1200);
-   const key=(name.toLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim()+" "+point.lat.toFixed(5)+","+point.lon.toFixed(5)).slice(0,450);
+   const key=(name.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim()+" "+point.lat.toFixed(5)+","+point.lon.toFixed(5)).slice(0,450);
    const saved=await pool.query("INSERT INTO map_saved_locations(location_key,place_name,complete_address,latitude,longitude,source,category,area_name,search_keywords) VALUES($1,$2,$3,$4,$5,'admin_google_maps_bulk',$6,$7,$8) ON CONFLICT(location_key) DO UPDATE SET place_name=EXCLUDED.place_name,complete_address=EXCLUDED.complete_address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,source=EXCLUDED.source,category=EXCLUDED.category,area_name=EXCLUDED.area_name,search_keywords=EXCLUDED.search_keywords,last_selected_at=NOW() RETURNING (xmax=0) AS inserted",[key,name,address,point.lat,point.lon,category,area.name,keywords]);
    return {status:"saved",name,area:area.name,updated:!saved.rows[0].inserted};
   }catch(error){return {status:"skipped",name:nameInput||urlInput.slice(0,90),reason:error.message||"Import failed"};}
