@@ -570,7 +570,7 @@ $("savedLocationForm")?.addEventListener("submit",async e=>{e.preventDefault();c
 $("refreshSavedLocationsBtn")?.addEventListener("click",loadSavedAdminLocations);$("savedLocationSearch")?.addEventListener("input",renderSavedAdminLocations);
 $("importGoogleMapsBulkBtn")?.addEventListener("click",async()=>{
  const input=$("bulkGoogleMapsLinks"),message=$("bulkGoogleMapsMessage"),results=$("bulkGoogleMapsResults"),button=$("importGoogleMapsBulkBtn");
- const lines=input.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const lines=input.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  if(!lines.length){message.textContent="पहले Google Maps links paste करें।";return;}
  if(lines.length>30){message.textContent="एक बार में अधिकतम 30 links import करें।";return;}
  button.disabled=true;message.textContent=lines.length+" locations verify हो रही हैं...";results.textContent="";
