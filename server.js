@@ -1743,6 +1743,19 @@ app.post("/api/admin/map-locations",requireAdmin,async(req,res)=>{
  try{const r=await pool.query("INSERT INTO map_saved_locations(location_key,place_name,complete_address,latitude,longitude,source,category,area_name,search_keywords) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(location_key) DO UPDATE SET place_name=EXCLUDED.place_name,complete_address=EXCLUDED.complete_address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,source=EXCLUDED.source,category=EXCLUDED.category,area_name=EXCLUDED.area_name,search_keywords=EXCLUDED.search_keywords,last_selected_at=NOW() RETURNING id,(xmax=0) AS inserted",[key,name,address,lat,lon,mapsUrl?"admin_google_maps":"admin_manual",category,areaName,allKeywords]);mapSearchMemoryCache.clear();return res.status(201).json({ok:true,id:r.rows[0].id,updated:!r.rows[0].inserted,saved_for_customer_search:true});}
  catch(e){console.error("Admin map location save error:",e);return res.status(500).json({error:"Location database में save नहीं हो पाई।"});}
 });
+app.patch("/api/admin/map-locations/:id",requireAdmin,async(req,res)=>{
+ const id=Number(req.params.id),category=String(req.body?.category||"").trim().slice(0,60);
+ const allowed=["Bus Stand","Hospital","Clinic","School","College","Coaching","Market","Mandir","Masjid","Gurudwara","Bank","ATM","Park","Railway Station","Government Office","Petrol Pump","Restaurant","Hotel","Shop","Residential Area","Other"];
+ if(!Number.isInteger(id)||id<=0)return res.status(400).json({error:"Invalid location ID"});
+ if(!allowed.some(x=>x.toLowerCase()===category.toLowerCase()))return res.status(400).json({error:"Valid location category चुनें।"});
+ if(!pool)return res.status(503).json({error:"Database connected नहीं है।"});
+ try{
+  const result=await pool.query("UPDATE map_saved_locations SET category=$2, search_keywords=(SELECT string_agg(DISTINCT value, ', ') FROM (SELECT trim(value) AS value FROM unnest(string_to_array(COALESCE(search_keywords,''), ',')) AS keyword_values(keyword) WHERE trim(keyword)<>'' AND lower(trim(keyword))<>lower(COALESCE(map_saved_locations.category,'')) UNION SELECT $2) terms) WHERE id=$1 RETURNING id,category,search_keywords",[id,category]);
+  if(!result.rowCount)return res.status(404).json({error:"Saved location नहीं मिली।"});
+  mapSearchMemoryCache.clear();
+  return res.json({ok:true,...result.rows[0]});
+ }catch(error){console.error("Admin map location category update error:",error);return res.status(500).json({error:"Category database में update नहीं हो पाई।"});}
+});
 app.get("/api/admin/settings",requireAdmin,async(_req,res)=>{
   try{return res.json(await readAppSettings());}
   catch(error){console.error(error);return res.status(500).json({error:"Settings load नहीं हुईं।"});}
