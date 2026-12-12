@@ -2045,7 +2045,7 @@ app.post("/api/driver/register", async (req, res) => {
     const vehicleType=String(req.body?.vehicle_type||"").trim().toLowerCase();
     const vehicleNumber=String(req.body?.vehicle_number||"").trim().toUpperCase();
     const pin=String(req.body?.pin||"");
-    if(!name||name.length>80||!/^\\+?[0-9]{10,15}$/.test(phone)||!["bike","auto"].includes(vehicleType)||!vehicleNumber||vehicleNumber.length>15||!validPin(pin)){
+    if(!name||name.length>80||!/^\+?[0-9]{10,15}$/.test(phone)||!["bike","auto"].includes(vehicleType)||!vehicleNumber||vehicleNumber.length>15||!validPin(pin)){
       return res.status(400).json({error:"सभी जानकारी सही भरें। PIN 4 से 6 अंकों का होना चाहिए।"});
     }
     const pinData=makePinHash(pin);
