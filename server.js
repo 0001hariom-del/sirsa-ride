@@ -1673,6 +1673,64 @@ app.get("/api/driver/navigation-route",requireDriver,async(req,res)=>{
   return res.json({ok:true,...unique[0],routes:unique,provider:unique[0].source,vehicle_mode:unique[0].mode,traffic_available:false,traffic_message:"Live Traffic अभी उपलब्ध नहीं है। ETA सामान्य route estimate है।"});
  }catch(error){console.error("Captain motorcycle navigation error:",error);return res.status(502).json({error:"Captain के लिए Motorcycle road route अभी नहीं मिल पाया।"});}
 });
+app.post("/api/admin/map-locations/bulk",requireAdmin,async(req,res)=>{
+ const raw=Array.isArray(req.body?.lines)?req.body.lines:[];
+ const lines=raw.map(x=>String(x||"").trim()).filter(Boolean);
+ if(!lines.length)return res.status(400).json({error:"कम से कम एक Google Maps link paste करें।"});
+ if(lines.length>30)return res.status(400).json({error:"एक बार में अधिकतम 30 locations import करें।"});
+ if(!pool)return res.status(503).json({error:"Database connected नहीं है; locations import नहीं हुईं।"});
+ const allowedHost=h=>["google.com","www.google.com","maps.google.com","maps.app.goo.gl","goo.gl"].includes(String(h||"").toLowerCase());
+ const decodePart=s=>{try{return decodeURIComponent(String(s||"").replace(/\\+/g," ")).replace(/[_]+/g," ").trim();}catch{return String(s||"").trim();}};
+ async function expandGoogleUrl(rawUrl){
+  let current;
+  try{current=new URL(rawUrl);}catch{throw new Error("Invalid URL");}
+  if(current.protocol!=="https:"||!allowedHost(current.hostname))throw new Error("केवल Google Maps का HTTPS link स्वीकार है।");
+  for(let hop=0;hop<6;hop++){
+   if(!allowedHost(current.hostname))throw new Error("Google Maps redirect सुरक्षित नहीं है।");
+   const response=await fetch(current.href,{method:"GET",redirect:"manual",signal:AbortSignal.timeout(8000),headers:{"User-Agent":"Mozilla/5.0 SirsaRideLocationImporter/1.0","Accept":"text/html,*/*"}});
+   if([301,302,303,307,308].includes(response.status)){
+    const location=response.headers.get("location");if(!location)throw new Error("Google Maps redirect link अधूरा है。");
+    current=new URL(location,current);if(current.protocol!=="https:"||!allowedHost(current.hostname))throw new Error("Google Maps redirect सुरक्षित नहीं है。");
+    continue;
+   }
+   if(!response.ok)throw new Error("Google Maps link open नहीं हुआ (HTTP "+response.status+")");
+   return current.href;
+  }
+  throw new Error("Google Maps link बहुत अधिक redirect हुआ।");
+ }
+ function coordinates(url){
+  const patterns=[/@(-?\\d{1,2}\\.\\d+)\\s*,\\s*(-?\\d{1,3}\\.\\d+)/,/!3d(-?\\d{1,2}\\.\\d+)!4d(-?\\d{1,3}\\.\\d+)/,/[?&](?:q|query|ll|destination)=(-?\\d{1,2}\\.\\d+)(?:%2C|,)(-?\\d{1,3}\\.\\d+)/i];
+  for(const re of patterns){const m=url.match(re);if(m){const lat=Number(m[1]),lon=Number(m[2]);if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)return {lat,lon};}}
+  return null;
+ }
+ function inferredName(url){
+  try{const u=new URL(url),m=u.pathname.match(/\\/place\\/([^/]+)/i);if(m)return decodePart(m[1]);const q=u.searchParams.get("q")||u.searchParams.get("query")||"";if(q&&!/^-?\\d+(?:\\.\\d+)?\\s*,/.test(q))return decodePart(q); }catch{}
+  return "";
+ }
+ const results=await Promise.all(lines.map(async(line)=>{
+  const parts=line.split("|").map(x=>x.trim());
+  const hasMetadata=parts.length>1;
+  const nameInput=hasMetadata?parts[0]:"",categoryInput=hasMetadata?parts[1]:"",areaInput=hasMetadata?parts[2]:"",addressInput=hasMetadata?parts[3]:"",urlInput=hasMetadata?parts[4]:parts[0],keywordsInput=hasMetadata?parts.slice(5).join(", "):"";
+  try{
+   if(!urlInput||!/^https:\\/\\//i.test(urlInput))throw new Error("Google Maps link missing");
+   const expanded=await expandGoogleUrl(urlInput),point=coordinates(expanded);
+   if(!point)throw new Error("Link से GPS coordinates नहीं मिले। Google Maps में exact pin खोलकर Share link दोबारा copy करें।");
+   const area=getServiceArea(point.lat,point.lon);
+   if(!area||!isSirsaServicePoint(point.lat,point.lon,nameInput||addressInput||expanded))throw new Error("GPS pin Sirsa या Ellenabad service area के बाहर है।");
+   const name=String(nameInput||inferredName(expanded)||"Google Maps Location").trim().slice(0,180);
+   const category=String(categoryInput||"Other").trim().slice(0,60)||"Other";
+   const requestedArea=String(areaInput||area.name).trim().toLowerCase();
+   if(requestedArea&&!([area.id,area.name.toLowerCase()].includes(requestedArea)))throw new Error("Area और GPS coordinates match नहीं करते। सही Area: "+area.name);
+   const address=String(addressInput||name).trim().slice(0,500);
+   const keywords=[name,category,area.name,keywordsInput].filter(Boolean).join(", ").slice(0,1200);
+   const key=(name.toLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim()+" "+point.lat.toFixed(5)+","+point.lon.toFixed(5)).slice(0,450);
+   const saved=await pool.query("INSERT INTO map_saved_locations(location_key,place_name,complete_address,latitude,longitude,source,category,area_name,search_keywords) VALUES($1,$2,$3,$4,$5,'admin_google_maps_bulk',$6,$7,$8) ON CONFLICT(location_key) DO UPDATE SET place_name=EXCLUDED.place_name,complete_address=EXCLUDED.complete_address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,source=EXCLUDED.source,category=EXCLUDED.category,area_name=EXCLUDED.area_name,search_keywords=EXCLUDED.search_keywords,last_selected_at=NOW() RETURNING (xmax=0) AS inserted",[key,name,address,point.lat,point.lon,category,area.name,keywords]);
+   return {status:"saved",name,area:area.name,updated:!saved.rows[0].inserted};
+  }catch(error){return {status:"skipped",name:nameInput||urlInput.slice(0,90),reason:error.message||"Import failed"};}
+ }));
+ mapSearchMemoryCache.clear();
+ return res.status(200).json({ok:true,saved:results.filter(x=>x.status==="saved").length,skipped:results.filter(x=>x.status==="skipped").length,results});
+});
 app.get("/api/admin/map-locations",requireAdmin,async(_req,res)=>{try{if(!pool)return res.status(503).json({error:"Database connected नहीं है।"});const r=await pool.query("SELECT id,place_name,category,area_name,complete_address,latitude,longitude,search_keywords,source,created_at FROM map_saved_locations ORDER BY created_at DESC LIMIT 1000");return res.json(r.rows);}catch(e){console.error("Admin map locations load error:",e);return res.status(500).json({error:"Saved locations load नहीं हो पाईं।"});}});
 app.post("/api/admin/map-locations",requireAdmin,async(req,res)=>{
  const b=req.body||{},name=String(b.place_name||"").trim().slice(0,180),category=String(b.category||"").trim().slice(0,60),areaId=String(b.area||"").trim().toLowerCase(),address=String(b.complete_address||"").trim().slice(0,500),lat=Number(b.latitude),lon=Number(b.longitude),keywords=String(b.search_keywords||"").trim().slice(0,800),mapsUrl=String(b.maps_url||"").trim().slice(0,1000);
