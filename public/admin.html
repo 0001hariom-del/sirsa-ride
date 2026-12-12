@@ -368,6 +368,17 @@ tbody tr:hover td{background:#10313a!important}
 <div class="card"><small>Total KM (Completed · Route Estimate)</small><h2 id="totalKm">0 km</h2></div>
 </div>
 
+<section class="admin-panel" data-admin-panel="dashboard" id="adminInsightsPanel">
+ <div class="section-title"><div><h2>📊 Business Pulse</h2><p class="small-text">Ride completion, captain availability, KYC और payment mix — live admin data से</p></div><span class="pulse-updated">AUTO UPDATED</span></div>
+ <div class="radial-grid">
+  <article class="radial-card"><div class="radial-head"><b>Ride Completion</b><span>Bookings</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Ride completion rate"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value ride-ring" id="radialRideRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialRidePct">0%</strong><small>Completed</small></div></div><div class="radial-foot"><span>Completed <b id="radialRideDone">0</b></span><span>Total <b id="radialRideTotal">0</b></span></div></article>
+  <article class="radial-card"><div class="radial-head"><b>Captain Availability</b><span>Fleet</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Online captain rate"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value captain-ring" id="radialCaptainRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialCaptainPct">0%</strong><small>Online</small></div></div><div class="radial-foot"><span>Online <b id="radialCaptainOnline">0</b></span><span>Total <b id="radialCaptainTotal">0</b></span></div></article>
+  <article class="radial-card"><div class="radial-head"><b>KYC Verification</b><span>Compliance</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Captain KYC approval rate"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value kyc-ring" id="radialKycRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialKycPct">0%</strong><small>Approved</small></div></div><div class="radial-foot"><span>Approved <b id="radialKycApproved">0</b></span><span>Total <b id="radialKycTotal">0</b></span></div></article>
+  <article class="radial-card"><div class="radial-head"><b>Online Payment Mix</b><span>Collections</span></div><div class="radial-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Online payment share"><circle class="radial-track" cx="60" cy="60" r="48"/><circle class="radial-value payment-ring" id="radialPaymentRing" cx="60" cy="60" r="48"/></svg><div class="radial-center"><strong id="radialPaymentPct">0%</strong><small>Online share</small></div></div><div class="radial-foot"><span>Online <b id="radialOnlineAmount">₹0</b></span><span>Cash <b id="radialCashAmount">₹0</b></span></div></article>
+ </div>
+ <p class="radial-note">Percentages total API figures से निकलते हैं। कोई booking / captain / payment record न होने पर 0% दिखेगा।</p>
+</section>
+
 <div class="panel admin-panel" data-admin-panel="dashboard" style="margin-top:20px">
 <section class="panel admin-panel" data-admin-panel="dashboard" id="liveFleetPanel" style="margin-top:20px">
  <div class="fleet-map-head"><div><h2>🗺️ Live Fleet Map</h2><p class="small-text">Sirsa और Ellenabad में छोटे Dispatch Zones, Online Captains, Active Rides और Pickup / Drop locations</p></div><div class="fleet-live-state"><span class="live-dot"></span><span id="fleetMapStatus">Connecting…</span><button type="button" class="secondary" id="fleetMapRefresh">Refresh Map</button></div></div>
@@ -961,6 +972,30 @@ async function loadFinance(){
 }
 $("refreshFinanceBtn").addEventListener("click",loadFinance);
 
+function renderAdminRadialCharts(summary,drivers){
+ const circumference=2*Math.PI*48;
+ const setRing=(id,pct)=>{
+  const ring=$(id);if(!ring)return;
+  const safe=Math.max(0,Math.min(100,Number(pct)||0));
+  ring.style.strokeDasharray=String(circumference);
+  ring.style.strokeDashoffset=String(circumference*(1-safe/100));
+ };
+ const percent=(part,total)=>total>0?Math.round(part/total*100):0;
+ const total=Number(summary.total||0),done=Number(summary.completed||0);
+ const online=drivers.filter(d=>String(d.status||"").toLowerCase()==="active"&&Boolean(d.is_online)).length;
+ const approved=drivers.filter(d=>String(d.kyc_status||"").toLowerCase()==="approved").length;
+ const onlineAmount=Number(summary.online_received||0),cashAmount=Number(summary.cash_received||0);
+ const collected=Number(summary.total_collected||onlineAmount+cashAmount);
+ const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
+ const money=v=>"₹"+Number(v||0).toLocaleString("en-IN");
+ const ridePct=percent(done,total),captainPct=percent(online,drivers.length),kycPct=percent(approved,drivers.length),paymentPct=percent(onlineAmount,collected);
+ setRing("radialRideRing",ridePct);setRing("radialCaptainRing",captainPct);setRing("radialKycRing",kycPct);setRing("radialPaymentRing",paymentPct);
+ set("radialRidePct",ridePct+"%");set("radialRideDone",done);set("radialRideTotal",total);
+ set("radialCaptainPct",captainPct+"%");set("radialCaptainOnline",online);set("radialCaptainTotal",drivers.length);
+ set("radialKycPct",kycPct+"%");set("radialKycApproved",approved);set("radialKycTotal",drivers.length);
+ set("radialPaymentPct",paymentPct+"%");set("radialOnlineAmount",money(onlineAmount));set("radialCashAmount",money(cashAmount));
+}
+
 async function loadDashboard() {
   try {
     const [summary, rides, drivers, stats] = await Promise.all([
@@ -983,6 +1018,7 @@ async function loadDashboard() {
     allRides = rides;
     allDrivers = drivers;
     captainStats = stats;
+    renderAdminRadialCharts(summary,drivers);
     renderRides();
     renderOngoingRides();
     renderCaptainStats();
@@ -1382,6 +1418,28 @@ $("closeCaptainHistory").addEventListener("click",()=>$("captainHistoryPanel").c
 .ew-queue{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.ew-queue b{width:100%;font-size:12px;color:#d9f6f1}.ew-queue span{padding:6px 9px;border:1px solid #31545b;border-radius:20px;color:#b9cbd1;font-size:10px}
 @keyframes ew-loading{from{transform:translateX(-15%)}to{transform:translateX(185%)}}
 @media(max-width:600px){.ew-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ew-stats strong{font-size:22px}.ew-queue span{font-size:9px}}
+</style>
+
+<style id="sirsa-admin-radial-charts">
+#adminInsightsPanel{margin:18px 0 22px;padding:20px;border:1px solid #e4eaf2;border-radius:18px;background:linear-gradient(145deg,#fff,#f8fbff);box-shadow:0 12px 30px #1023440b}
+.pulse-updated{padding:6px 10px;border-radius:30px;background:#e8f7f1;color:#13845c;font-size:10px;font-weight:800;letter-spacing:.08em}
+.radial-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:16px}
+.radial-card{min-width:0;padding:15px 12px;border:1px solid #e8edf4;border-radius:15px;background:#fff;box-shadow:0 5px 16px #17243b08}
+.radial-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.radial-head b{font-size:13px;color:#182b47}.radial-head span{font-size:10px;color:#8390a3}
+.radial-wrap{width:142px;max-width:100%;aspect-ratio:1;margin:12px auto 10px;position:relative}
+.radial-wrap svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.radial-track,.radial-value{fill:none;stroke-width:10}
+.radial-track{stroke:#edf1f6}
+.radial-value{stroke-linecap:round;stroke-dasharray:301.593;stroke-dashoffset:301.593;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+.ride-ring{stroke:#2678df}.captain-ring{stroke:#12a889}.kyc-ring{stroke:#8b6be8}.payment-ring{stroke:#e49a32}
+.radial-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.radial-center strong{font-size:27px;line-height:1;color:#172b49;font-weight:850;font-variant-numeric:tabular-nums}
+.radial-center small{margin-top:5px;font-size:10px;color:#8290a4}
+.radial-foot{display:flex;justify-content:space-between;gap:5px;padding-top:10px;border-top:1px solid #edf1f6;font-size:10px;color:#8591a2}
+.radial-foot b{display:block;margin-top:3px;color:#233650;font-size:12px}
+.radial-note{margin:12px 0 0;color:#8290a4;font-size:10px}
+@media(max-width:900px){.radial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){#adminInsightsPanel{padding:14px 10px}.radial-grid{gap:8px}.radial-card{padding:12px 8px}.radial-head b{font-size:11px}.radial-wrap{width:118px}.radial-center strong{font-size:23px}.radial-foot{font-size:9px}}
 </style>
 </body>
 </html>
