@@ -1,0 +1,466 @@
+{
+  "version": 1,
+  "description": "Curated public map POIs for Sirsa and Ellenabad. Includes directory/map pins and Google Maps Plus Code-derived coordinates; these are map pins, not field-surveyed entrances. Private residences are not named or enumerated.",
+  "places": [
+    {
+      "name": "Khurana Hospital and Ultrasound Centre",
+      "category": "Hospital",
+      "address": "Near Devi Lal Chowk, Main Bazar, Ellenabad",
+      "latitude": 29.4521638,
+      "longitude": 74.6621758,
+      "keywords": "Khurana Hospital and Ultrasound Centre | खुराना अस्पताल | खुराना हॉस्पिटल | खुराना अल्ट्रासाउंड सेंटर | Khurana Aspatal | Khurana Hospital Ellenabad | खुराना हस्पताल | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Dr Madan Jain Hospital",
+      "category": "Hospital",
+      "address": "Ward 2, Ellenabad",
+      "latitude": 29.4527126,
+      "longitude": 74.6603333,
+      "keywords": "Dr Madan Jain Hospital | डॉ मदन जैन अस्पताल | जैन अस्पताल | मदन जैन हॉस्पिटल | Madan Jain Aspatal | Jain Hospital Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Chaudhary Eye and ENT Hospital",
+      "category": "Hospital",
+      "address": "Ellenabad town",
+      "latitude": 29.452585,
+      "longitude": 74.660795,
+      "keywords": "Chaudhary Eye and ENT Hospital | चौधरी आंखों का अस्पताल | चौधरी ईएनटी | Chaudhary Eye Hospital | Chaudhary ENT Hospital | आंखां आला हस्पताल | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "HK Gilhotra Clinic",
+      "category": "Clinic",
+      "address": "Ellenabad town",
+      "latitude": 29.449659,
+      "longitude": 74.661848,
+      "keywords": "HK Gilhotra Clinic | एच के गिल्होत्रा क्लिनिक | गिल्होत्रा दवाखाना | HK Clinic | Gilhotra Clinic Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Dr Shashi Gupta Hospital",
+      "category": "Hospital",
+      "address": "Ellenabad town",
+      "latitude": 29.4525765,
+      "longitude": 74.659553,
+      "keywords": "Dr Shashi Gupta Hospital | डॉ शशि गुप्ता अस्पताल | शशि गुप्ता हॉस्पिटल | Shashi Gupta Aspatal | Shashi Gupta Hospital Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Animal Hospital Ellenabad",
+      "category": "Hospital",
+      "address": "Near Government Veterinary Hospital area, Ellenabad",
+      "latitude": 29.4495976,
+      "longitude": 74.6641832,
+      "keywords": "Animal Hospital Ellenabad | पशु अस्पताल | पशु चिकित्सालय | सरकारी पशु अस्पताल | Pashu Aspatal | Janwaron ka Hospital | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Shree Balaji Dental Care",
+      "category": "Clinic",
+      "address": "Ellenabad town",
+      "latitude": 29.4568364,
+      "longitude": 74.6622977,
+      "keywords": "Shree Balaji Dental Care | श्री बालाजी डेंटल केयर | बालाजी दांतों का अस्पताल | Balaji Dental Clinic | Balaji Dentist | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Chandora Dental Hospital",
+      "category": "Hospital",
+      "address": "Ellenabad town",
+      "latitude": 29.4573398,
+      "longitude": 74.6621411,
+      "keywords": "Chandora Dental Hospital | चंदोरा डेंटल अस्पताल | चंदोरा दांतों का अस्पताल | Chandora Dental Clinic | Chandora Dentist | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Vikas Ayurvedic Clinic",
+      "category": "Clinic",
+      "address": "Ellenabad town",
+      "latitude": 29.4576414,
+      "longitude": 74.6621405,
+      "keywords": "Vikas Ayurvedic Clinic | विकास आयुर्वेदिक क्लिनिक | आयुर्वेदिक दवाखाना | Vikas Ayurvedic Clinic Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "published_directory"
+    },
+    {
+      "name": "Shiva Institute and Shiva Library",
+      "category": "Coaching",
+      "address": "Central Bank Street, near D.A.V. School, Ward 10, Ellenabad",
+      "latitude": 29.449325,
+      "longitude": 74.662375,
+      "keywords": "Shiva Institute and Shiva Library | शिवा इंस्टीट्यूट | शिवा लाइब्रेरी | शिवा कोचिंग सेंटर | Shiva Institute Ellenabad | Shiva Library | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "plus_code_map_pin"
+    },
+    {
+      "name": "Government Model Sanskriti Senior Secondary School Ellenabad",
+      "category": "School",
+      "address": "Ward 9, Old Hanumangarh Road, near Devi Lal Chowk, Ellenabad",
+      "latitude": 29.45165,
+      "longitude": 74.658875,
+      "keywords": "Government Model Sanskriti Senior Secondary School Ellenabad | सरकारी मॉडल संस्कृति स्कूल | गवर्नमेंट मॉडल स्कूल | देवी लाल चौक सरकारी स्कूल | Government Model School | GMSSSS Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "plus_code_map_pin"
+    },
+    {
+      "name": "Akal Academy Ellenabad",
+      "category": "School",
+      "address": "Hanumangarh Road, near Varidha Ashram, Ellenabad",
+      "latitude": 29.4462,
+      "longitude": 74.66046875,
+      "keywords": "Akal Academy Ellenabad | अकाल अकादमी | अकाल स्कूल | वरिधा आश्रम स्कूल | Akal Academy School Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "plus_code_map_pin"
+    },
+    {
+      "name": "Sir Chhotu Ram Jat College of Education",
+      "category": "College",
+      "address": "Thobria Road, near Shaheed Udham Singh Chowk, Ellenabad",
+      "latitude": 29.46735,
+      "longitude": 74.66496875,
+      "keywords": "Sir Chhotu Ram Jat College of Education | सर छोटूराम जाट कॉलेज | छोटूराम कॉलेज | जाट कॉलेज ऐलनाबाद | Chhotu Ram Jat College | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "plus_code_map_pin"
+    },
+    {
+      "name": "Government Girls Senior Secondary School Ellenabad",
+      "category": "School",
+      "address": "Ward 10 / B Block, Ellenabad",
+      "latitude": 29.4492875,
+      "longitude": 74.663640625,
+      "keywords": "Government Girls Senior Secondary School Ellenabad | सरकारी गर्ल्स स्कूल | राजकीय कन्या वरिष्ठ माध्यमिक विद्यालय | Girls School Ellenabad | Sarkari Girls School | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "plus_code_map_pin"
+    },
+    {
+      "name": "Nav Jyoti Senior Secondary School Ellenabad",
+      "category": "School",
+      "address": "Ward 2, Dabwali Road, behind Gurudwara, Ellenabad",
+      "latitude": 29.4544625,
+      "longitude": 74.661265625,
+      "keywords": "Nav Jyoti Senior Secondary School Ellenabad | नव ज्योति स्कूल | नवज्योति सीनियर सेकेंडरी स्कूल | Nav Jyoti School Ellenabad | Navjyoti School | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "plus_code_map_pin"
+    },
+    {
+      "name": "The Arsh PTE",
+      "category": "Coaching",
+      "address": "Near Shaheed Udham Singh Chowk, Ellenabad",
+      "latitude": 29.46454,
+      "longitude": 74.66478,
+      "keywords": "The Arsh PTE | द अर्श पीटीई | अर्श कोचिंग | The Arsh PTE Ellenabad | Arsh Coaching | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "osm_mapcarta"
+    },
+    {
+      "name": "Ellenabad Bus Stand",
+      "category": "Bus Stand",
+      "address": "Sirsa Road, Ellenabad",
+      "latitude": 29.44334,
+      "longitude": 74.667795,
+      "keywords": "Ellenabad Bus Stand | ऐलनाबाद बस अड्डा | बस स्टैंड | Ellenabad Bus Stand | Ellenabad Bus Adda | ऐलनाबाद अड्डा | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Ellenabad Railway Station",
+      "category": "Railway Station",
+      "address": "Railway Station Road, Ellenabad",
+      "latitude": 29.443962,
+      "longitude": 74.657739,
+      "keywords": "Ellenabad Railway Station | ऐलनाबाद रेलवे स्टेशन | रेलवे स्टेशन | Ellenabad Railway Station | ENB Station | रेलवे फाटक | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "wikipedia_mapcarta"
+    },
+    {
+      "name": "Farmer Sports Club",
+      "category": "Other",
+      "address": "Main Palika Bazaar, Ellenabad",
+      "latitude": 29.44954,
+      "longitude": 74.66231,
+      "keywords": "Farmer Sports Club | फार्मर स्पोर्ट्स क्लब | खेल मैदान | Farmer Sports Club Ellenabad | Sports Club | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Rattan Sandhu Plaza",
+      "category": "Market",
+      "address": "Bypass, Ellenabad",
+      "latitude": 29.46158,
+      "longitude": 74.67236,
+      "keywords": "Rattan Sandhu Plaza | रतन संधू प्लाजा | बाईपास मार्केट | Rattan Sandhu Plaza Ellenabad | Rattan Sandhu Market | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Career Computer and Coaching Centre",
+      "category": "Coaching",
+      "address": "Near Ellenabad Bus Stand, Ellenabad",
+      "latitude": 29.44386,
+      "longitude": 74.66658,
+      "keywords": "Career Computer and Coaching Centre | करियर कंप्यूटर सेंटर | करियर कोचिंग सेंटर | Career Computer Centre Ellenabad | Career Coaching | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Sirsa Railway Station",
+      "category": "Railway Station",
+      "address": "Railway Station Road, Sirsa",
+      "latitude": 29.53893,
+      "longitude": 75.03568,
+      "keywords": "Sirsa Railway Station | सिरसा रेलवे स्टेशन | रेलवे स्टेशन सिरसा | Sirsa Railway Station | SSA Railway Station | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Sirsa Bus Terminal",
+      "category": "Bus Stand",
+      "address": "Haryana Roadways Bus Terminal, Sirsa",
+      "latitude": 29.53413,
+      "longitude": 75.04469,
+      "keywords": "Sirsa Bus Terminal | सिरसा बस अड्डा | सिरसा बस स्टैंड | Sirsa Bus Terminal | Haryana Roadways Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Chaudhary Devi Lal University",
+      "category": "College",
+      "address": "CDLU campus, Sirsa",
+      "latitude": 29.54751,
+      "longitude": 75.04276,
+      "keywords": "Chaudhary Devi Lal University | चौधरी देवीलाल विश्वविद्यालय | सीडीएलयू | CDLU Sirsa | Chaudhary Devi Lal University | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Government Polytechnic Sirsa",
+      "category": "College",
+      "address": "Sirsa",
+      "latitude": 29.53591,
+      "longitude": 75.01022,
+      "keywords": "Government Polytechnic Sirsa | सरकारी पॉलिटेक्निक सिरसा | पॉलिटेक्निक कॉलेज | Government Polytechnic Sirsa | Polytechnic College | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "The Sirsa School",
+      "category": "School",
+      "address": "Sirsa",
+      "latitude": 29.55672,
+      "longitude": 75.06358,
+      "keywords": "The Sirsa School | द सिरसा स्कूल | The Sirsa School | Sirsa School | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Nehru Park Sirsa",
+      "category": "Park",
+      "address": "Sirsa",
+      "latitude": 29.53858,
+      "longitude": 75.02738,
+      "keywords": "Nehru Park Sirsa | नेहरू पार्क सिरसा | Nehru Park Sirsa | पार्क सिरसा | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Rajendra Institute Sirsa",
+      "category": "Hospital",
+      "address": "Sirsa, Haryana 125055",
+      "latitude": 29.52848,
+      "longitude": 75.08342,
+      "keywords": "Rajendra Institute Sirsa | राजेंद्र इंस्टीट्यूट | Rajendra Institute Sirsa | Rajendra Hospital | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "openstreetmap_mapcarta"
+    },
+    {
+      "name": "Palika Bazar Ellenabad",
+      "category": "Market",
+      "address": "Gandhi Chowk, Palika Bazaar, Ellenabad, Haryana 125102",
+      "latitude": 29.45009,
+      "longitude": 74.66229,
+      "keywords": "Palika Bazar Ellenabad | पालिका बाजार ऐलनाबाद | पालिका बाज़ार | गांधी चौक बाजार | Palika Bazaar Ellenabad | Gandhi Chowk Market | Palika Bazar | Ellenabad | Sirsa Haryana India",
+      "area": "Ellenabad",
+      "source": "worldplaces_gps"
+    },
+    {
+      "name": "Gurudwara Chilla Sahib Sirsa",
+      "category": "Gurudwara",
+      "address": "01 Rania Chungi, Rania Road, Sirsa, Haryana 125055",
+      "latitude": 29.531871,
+      "longitude": 75.020677,
+      "keywords": "Gurudwara Chilla Sahib Sirsa | गुरुद्वारा चिल्ला साहिब | चिल्ला साहिब गुरुद्वारा | गुरुद्वारा चिल्ला साहब | Gurudwara Chilla Sahib | Chilla Sahib Sirsa | Chilla Sahib Patshahi Pehli | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "mandirmaps_overture"
+    },
+    {
+      "name": "Salasar Dham Mandir Sirsa",
+      "category": "Mandir",
+      "address": "Jagdev Singh Chowk area, Sirsa, Haryana 125055",
+      "latitude": 29.535851,
+      "longitude": 75.033501,
+      "keywords": "Salasar Dham Mandir Sirsa | सालासर धाम मंदिर | बालाजी मंदिर सिरसा | सालासर धाम | Salasar Dham Sirsa | Salasar Balaji Mandir | Jagdev Singh Chowk Mandir | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "mandirmaps_overture"
+    },
+    {
+      "name": "Tara Baba Kutiya",
+      "category": "Mandir",
+      "address": "Rania Road, Sirsa, Haryana 125055",
+      "latitude": 29.53139,
+      "longitude": 75.02638,
+      "keywords": "Tara Baba Kutiya | तारा बाबा कुटिया | तारा बाबा धाम | Tara Baba Kutiya Sirsa | Tara Baba Dham | Rania Road Kutiya | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "worldplaces_gps"
+    },
+    {
+      "name": "Gurdwara Guru Gobind Singh Patshahi Dasveen",
+      "category": "Gurudwara",
+      "address": "Sirsa town, Haryana 125055",
+      "latitude": 29.532812,
+      "longitude": 75.023812,
+      "keywords": "Gurdwara Guru Gobind Singh Patshahi Dasveen | गुरुद्वारा गुरु गोबिंद सिंह | गुरुद्वारा पटशाही दसवीं | गुरुद्वारा साहिब | Gurdwara Guru Gobind Singh | Patshahi Dasveen Sirsa | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "wikidata"
+    },
+    {
+      "name": "Gurdwara Chilla Sahib Patshahi 1",
+      "category": "Gurudwara",
+      "address": "Sirsa town, Haryana 125055",
+      "latitude": 29.528937,
+      "longitude": 75.014938,
+      "keywords": "Gurdwara Chilla Sahib Patshahi 1 | गुरुद्वारा चिल्ला साहिब पटशाही पहली | चिल्ला साहिब पटशाही 1 | Chilla Sahib Patshahi 1 | Gurdwara Chilla Sahib Patshahi Pehli | Sirsa | Sirsa Haryana India",
+      "area": "Sirsa",
+      "source": "wikidata"
+    },
+    {
+      "name": "Civil Hospital Sirsa",
+      "category": "Hospital",
+      "address": "4, Civil Hospital Road, C Block, Sirsa, Haryana 125055",
+      "latitude": 29.5393,
+      "longitude": 75.0145,
+      "keywords": "Civil Hospital Sirsa | सिविल अस्पताल सिरसा | सरकारी अस्पताल सिरसा | जिला नागरिक अस्पताल | Civil Hospital Sirsa | District Civil Hospital Sirsa | Sarkari Aspatal Sirsa | Civil Hospital Road | emergency hospital sirsa | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "covistan_gps"
+    },
+    {
+      "name": "Shah Satnam Ji Speciality Hospitals",
+      "category": "Hospital",
+      "address": "Near Shah Satnam Ji Dham, Bhadra Road, Shah Satnam Ji Pura, Sirsa, Haryana 125055",
+      "latitude": 29.46772,
+      "longitude": 75.06792,
+      "keywords": "Shah Satnam Ji Speciality Hospitals | शाह सतनाम जी अस्पताल | शाह सतनाम अस्पताल | शाह सतनाम जी स्पेशलिटी हॉस्पिटल | Shah Satnam Ji Hospital | SSJSH Sirsa | Speciality Hospital Sirsa | Bhadra Road Hospital | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "worldplaces_gps"
+    },
+    {
+      "name": "Shree Hospital Sirsa",
+      "category": "Hospital",
+      "address": "Opposite Honda Showroom, Sirsa, Haryana 125055",
+      "latitude": 29.5449,
+      "longitude": 75.028,
+      "keywords": "Shree Hospital Sirsa | श्री अस्पताल सिरसा | श्री हॉस्पिटल | Shree Hospital Sirsa | Hospital near Honda showroom Sirsa | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "public_hospital_directory_gps"
+    },
+    {
+      "name": "Sanjivani Hospital Sirsa",
+      "category": "Hospital",
+      "address": "Under Railway Over Bridge, Hisar Road, Sirsa, Haryana 125055",
+      "latitude": 29.5341254,
+      "longitude": 75.0393415,
+      "keywords": "Sanjivani Hospital Sirsa | संजीवनी अस्पताल सिरसा | संजीवनी हॉस्पिटल | Sanjivani Hospital Sirsa | Sanjivani Multispeciality Hospital | Hisar Road Hospital Sirsa | Railway Overbridge Hospital | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "public_hospital_directory_gps"
+    },
+    {
+      "name": "Block Education Officer Office Ellenabad",
+      "category": "Government Office",
+      "address": "Mamera Road, Ellenabad, Haryana 125102",
+      "latitude": 29.448921875,
+      "longitude": 74.6629625,
+      "keywords": "BEO Ellenabad | Block Education Officer Office | बीईओ कार्यालय | खंड शिक्षा अधिकारी | शिक्षा विभाग दफ्तर | BEO daftar | Mamera Road | Ellenabad",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "SDCH Government Hospital Ellenabad",
+      "category": "Hospital",
+      "address": "Old Railway Road, Ellenabad, Haryana 125102",
+      "latitude": 29.447171875,
+      "longitude": 74.6599125,
+      "keywords": "SDCH Ellenabad | Government Hospital Ellenabad | Sub Divisional Civil Hospital | सरकारी अस्पताल ऐलनाबाद | सिविल अस्पताल | सरकारी हस्पताल | Sarkari Aspatal | Civil Hospital Ellenabad | Old Railway Road",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Tehsil Campus Ellenabad",
+      "category": "Government Office",
+      "address": "Sirsa Road, Ellenabad, Haryana 125102",
+      "latitude": 29.434796875,
+      "longitude": 74.6865875,
+      "keywords": "Tehsil Campus Ellenabad | तहसील परिसर | तहसील कार्यालय | Mini Secretariat Ellenabad | Tehsil daftar | Sirsa Road",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Grain Market Ellenabad",
+      "category": "Market",
+      "address": "Anaj Mandi, Ellenabad, Haryana 125102",
+      "latitude": 29.439828125,
+      "longitude": 74.6642375,
+      "keywords": "Grain Market Ellenabad | Anaj Mandi | अनाज मंडी | धान मंडी | गल्ला मंडी | अनाज मार्केट | Mandi Ellenabad | किसान मंडी",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Employment Office Ellenabad",
+      "category": "Government Office",
+      "address": "Sirsa-Ellenabad Road, Ellenabad, Haryana 125102",
+      "latitude": 29.443015625,
+      "longitude": 74.6651375,
+      "keywords": "Employment Office Ellenabad | Employment Exchange | रोजगार कार्यालय | रोजगार दफ्तर | Naukri daftar | Job office Ellenabad | Sirsa Ellenabad Road",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Nain Ortho and Multispeciality Hospital",
+      "category": "Hospital",
+      "address": "Main Bazar, near Devi Lal Chowk, Ellenabad, Haryana 125102",
+      "latitude": 29.449078125,
+      "longitude": 74.6625875,
+      "keywords": "Nain Ortho and Multispeciality Hospital | Nain Hospital | नैन ऑर्थो अस्पताल | हड्डियों का अस्पताल | हड्डी रोग अस्पताल | Ortho Hospital Ellenabad | Devi Lal Chowk",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Auto Market Ellenabad",
+      "category": "Workshop",
+      "address": "Unnamed Road, Ellenabad, Haryana 125102",
+      "latitude": 29.445796875,
+      "longitude": 74.6636875,
+      "keywords": "Auto Market Ellenabad | Auto Market | ऑटो मार्केट | गाड़ी रिपेयर मार्केट | मोटर मार्केट | mechanic market | workshop market | bike car repair",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    },
+    {
+      "name": "Municipal Committee Ellenabad",
+      "category": "Government Office",
+      "address": "Ellenabad, Haryana 125102",
+      "latitude": 29.446640625,
+      "longitude": 74.6619125,
+      "keywords": "Municipal Committee Ellenabad | नगर पालिका ऐलनाबाद | नगरपालिका कार्यालय | MC Ellenabad | Nagar Palika | नगर परिषद | property tax office",
+      "area": "Ellenabad",
+      "source": "google_maps_plus_code"
+    }
+  ]
+}

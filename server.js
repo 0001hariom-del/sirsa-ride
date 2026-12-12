@@ -5,6 +5,7 @@ const http = require("http");
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const path = require("path");
+const majorMapLocations = require("./data/major-map-locations.json");
 const { selectNearestEligibleDriver } = require("./dispatch-utils");
 const { dedupeRoutes } = require("./route-utils");
 
@@ -401,6 +402,30 @@ async function initDb() {
   await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Other'");
   await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS area_name TEXT NOT NULL DEFAULT 'Ellenabad'");
   await pool.query("ALTER TABLE map_saved_locations ADD COLUMN IF NOT EXISTS search_keywords TEXT NOT NULL DEFAULT ''");
+
+  // Idempotently seed curated, named public map POIs. Existing manual coordinates/names are never overwritten.
+  for (const place of majorMapLocations.places) {
+    const area = getServiceArea(place.latitude, place.longitude);
+    if (!area || area.id !== place.area || !isSirsaServicePoint(place.latitude, place.longitude, place.address)) continue;
+    const locationKey = (place.name.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+      + " " + Number(place.latitude).toFixed(5) + "," + Number(place.longitude).toFixed(5)).slice(0, 450);
+    const completeAddress = [place.address, area.name, "Sirsa, Haryana, India"].filter(Boolean).join(", ").slice(0, 500);
+    const keywords = [place.name, place.category, area.name, place.keywords].filter(Boolean).join(", ").slice(0, 1200);
+    await pool.query(`
+      INSERT INTO map_saved_locations
+        (location_key, place_name, complete_address, latitude, longitude, source, category, area_name, search_keywords)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      ON CONFLICT (location_key) DO UPDATE SET
+        category = CASE WHEN map_saved_locations.category = 'Other' THEN EXCLUDED.category ELSE map_saved_locations.category END,
+        area_name = EXCLUDED.area_name,
+        search_keywords = CASE
+          WHEN POSITION($9 IN COALESCE(map_saved_locations.search_keywords,'')) > 0 THEN map_saved_locations.search_keywords
+          ELSE LEFT(CONCAT_WS(', ', NULLIF(map_saved_locations.search_keywords,''), $9), 1200)
+        END
+    `, [locationKey, place.name, completeAddress, Number(place.latitude), Number(place.longitude),
+      "seed_" + place.source, place.category, area.name, keywords]);
+  }
+  mapSearchMemoryCache.clear();
 
 
   await pool.query("ALTER TABLE rides ADD COLUMN IF NOT EXISTS service_type TEXT NOT NULL DEFAULT 'ride'");
@@ -1535,7 +1560,7 @@ app.get("/api/maps/search",async(req,res)=>{
  if(query.length<2||query.length>100)return res.status(400).json({error:"Search text 2 से 100 characters का होना चाहिए।"});
  const lat=Number(req.query.lat),lon=Number(req.query.lon),valid=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
  const area=valid?getServiceArea(lat,lon):null;if(!area)return res.status(403).json({error:"GPS Location Sirsa या Ellenabad service area में होनी चाहिए।"});
- const key=area.id+"-local-search-v4|"+query.toLowerCase()+"|"+lat.toFixed(3)+"|"+lon.toFixed(3);
+ const key=area.id+"-local-search-v5|"+query.toLowerCase()+"|"+lat.toFixed(3)+"|"+lon.toFixed(3);
  const memoryCached=mapSearchMemoryCache.get(key);
  if(memoryCached&&memoryCached.expires>Date.now())return res.json({results:memoryCached.results,cached:true,source:memoryCached.source});
  // Customer-confirmed places are searched before calling external geocoders.
@@ -1544,7 +1569,15 @@ app.get("/api/maps/search",async(req,res)=>{
    const b=area.bounds;
    const saved=await pool.query(`SELECT place_name,complete_address,latitude AS lat,longitude AS lon,selection_count
     FROM map_saved_locations
-    WHERE (place_name ILIKE $1 OR complete_address ILIKE $1 OR search_keywords ILIKE $1)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM regexp_split_to_table(lower($1), E'\\s+') AS token
+      WHERE length(token) > 1
+        AND NOT (
+          COALESCE(place_name,'') ILIKE '%' || token || '%'
+          OR COALESCE(complete_address,'') ILIKE '%' || token || '%'
+          OR COALESCE(search_keywords,'') ILIKE '%' || token || '%'
+        )
+    )
       AND latitude BETWEEN $2 AND $3 AND longitude BETWEEN $4 AND $5
     ORDER BY selection_count DESC,last_selected_at DESC LIMIT 12`,
     ["%"+query+"%",b.south,b.north,b.west,b.east]);
