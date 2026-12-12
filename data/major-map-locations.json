@@ -341,6 +341,46 @@
       "keywords": "Gurdwara Chilla Sahib Patshahi 1 | गुरुद्वारा चिल्ला साहिब पटशाही पहली | चिल्ला साहिब पटशाही 1 | Chilla Sahib Patshahi 1 | Gurdwara Chilla Sahib Patshahi Pehli | Sirsa | Sirsa Haryana India",
       "area": "Sirsa",
       "source": "wikidata"
+    },
+    {
+      "name": "Civil Hospital Sirsa",
+      "category": "Hospital",
+      "address": "4, Civil Hospital Road, C Block, Sirsa, Haryana 125055",
+      "latitude": 29.5393,
+      "longitude": 75.0145,
+      "keywords": "Civil Hospital Sirsa | सिविल अस्पताल सिरसा | सरकारी अस्पताल सिरसा | जिला नागरिक अस्पताल | Civil Hospital Sirsa | District Civil Hospital Sirsa | Sarkari Aspatal Sirsa | Civil Hospital Road | emergency hospital sirsa | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "covistan_gps"
+    },
+    {
+      "name": "Shah Satnam Ji Speciality Hospitals",
+      "category": "Hospital",
+      "address": "Near Shah Satnam Ji Dham, Bhadra Road, Shah Satnam Ji Pura, Sirsa, Haryana 125055",
+      "latitude": 29.46772,
+      "longitude": 75.06792,
+      "keywords": "Shah Satnam Ji Speciality Hospitals | शाह सतनाम जी अस्पताल | शाह सतनाम अस्पताल | शाह सतनाम जी स्पेशलिटी हॉस्पिटल | Shah Satnam Ji Hospital | SSJSH Sirsa | Speciality Hospital Sirsa | Bhadra Road Hospital | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "worldplaces_gps"
+    },
+    {
+      "name": "Shree Hospital Sirsa",
+      "category": "Hospital",
+      "address": "Opposite Honda Showroom, Sirsa, Haryana 125055",
+      "latitude": 29.5449,
+      "longitude": 75.028,
+      "keywords": "Shree Hospital Sirsa | श्री अस्पताल सिरसा | श्री हॉस्पिटल | Shree Hospital Sirsa | Hospital near Honda showroom Sirsa | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "public_hospital_directory_gps"
+    },
+    {
+      "name": "Sanjivani Hospital Sirsa",
+      "category": "Hospital",
+      "address": "Under Railway Over Bridge, Hisar Road, Sirsa, Haryana 125055",
+      "latitude": 29.5341254,
+      "longitude": 75.0393415,
+      "keywords": "Sanjivani Hospital Sirsa | संजीवनी अस्पताल सिरसा | संजीवनी हॉस्पिटल | Sanjivani Hospital Sirsa | Sanjivani Multispeciality Hospital | Hisar Road Hospital Sirsa | Railway Overbridge Hospital | Hospital | Sirsa | Sirsa Haryana India | hospital doctor emergency medical",
+      "area": "Sirsa",
+      "source": "public_hospital_directory_gps"
     }
   ]
 }
